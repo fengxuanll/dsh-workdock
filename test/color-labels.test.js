@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import React, { act } from 'react';
 import { JSDOM } from 'jsdom';
+import {contextMenus} from './context-menus.js';
 
 test('project and session color controls persist, stay independent and survive native rerenders',async()=>{
   const dom=new JSDOM('<div id="overlay"></div><div data-row-key="workspace:w1"><span class="host_projectText"><span class="host_title" id="project-label">Project</span></span><button id="native-menu" data-context-menu-trigger>…</button></div><div data-row-key="session:s1"><span id="session-label" class="host_title" style="color: white">Chat</span><span class="host_time" style="color: gray">12:00</span></div><div data-row-key="workspace:w2"><span class="host_projectText"><span class="host_title">Native project</span></span></div>',{runScripts:'outside-only',url:'https://harness.test/'});
@@ -20,6 +21,7 @@ test('project and session color controls persist, stay independent and survive n
     React.createElement(entries.get('dsh-workdock-tree-menu')),
     showPage&&React.createElement(entries.get('dsh-workdock-projects'))));
   const ctx={
+    contextMenus:contextMenus(),
     slots:{inject(_name,fn){fn();},register(options,component){entries.set(options.key||options.id,component);return()=>{};}},
     locale:{register(_ns,values){dictionary=values.zh;return()=>{};},bind(){return key=>dictionary[key];}},
     sessions:{list:{subscribe:()=>()=>{},getSnapshot:()=>sessionSnapshot},create(){assert.fail('color labels must not create chats');}},
@@ -105,40 +107,35 @@ test('project and session color controls persist, stay independent and survive n
     assert.equal(document.querySelector('[data-project-id="p1"] .dpm-color-dot').style.getPropertyValue('--dpm-color'),'#ae8bda');
     assert.equal(document.querySelector('[data-project-id="p1"] strong').style.color,'rgb(174, 139, 218)');
     assert.equal(row('workspace:w1').style.getPropertyValue('--dpm-label-color'),'#ae8bda');
-    // Replace the context menu at its clamped origin, not below its transient color item.
+    // The project row's color dot still opens the picker independently of the host menu.
     // JSDOM has no layout: supply measured sizes/rectangles, keeping the real menu handlers.
     const originalRect=dom.window.HTMLElement.prototype.getBoundingClientRect;
+    let anchor={x:220,y:60};
     dom.window.HTMLElement.prototype.getBoundingClientRect=function(){
-      if(this.matches('.dpm-menu')){
+      if(this.matches('.dpm-color-menu')){
         const left=parseFloat(this.style.left)||0,top=parseFloat(this.style.top)||0;
-        const width=206,height=this.matches('.dpm-color-menu')?430:300;
+        const width=206,height=430;
         return {left,top,right:left+width,bottom:top+height,width,height};
       }
-      if(this.matches('[role=menuitem]'))return {left:200,top:400,right:390,bottom:432,width:190,height:32};
-      if(this.id==='native-menu'||this.matches('.dpm-sidebar-color'))return {left:220,top:40,right:240,bottom:60,width:20,height:20};
+      if(this.matches('.dpm-sidebar-color'))return {left:anchor.x,top:anchor.y-20,right:anchor.x+20,bottom:anchor.y,width:20,height:20};
       return originalRect.call(this);
     };
     try{
-      for(const point of [{x:120,y:90},{x:window.innerWidth-1,y:window.innerHeight-1},null]){
-        await act(async()=>point
-          ?document.getElementById('project-label').dispatchEvent(new dom.window.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:point.x,clientY:point.y}))
-          :document.getElementById('native-menu').click());
-        const treeMenu=document.querySelector('[role=menu]');
-        const expectedLeft=point?Math.min(point.x,window.innerWidth-206-8):220;
-        const expectedTop=point?Math.min(point.y,window.innerHeight-300-8):60;
-        assert.equal(treeMenu.style.left,`${expectedLeft}px`);
-        assert.equal(treeMenu.style.top,`${expectedTop}px`);
-        const treeColor=[...treeMenu.querySelectorAll('[role=menuitem]')].find(b=>b.textContent==='颜色标记');
-        await act(async()=>treeColor.click());
+      for(const point of [{x:120,y:90},{x:window.innerWidth-1,y:window.innerHeight-1}]){
+        anchor=point;
+        const expectedLeft=Math.min(point.x,window.innerWidth-206-8);
+        const expectedTop=point.y;
+        await act(async()=>sidebarButton('workspace:w1').click());
         const picker=document.querySelector('.dpm-color-menu');
         assert.equal(document.querySelectorAll('[role=menu]').length,1);
         assert.equal(picker.style.left,`${expectedLeft}px`);
         assert.equal(picker.style.top,`${Math.min(expectedTop,window.innerHeight-430-8)}px`);
         assert.equal(document.querySelectorAll('[role=menuitemradio]').length,7);
         await key('Escape');
-        assert.equal(document.activeElement,document.getElementById('native-menu'));
+        assert.equal(document.activeElement,sidebarButton('workspace:w1'));
       }
-      // Direct dot clicks still anchor below that dot, not at the old context-menu origin.
+      // Session dots use their own anchor.
+      anchor={x:220,y:60};
       await act(async()=>sidebarButton('session:s1').click());
       assert.equal(document.querySelector('.dpm-color-menu').style.left,'220px');
       assert.equal(document.querySelector('.dpm-color-menu').style.top,'60px');

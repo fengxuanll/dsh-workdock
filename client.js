@@ -2762,10 +2762,10 @@ function factory(require2) {
   const React = require2("react");
   const h2 = React.createElement;
   const { useState, useEffect, useRef: useRef2, useSyncExternalStore } = React;
-  const baseCss = "\n.dpm button,.dpm input{font:inherit;color:inherit}.dpm button{cursor:pointer;border:1px solid var(--dsw-alias-border-l3,#555);background:transparent;border-radius:9px;padding:7px 11px}.dpm button:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm button:disabled{opacity:.45;cursor:default}.dpm input{box-sizing:border-box;background:transparent;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:9px;padding:10px;width:100%}.dpm-backdrop{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:1000;padding:20px}.dpm-dialog{box-sizing:border-box;width:min(660px,100%);max-height:85vh;overflow:auto;padding:24px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:20px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);box-shadow:0 24px 90px #0006}.dpm-head,.dpm-row,.dpm-foot{display:flex;align-items:center;gap:10px}.dpm-head{justify-content:space-between;margin-bottom:18px}.dpm h2{font-size:20px;margin:0}.dpm p{opacity:.7;font-size:13px;line-height:1.6}.dpm-list{display:grid;gap:10px;margin:16px 0}.dpm-card{padding:13px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px}.dpm-path{font-size:12px;opacity:.65;word-break:break-all;margin:6px 0 10px}.dpm-row{flex-wrap:wrap}.dpm-row .dpm-grow{flex:1;min-width:100px}.dpm-source{padding:12px 0;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-source input[type=radio]{width:auto}.dpm-source label{display:flex;gap:9px;align-items:center;word-break:break-all;font-size:13px}.dpm-source button{font-size:12px}.dpm-foot{justify-content:flex-end;margin-top:22px}.dpm .dpm-save{background:var(--dsw-alias-label-primary,#eee);color:var(--dsw-alias-bg-base,#292929)}.dpm .dpm-danger{color:#ef8880}.dpm-error{color:#ef8880;font-size:13px;margin-top:12px;white-space:pre-wrap}.dpm-badge{font-size:11px;color:#8bb6ed;margin-left:8px}.dpm-launch{width:100%;text-align:left}.dpm label.dpm-label{display:block;margin:16px 0 8px;font-size:13px}.dpm-dock{font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpm-mini{font-size:12px!important;padding:4px 8px!important}\n.dpm-menu{position:fixed;z-index:1100;width:228px;box-sizing:border-box;max-height:calc(100vh - 16px);overflow:auto;padding:6px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px;box-shadow:0 12px 42px #0005}.dpm-menu button{display:block;text-align:left;width:100%;border:0;border-radius:7px;padding:9px 12px}.dpm-menu button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-2px}.dpm-menu-title{padding:7px 12px;font-size:12px;opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpm-menu-separator{height:1px;margin:5px 8px;background:var(--dsw-alias-border-l3,#555)}\n.dpm-edit{width:min(520px,100%);padding:22px;border-radius:18px}.dpm-edit .dpm-head{margin-bottom:14px}.dpm-edit h2{font-size:20px}.dpm-edit .dpm-head button{border:0;padding:2px 6px;opacity:.65;font-size:19px}.dpm-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.dpm-name-field{display:flex;align-items:center;gap:12px;border:1px solid var(--dsw-alias-border-l3,#4c4c4c);border-radius:12px;padding-left:14px}.dpm-name-field:focus-within{border-color:var(--dsw-alias-state-business-primary,#81abc7);box-shadow:0 0 0 1px var(--dsw-alias-state-business-primary,#81abc7)}.dpm .dpm-name-field input{border:0;padding:12px 10px 12px 0;outline:0;min-width:0;font-size:13px}.dpm-folder-icon{width:18px;height:18px;flex:none;opacity:.55}.dpm-folder-box{border:1px solid var(--dsw-alias-border-l3,#424242);border-radius:12px;overflow:hidden}.dpm .dpm-source{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-bottom:1px solid var(--dsw-alias-border-l3,#424242)}.dpm-source label{flex:1;min-width:0;cursor:pointer;gap:12px}.dpm-source input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}.dpm-source label:focus-within{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:4px;border-radius:4px}.dpm-folder-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:13px}.dpm-source[data-primary=true] .dpm-folder-icon{color:var(--dsw-alias-state-business-primary,#8bb6ed);opacity:1}.dpm-source .dpm-badge{margin:0;white-space:nowrap;font-size:11px}.dpm .dpm-source .dpm-folder-remove{border:0;padding:4px 6px;opacity:.55;font-size:16px}.dpm .dpm-folder-add{display:flex;align-items:center;gap:12px;border:0;border-radius:0;text-align:left;width:100%;min-height:48px;padding:0 14px;opacity:.7;font-size:13px}.dpm-edit .dpm-foot{margin-top:20px;gap:12px}.dpm-edit .dpm-foot .dpm-danger{margin-right:auto;background:#b04c3a20;border:0;font-size:13px}.dpm-edit .dpm-foot .dpm-cancel{border:0;opacity:.6}.dpm-edit .dpm-foot .dpm-save{padding:7px 15px;border:0;font-size:13px}.dpm-edit .dpm-edit-note{font-size:11px;opacity:.5;margin:6px 0 0}.dpm-primary-tooltip{position:fixed;z-index:900;box-sizing:border-box;width:300px;max-width:calc(100vw - 16px);padding:12px 15px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);box-shadow:0 8px 32px #0004;pointer-events:none}.dpm-primary-tooltip strong{font-size:13px}.dpm-primary-tooltip .dpm-path{margin:7px 0 0;opacity:.8}.dpm-primary-tooltip small{display:block;margin-top:7px;opacity:.5;font-size:11px}\n";
-  const folderCss = "\n.dpm-menu{width:214px;padding:5px;border-radius:10px}.dpm-menu button{padding:6px 10px;font-size:13px;line-height:20px;border-radius:6px}.dpm-menu-title{padding:5px 10px;font-size:11px}.dpm-menu-separator{margin:4px 7px}\n.dpm-folder-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0}.dpm .dpm-source{cursor:default}.dpm-source:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-3px}.dpm .dpm-set-primary{flex:none;visibility:hidden;opacity:0;pointer-events:none;border:0;padding:5px 8px;font-size:11px;color:var(--dsw-alias-state-business-primary,#8bb6ed);white-space:nowrap;transition:opacity .12s}.dpm-source:hover .dpm-set-primary,.dpm-source:focus-within .dpm-set-primary{visibility:visible;opacity:1;pointer-events:auto}@media(hover:none){.dpm .dpm-set-primary{visibility:visible;opacity:1;pointer-events:auto}}\n.dpm .dpm-source{flex-wrap:wrap;padding-top:8px;padding-bottom:8px}.dpm-folder-main{min-width:90px}.dpm-error{overflow-wrap:anywhere}.dpm select{font:inherit;color:inherit;background:var(--dsw-alias-bg-base,#292929);border:1px solid var(--dsw-alias-border-l3,#555);border-radius:9px;padding:7px}@media(prefers-reduced-motion:reduce){.dpm .dpm-set-primary{transition:none}}\n";
-  const compactCss = "\n.dpm-dialog{padding:16px;border-radius:14px}\n.dpm-edit{width:min(470px,100%);padding:16px;border-radius:14px}\n.dpm-head{margin-bottom:12px;gap:8px}\n.dpm h2,.dpm-edit h2{font-size:16px;line-height:1.35}\n.dpm-edit .dpm-head{margin-bottom:10px}\n.dpm-edit .dpm-head button{font-size:16px;padding:0 5px;line-height:20px}\n.dpm button{border-radius:8px;padding:4px 9px;font-size:13px;line-height:18px}\n.dpm .dpm-mini{padding:4px 8px;font-size:12px;line-height:16px}\n.dpm .dpm-dock{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;width:24px;height:24px;padding:3px;border:0;border-radius:5px;color:var(--dsw-alias-label-secondary,#aaa);vertical-align:middle}.dpm-dock svg{width:16px;height:16px;pointer-events:none}.dpm .dpm-dock:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}\n.dpm input{border-radius:8px;padding:7px 9px;font-size:13px}\n.dpm select{padding:6px 8px;border-radius:8px;font-size:13px}\n.dpm label.dpm-label{display:block;margin:10px 0 6px;font-size:12px;opacity:.72}\n.dpm-name-field{gap:10px;border-radius:10px;padding-left:11px}\n.dpm .dpm-name-field input{padding:7px 8px 7px 0;font-size:13px}\n.dpm-folder-icon{width:16px;height:16px}\n.dpm-folder-box{border-radius:10px}\n.dpm .dpm-source{box-sizing:border-box;gap:7px;min-height:36px;padding:4px 10px}\n.dpm-source label{gap:9px}\n.dpm-folder-name{font-size:13px}\n.dpm-source .dpm-badge{font-size:10px;padding:1px 0}\n.dpm .dpm-source .dpm-folder-remove{font-size:15px;padding:2px 5px;line-height:1}\n.dpm .dpm-set-primary{padding:3px 7px;font-size:11px;line-height:16px}\n.dpm .dpm-source .dpm-mini{flex:none;border:0;padding:3px 7px;font-size:11px;line-height:16px;opacity:.55}\n.dpm .dpm-source .dpm-mini:hover{opacity:.9}\n.dpm .dpm-source .dpm-mini:focus-visible{opacity:1}\n.dpm .dpm-folder-add{min-height:36px;padding:0 11px;font-size:13px;gap:9px}\n.dpm-folder-main{gap:9px}\n.dpm-edit .dpm-foot{margin-top:12px;gap:8px}\n.dpm-edit .dpm-foot .dpm-danger{font-size:12px;padding:5px 10px}\n.dpm p{font-size:12px;line-height:1.5;margin:6px 0}\n.dpm-edit-note{font-size:11px;line-height:1.45;margin:8px 0 0;opacity:.6}\n.dpm-removed-folder{font-size:11px;line-height:1.45;margin-top:6px;color:var(--dsw-alias-label-secondary,#aaa);overflow-wrap:anywhere}.dpm .dpm-removed-folder .dpm-undo{font-size:11px;line-height:16px;padding:2px 6px}\n.dpm-list{gap:8px;margin:12px 0}\n.dpm-card{padding:10px;border-radius:10px}\n.dpm-path{font-size:12px;margin:4px 0 8px}\n.dpm-row{gap:6px}\n.dpm-searchbar{margin-top:7px}\n.dpm-row .dpm-grow{min-width:90px}\n.dpm-badge{font-size:11px;margin-left:6px}\n.dpm-error{font-size:12px;margin-top:8px}\n.dpm-menu{width:206px;padding:4px;border-radius:10px}\n.dpm-menu button{padding:5px 9px;font-size:13px;line-height:18px;border-radius:6px}\n.dpm-menu-title{padding:4px 9px;font-size:11px}\n.dpm-menu-separator{margin:3px 6px}\n.dpm-primary-tooltip{width:280px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.45}\n.dpm-primary-tooltip strong{font-size:13px;font-weight:600}\n.dpm-primary-tooltip .dpm-path{font-size:11px;margin:3px 0}\n.dpm-global{position:fixed;right:16px;bottom:52px;z-index:1200;max-width:min(420px,calc(100vw - 32px));padding:9px 11px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:10px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5}\n.dpm-global p{margin:3px 0}\n.dpm .dpm-global .dpm-mini{padding:3px 7px;font-size:11px}\n.dpm-browse{position:fixed;right:16px;bottom:16px;z-index:950;padding:5px 10px;font-size:12px;background:var(--dsw-alias-bg-base,#292929)!important}\n.dpm-backdrop{padding:16px}\n.dpm-dialog{max-height:88vh}\n.dpm-edit-note{max-height:3.2em;overflow:auto}\n";
-  const pageCss = "\n.dpm-page{box-sizing:border-box;display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;height:100%;padding:calc(24px + var(--dsh-frame-top-clearance,0px)) 28px 24px max(28px,var(--dsh-frame-leading-clearance,0px));color:var(--dsw-alias-label-primary,#eee);background:var(--dsw-alias-bg-base,#292929)}\n.dpm-page-content{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0}.dpm-table tr.dpm-card{border-radius:0;padding:0;border:0}.dpm-page-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}.dpm-page h1{font-weight:600;font-size:22px;line-height:1.3;margin:0}.dpm-page-header p{margin:5px 0 0}.dpm-page-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.dpm-page-toolbar input{flex:1;min-width:160px;max-width:540px}.dpm-page-toolbar label{display:flex;align-items:center;gap:8px;font-size:12px}.dpm-page-toolbar .dpm-save{margin-left:auto}\n.dpm-table-scroll{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--dsw-alias-border-l3,#555);border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}.dpm-table th{position:sticky;top:0;z-index:1;background:var(--dsw-alias-bg-base,#292929);font-weight:500;font-size:12px;color:var(--dsw-alias-label-secondary,#aaa);padding:11px 12px;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table td{padding:13px 12px;vertical-align:top;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table tr:last-child td{border-bottom:0}.dpm-table tbody tr:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff09)}.dpm-table td:first-child{min-width:140px;max-width:240px;overflow-wrap:anywhere}.dpm-table strong{font-weight:600}.dpm-table .dpm-path{min-width:180px;max-width:460px;opacity:.8;margin:0;line-height:1.6}.dpm-table .dpm-count{white-space:nowrap}.dpm-table .dpm-actions{width:1%;white-space:nowrap}.dpm-table .dpm-row{gap:4px}.dpm-table .dpm-actions .dpm-row{flex-wrap:nowrap}.dpm-table .dpm-row button{font-size:12px;padding:3px 7px}.dpm-table .dpm-actions button{flex-shrink:0;white-space:nowrap}.dpm-table .dpm-badge{display:inline-block}.dpm-table-empty{text-align:center;padding:48px 16px!important}\n.dpm-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:14px;font-size:12px}.dpm-pagination label,.dpm-pagination nav{display:flex;align-items:center;gap:8px}.dpm-page :is(button,input,select):focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-page .dpm-error{margin:6px 0}.dpm-page-nav{display:flex;align-items:center;gap:8px;width:100%;text-align:left}\n@media(max-width:700px){.dpm-page{padding:16px 12px}.dpm-page-header{align-items:flex-start;margin-bottom:14px}.dpm-page h1{font-size:18px}.dpm-page-toolbar input{max-width:none}.dpm-page-toolbar .dpm-save{margin-left:0}.dpm-pagination{gap:10px}.dpm-table td,.dpm-table th{padding:10px 8px}}\n";
+  const baseCss = "\n.dpm button,.dpm input{font:inherit;color:inherit}.dpm button{cursor:pointer;border:1px solid var(--dsw-alias-border-l3,#555);background:transparent;border-radius:9px;padding:7px 11px}.dpm button:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm button:disabled{opacity:.45;cursor:default}.dpm input{box-sizing:border-box;background:transparent;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:9px;padding:10px;width:100%}.dpm-backdrop{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:1000;padding:20px}.dpm-dialog{box-sizing:border-box;width:min(660px,100%);max-height:85vh;overflow:auto;padding:24px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:20px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);box-shadow:0 24px 90px #0006}.dpm-head,.dpm-row,.dpm-foot{display:flex;align-items:center;gap:10px}.dpm-head{justify-content:space-between;margin-bottom:18px}.dpm h2{font-size:20px;margin:0}.dpm p{opacity:.7;font-size:13px;line-height:1.6}.dpm-list{display:grid;gap:10px;margin:16px 0}.dpm-card{padding:13px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px}.dpm-path{font-size:12px;opacity:.65;word-break:break-all;margin:6px 0 10px}.dpm-row{flex-wrap:wrap}.dpm-row .dpm-grow{flex:1;min-width:100px}.dpm-source{padding:12px 0;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-source input[type=radio]{width:auto}.dpm-source label{display:flex;gap:9px;align-items:center;word-break:break-all;font-size:13px}.dpm-source button{font-size:12px}.dpm-foot{justify-content:flex-end;margin-top:22px}.dpm .dpm-save{background:var(--dsw-alias-label-primary,#eee);color:var(--dsw-alias-bg-base,#292929)}.dpm .dpm-danger{color:#ef8880}.dpm-error{color:#ef8880;font-size:13px;margin-top:12px;white-space:pre-wrap}.dpm-badge{font-size:11px;color:#8bb6ed;margin-left:8px}.dpm-launch{width:100%;text-align:left}.dpm label.dpm-label{display:block;margin:16px 0 8px;font-size:13px}.dpm-dock{font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpm-mini{font-size:12px!important;padding:4px 8px!important}\n.dpm-menu{position:fixed;z-index:1100;box-sizing:border-box;max-height:calc(100vh - 16px);overflow:auto;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);border:1px solid var(--dsw-alias-border-l3,#555);box-shadow:0 12px 42px #0005}.dpm-menu button{display:block;text-align:left;width:100%;border:0}.dpm-menu button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-2px}.dpm-menu-title{opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.dpm-edit{width:min(520px,100%);padding:22px;border-radius:18px}.dpm-edit .dpm-head{margin-bottom:14px}.dpm-edit h2{font-size:20px}.dpm-edit .dpm-head button{border:0;padding:2px 6px;opacity:.65;font-size:19px}.dpm-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.dpm-name-field{display:flex;align-items:center;gap:12px;border:1px solid var(--dsw-alias-border-l3,#4c4c4c);border-radius:12px;padding-left:14px}.dpm-name-field:focus-within{border-color:var(--dsw-alias-state-business-primary,#81abc7);box-shadow:0 0 0 1px var(--dsw-alias-state-business-primary,#81abc7)}.dpm .dpm-name-field input{border:0;padding:12px 10px 12px 0;outline:0;min-width:0;font-size:13px}.dpm-folder-icon{width:18px;height:18px;flex:none;opacity:.55}.dpm-folder-box{border:1px solid var(--dsw-alias-border-l3,#424242);border-radius:12px;overflow:hidden}.dpm .dpm-source{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-bottom:1px solid var(--dsw-alias-border-l3,#424242)}.dpm-source label{flex:1;min-width:0;cursor:pointer;gap:12px}.dpm-source input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}.dpm-source label:focus-within{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:4px;border-radius:4px}.dpm-folder-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:13px}.dpm-source[data-primary=true] .dpm-folder-icon{color:var(--dsw-alias-state-business-primary,#8bb6ed);opacity:1}.dpm-source .dpm-badge{margin:0;white-space:nowrap;font-size:11px}.dpm .dpm-source .dpm-folder-remove{border:0;padding:4px 6px;opacity:.55;font-size:16px}.dpm .dpm-folder-add{display:flex;align-items:center;gap:12px;border:0;border-radius:0;text-align:left;width:100%;min-height:48px;padding:0 14px;opacity:.7;font-size:13px}.dpm-edit .dpm-foot{margin-top:20px;gap:12px}.dpm-edit .dpm-foot .dpm-danger{margin-right:auto;background:#b04c3a20;border:0;font-size:13px}.dpm-edit .dpm-foot .dpm-cancel{border:0;opacity:.6}.dpm-edit .dpm-foot .dpm-save{padding:7px 15px;border:0;font-size:13px}.dpm-edit .dpm-edit-note{font-size:11px;opacity:.5;margin:6px 0 0}.dpm-primary-tooltip{position:fixed;z-index:900;box-sizing:border-box;width:300px;max-width:calc(100vw - 16px);padding:12px 15px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);box-shadow:0 8px 32px #0004;pointer-events:none}.dpm-primary-tooltip strong{font-size:13px}.dpm-primary-tooltip .dpm-path{margin:7px 0 0;opacity:.8}.dpm-primary-tooltip small{display:block;margin-top:7px;opacity:.5;font-size:11px}\n";
+  const folderCss = "\n.dpm-folder-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0}.dpm .dpm-source{cursor:default}.dpm-source:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-3px}.dpm .dpm-set-primary{flex:none;visibility:hidden;opacity:0;pointer-events:none;border:0;padding:5px 8px;font-size:11px;color:var(--dsw-alias-state-business-primary,#8bb6ed);white-space:nowrap;transition:opacity .12s}.dpm-source:hover .dpm-set-primary,.dpm-source:focus-within .dpm-set-primary{visibility:visible;opacity:1;pointer-events:auto}@media(hover:none){.dpm .dpm-set-primary{visibility:visible;opacity:1;pointer-events:auto}}\n.dpm .dpm-source{flex-wrap:wrap;padding-top:8px;padding-bottom:8px}.dpm-folder-main{min-width:90px}.dpm-error{overflow-wrap:anywhere}.dpm select{font:inherit;color:inherit;background:var(--dsw-alias-bg-base,#292929);border:1px solid var(--dsw-alias-border-l3,#555);border-radius:9px;padding:7px}@media(prefers-reduced-motion:reduce){.dpm .dpm-set-primary{transition:none}}\n";
+  const compactCss = "\n.dpm-dialog{padding:16px;border-radius:14px}\n.dpm-edit{width:min(470px,100%);padding:16px;border-radius:14px}\n.dpm-head{margin-bottom:12px;gap:8px}\n.dpm h2,.dpm-edit h2{font-size:16px;line-height:1.35}\n.dpm-edit .dpm-head{margin-bottom:10px}\n.dpm-edit .dpm-head button{font-size:16px;padding:0 5px;line-height:20px}\n.dpm button{border-radius:8px;padding:4px 9px;font-size:13px;line-height:18px}\n.dpm .dpm-mini{padding:4px 8px;font-size:12px;line-height:16px}\n.dpm .dpm-dock{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;width:24px;height:24px;padding:3px;border:0;border-radius:5px;color:var(--dsw-alias-label-secondary,#aaa);vertical-align:middle}.dpm-dock svg{width:16px;height:16px;pointer-events:none}.dpm .dpm-dock:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}\n.dpm input{border-radius:8px;padding:7px 9px;font-size:13px}\n.dpm select{padding:6px 8px;border-radius:8px;font-size:13px}\n.dpm label.dpm-label{display:block;margin:10px 0 6px;font-size:12px;opacity:.72}\n.dpm-name-field{gap:10px;border-radius:10px;padding-left:11px}\n.dpm .dpm-name-field input{padding:7px 8px 7px 0;font-size:13px}\n.dpm-folder-icon{width:16px;height:16px}\n.dpm-folder-box{border-radius:10px}\n.dpm .dpm-source{box-sizing:border-box;gap:7px;min-height:36px;padding:4px 10px}\n.dpm-source label{gap:9px}\n.dpm-folder-name{font-size:13px}\n.dpm-source .dpm-badge{font-size:10px;padding:1px 0}\n.dpm .dpm-source .dpm-copy-primary{display:inline-flex;align-items:center;gap:5px;padding:4px 6px;border:0;color:var(--dsw-alias-state-business-primary);font-size:11px}\n.dpm .dpm-source .dpm-folder-remove{font-size:15px;padding:2px 5px;line-height:1}\n.dpm .dpm-set-primary{padding:3px 7px;font-size:11px;line-height:16px}\n.dpm .dpm-source .dpm-mini{flex:none;border:0;padding:3px 7px;font-size:11px;line-height:16px;opacity:.55}\n.dpm .dpm-source .dpm-mini:hover{opacity:.9}\n.dpm .dpm-source .dpm-mini:focus-visible{opacity:1}\n.dpm .dpm-folder-add{min-height:36px;padding:0 11px;font-size:13px;gap:9px}\n.dpm-folder-main{gap:9px}\n.dpm-edit .dpm-foot{margin-top:12px;gap:8px}\n.dpm-edit .dpm-foot .dpm-danger{font-size:12px;padding:5px 10px}\n.dpm p{font-size:12px;line-height:1.5;margin:6px 0}\n.dpm-edit-note{font-size:11px;line-height:1.45;margin:8px 0 0;opacity:.6}\n.dpm-removed-folder{font-size:11px;line-height:1.45;margin-top:6px;color:var(--dsw-alias-label-secondary,#aaa);overflow-wrap:anywhere}.dpm .dpm-removed-folder .dpm-undo{font-size:11px;line-height:16px;padding:2px 6px}\n.dpm-list{gap:8px;margin:12px 0}\n.dpm-card{padding:10px;border-radius:10px}\n.dpm-path{font-size:12px;margin:4px 0 8px}\n.dpm-row{gap:6px}\n.dpm-searchbar{margin-top:7px}\n.dpm-row .dpm-grow{min-width:90px}\n.dpm-badge{font-size:11px;margin-left:6px}\n.dpm-error{font-size:12px;margin-top:8px}\n.dpm-menu{width:206px;padding:4px;border-radius:10px}\n.dpm-menu button{padding:5px 9px;font-size:13px;line-height:18px;border-radius:6px}\n.dpm-menu-title{padding:4px 9px;font-size:11px}\n.dpm-primary-tooltip{width:280px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.45}\n.dpm-primary-tooltip strong{font-size:13px;font-weight:600}\n.dpm-primary-tooltip .dpm-path{font-size:11px;margin:3px 0}\n.dpm-global{position:fixed;right:16px;bottom:52px;z-index:1200;max-width:min(420px,calc(100vw - 32px));padding:9px 11px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:10px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5}\n.dpm-global p{margin:3px 0}\n.dpm .dpm-global .dpm-mini{padding:3px 7px;font-size:11px}\n.dpm-browse{position:fixed;right:16px;bottom:16px;z-index:950;padding:5px 10px;font-size:12px;background:var(--dsw-alias-bg-base,#292929)!important}\n.dpm-backdrop{padding:16px}\n.dpm-dialog{max-height:88vh}\n.dpm-edit-note{max-height:3.2em;overflow:auto}\n";
+  const pageCss = "\n.dpm-page{box-sizing:border-box;display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;height:100%;padding:calc(24px + var(--dsh-frame-top-clearance,0px)) 28px 24px max(28px,var(--dsh-frame-leading-clearance,0px));color:var(--dsw-alias-label-primary,#eee);background:var(--dsw-alias-bg-base,#292929)}\n.dpm-page-content{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0}.dpm-table tr.dpm-card{border-radius:0;padding:0;border:0}.dpm-page-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}.dpm-page h1{font-weight:600;font-size:22px;line-height:1.3;margin:0}.dpm-page-header p{margin:5px 0 0}.dpm-page-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.dpm-page-toolbar input{flex:1;min-width:160px;max-width:540px}.dpm-page-toolbar label{display:flex;align-items:center;gap:8px;font-size:12px}.dpm-page-toolbar .dpm-save{margin-left:auto}\n.dpm-table-scroll{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--dsw-alias-border-l3,#555);border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}.dpm-table th{position:sticky;top:0;z-index:1;background:var(--dsw-alias-bg-base,#292929);font-weight:500;font-size:12px;color:var(--dsw-alias-label-secondary,#aaa);padding:11px 12px;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table td{padding:13px 12px;vertical-align:top;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table tr:last-child td{border-bottom:0}.dpm-table tbody tr:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff09)}.dpm-table td:first-child{min-width:140px;max-width:240px;overflow-wrap:anywhere}.dpm-table strong{font-weight:600}.dpm-table .dpm-path{min-width:180px;max-width:460px;opacity:.8;margin:0;line-height:1.6}.dpm-table .dpm-count{white-space:nowrap}.dpm-table .dpm-actions{width:max-content;white-space:nowrap}.dpm-table .dpm-row{gap:4px}.dpm-table .dpm-actions .dpm-row{flex-wrap:nowrap}.dpm-table .dpm-row button{font-size:12px;padding:3px 7px}.dpm-table .dpm-actions button{flex-shrink:0;white-space:nowrap}.dpm-table .dpm-badge{display:inline-block}.dpm-table-empty{text-align:center;padding:48px 16px!important}\n.dpm-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:14px;font-size:12px}.dpm-pagination label,.dpm-pagination nav{display:flex;align-items:center;gap:8px}.dpm-page :is(button,input,select):focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-page .dpm-error{margin:6px 0}.dpm-page-nav{display:flex;align-items:center;gap:8px;width:100%;text-align:left}\n@media(max-width:700px){.dpm-page{padding:16px 12px}.dpm-page-header{align-items:flex-start;margin-bottom:14px}.dpm-page h1{font-size:18px}.dpm-page-toolbar input{max-width:none}.dpm-page-toolbar .dpm-save{margin-left:0}.dpm-pagination{gap:10px}.dpm-table td,.dpm-table th{padding:10px 8px}}\n";
   const palette = { red: "#e27676", orange: "#df994f", yellow: "#c2ad44", green: "#64ae85", blue: "#6d9fe0", purple: "#ae8bda" };
   const isHexColor = (color) => typeof color === "string" && color.length === 7 && /^#[0-9a-f]{6}$/i.test(color);
   const colorValue = (color) => palette[color] || (isHexColor(color) ? color : void 0);
@@ -2776,10 +2776,12 @@ function factory(require2) {
   const css = baseCss + folderCss + compactCss + pageCss + colorCss + turnCss + directoryCss + favoriteCss;
   const zh = { title: "\u9879\u76EE\u7BA1\u7406", edit: "\u7F16\u8F91\u9879\u76EE", add: "\u6DFB\u52A0\u9879\u76EE", name: "\u9879\u76EE\u540D\u79F0", folders: "\u6E90\u6587\u4EF6\u5939", primary: "\u4E3B\u8981\u76EE\u5F55", addFolder: "\u6DFB\u52A0\u6587\u4EF6\u5939", path: "\u8F93\u5165\u7EDD\u5BF9\u76EE\u5F55\u8DEF\u5F84", save: "\u4FDD\u5B58", cancel: "\u53D6\u6D88", close: "\u5173\u95ED", remove: "\u79FB\u9664\u672C\u5730\u9879\u76EE", removeFolder: "\u79FB\u9664", bind: "\u7528\u4E8E\u5F53\u524D\u804A\u5929", active: "\u5F53\u524D\u9879\u76EE", pin: "\u7F6E\u9876", unpin: "\u53D6\u6D88\u7F6E\u9876", newChat: "\u65B0\u5EFA\u4F1A\u8BDD", empty: "\u6682\u65E0\u9879\u76EE\uFF0C\u6DFB\u52A0\u9879\u76EE\u540E\u53EF\u8BBE\u7F6E\u591A\u4E2A\u6E90\u76EE\u5F55\u3002", needSession: "\u8BF7\u5148\u6253\u5F00\u6216\u521B\u5EFA\u4E00\u4E2A\u804A\u5929\uFF0C\u518D\u7BA1\u7406\u9879\u76EE\u3002", note: "\u4FDD\u5B58\u540E\u7ACB\u5373\u7528\u4E8E\u5F53\u524D\u804A\u5929\u3002\u540E\u7EED\u4FEE\u6539\u4E0E\u65B0\u547D\u4EE4\u9ED8\u8BA4\u4F7F\u7528\u4E3B\u8981\u76EE\u5F55\uFF1B\u5176\u4ED6\u6E90\u76EE\u5F55\u4F5C\u4E3A\u53EA\u8BFB\u53C2\u8003\u3002\u5DF2\u8FD0\u884C\u7684\u7EC8\u7AEF\u8FDB\u7A0B\u4FDD\u7559\u539F\u76EE\u5F55\u3002", removeConfirm: "\u4EC5\u79FB\u9664\u9879\u76EE\u914D\u7F6E\uFF0C\u4E0D\u5220\u9664\u78C1\u76D8\u6587\u4EF6\u3002\u786E\u8BA4\u79FB\u9664\uFF1F", reload: "\u5237\u65B0", conflict: "\u64CD\u4F5C\u5931\u8D25", browse: "\u9009\u62E9\u76EE\u5F55" };
   const en2 = { title: "Projects", edit: "Edit project", add: "Add project", name: "Project name", folders: "Source folders", primary: "Primary", addFolder: "Add folder", path: "Absolute directory path", save: "Save", cancel: "Cancel", close: "Close", remove: "Remove project", removeFolder: "Remove", bind: "Use in this chat", active: "Current project", pin: "Pin", unpin: "Unpin", newChat: "New session", empty: "No projects. Add one to configure its source folders.", needSession: "Open or create a chat before managing projects.", note: "Subsequent edits and new commands use the primary directory. Other folders are read-only references. Existing terminal processes keep their cwd.", removeConfirm: "Remove project settings? Files on disk will be kept.", reload: "Refresh", conflict: "Operation failed", browse: "Choose directory" };
-  Object.assign(zh, { more: "\u66F4\u591A\u2026", treeOrderUnavailable: "\u5F53\u524D\u5BBF\u4E3B\u4E0D\u652F\u6301\u9879\u76EE\u6392\u5E8F\uFF0C\u8BF7\u5347\u7EA7 Harness\u3002", treeProjectUnavailable: "\u9879\u76EE\u5DF2\u4E0D\u5B58\u5728\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", nativeUnavailable: "\u5BBF\u4E3B\u9879\u76EE\u83DC\u5355\u4E0D\u53EF\u7528\uFF0C\u8BF7\u4F7F\u7528\u9879\u76EE\u884C\u4E0A\u7684\u66F4\u591A\u6309\u94AE\u3002", removeTreeConfirm: "\u4ECE\u5DE6\u4FA7\u9879\u76EE\u6811\u79FB\u9664\u6B64\u9879\u76EE\u53CA\u76EE\u5F55\u914D\u7F6E\uFF1F\u78C1\u76D8\u6587\u4EF6\u548C\u804A\u5929\u8BB0\u5F55\u4F1A\u4FDD\u7559\u3002" });
-  Object.assign(en2, { more: "More\u2026", treeOrderUnavailable: "This host does not support workspace ordering. Update Harness.", treeProjectUnavailable: "This project no longer exists. Refresh and try again.", nativeUnavailable: "The host project menu is unavailable. Use the project row menu button.", removeTreeConfirm: "Remove this project and its directory settings from the sidebar? Files and chat history will be kept." });
-  Object.assign(zh, { manage: "\u9879\u76EE\u7BA1\u7406", openFolder: "\u5728\u8D44\u6E90\u7BA1\u7406\u5668\u4E2D\u6253\u5F00", rename: "\u91CD\u547D\u540D", deleteWorkspace: "\u5220\u9664\u5DE5\u4F5C\u533A" });
-  Object.assign(en2, { manage: "Project management", openFolder: "Open folder in file manager", rename: "Rename", deleteWorkspace: "Delete workspace" });
+  Object.assign(zh, { treeOrderUnavailable: "\u5F53\u524D\u5BBF\u4E3B\u4E0D\u652F\u6301\u9879\u76EE\u6392\u5E8F\uFF0C\u8BF7\u5347\u7EA7 Harness\u3002", treeProjectUnavailable: "\u9879\u76EE\u5DF2\u4E0D\u5B58\u5728\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002" });
+  Object.assign(en2, { treeOrderUnavailable: "This host does not support workspace ordering. Update Harness.", treeProjectUnavailable: "This project no longer exists. Refresh and try again." });
+  Object.assign(zh, { removeTreeConfirm: "\u79FB\u9664\u9879\u76EE\u914D\u7F6E\u5E76\u5220\u9664\u6240\u9009\u5DE5\u4F5C\u533A\uFF1F\u78C1\u76D8\u6587\u4EF6\u548C\u804A\u5929\u8BB0\u5F55\u4F1A\u4FDD\u7559\u3002" });
+  Object.assign(en2, { removeTreeConfirm: "Remove the project settings and delete the selected workspace? Files and chat history will be kept." });
+  Object.assign(zh, { manage: "\u9879\u76EE\u7BA1\u7406", openFolder: "\u6253\u5F00\u6587\u4EF6\u5939" });
+  Object.assign(en2, { manage: "Project management", openFolder: "Open folder" });
   Object.assign(zh, { setPrimaryButton: "\u8BBE\u4E3A\u4E3B\u8981\u76EE\u5F55", saveNote: "\u4FDD\u5B58\u540E\u5173\u8054\u5F53\u524D\u804A\u5929\uFF1B\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55\u4F18\u5148\u4E8E\u9879\u76EE\u4E3B\u8981\u76EE\u5F55\u3002" });
   Object.assign(en2, { setPrimaryButton: "Set as primary", saveNote: "Saving associates this chat with the project. A session directory takes priority over the project primary." });
   Object.assign(en2, { discard: "Discard unsaved changes?", search: "Search projects", noResults: "No matching projects.", sort: "Sort projects", orderName: "Name", orderRecent: "Recently used", copy: "Copy primary path", copied: "Path copied", clipboardUnavailable: "Clipboard is unavailable.", undo: "Undo", removedFolder: "Folder removed", bound: "Project applied", syncWarning: "Sidebar sync needs attention", retrySync: "Retry sidebar sync" });
@@ -3079,9 +3081,9 @@ function factory(require2) {
         return project ? { target: "project", id: project.id } : { target: "workspace", id: workspace.workspaceId };
       };
       const colorFor = (target) => colorCache["".concat(target.target, ":").concat(target.id)] ?? null;
-      function openColor(target, trigger, position) {
-        const rect = position ? null : trigger.getBoundingClientRect();
-        publishColor({ ...target, trigger, x: position?.left ?? rect.left, y: position?.top ?? rect.bottom });
+      function openColor(target, trigger) {
+        const rect = trigger.getBoundingClientRect();
+        publishColor({ ...target, trigger, x: rect.left, y: rect.bottom });
       }
       function ColorDot({ color }) {
         return h2("span", { className: "dpm-color-dot", style: { "--dpm-color": colorValue(color) }, "aria-hidden": true });
@@ -3116,7 +3118,7 @@ function factory(require2) {
       }
       async function openNewSession(workspaceId, beforeOpen) {
         const sessionId = await ctx.sessions.create({ workspaceId });
-        beforeOpen();
+        beforeOpen?.();
         ctx.layout.selectPanel(null);
         ctx.uiWorkspace.openSession(sessionId);
       }
@@ -3220,7 +3222,7 @@ function factory(require2) {
         });
         observer.observe(document.body, { childList: true, subtree: true });
         function onProjectOver(event) {
-          if (!(event.target instanceof Element) || treeRequest) return;
+          if (!(event.target instanceof Element) || treeRequest || ctx.contextMenus?.active?.getSnapshot()?.kind === "workspace") return;
           const row = projectRow(event.target);
           if (!row || event.target.closest('[data-row-key^="session:"]')) {
             publishHover(null);
@@ -3258,69 +3260,22 @@ function factory(require2) {
           if (!(target instanceof Element)) return null;
           return target.closest('button[aria-label="\u6DFB\u52A0\u5DE5\u4F5C\u533A"],button[aria-label="Add workspace"]');
         }
-        function workspaceMenuButton(row) {
-          return [...row.querySelectorAll("button[data-context-menu-trigger]")].find((button) => button.closest("[data-row-key]") === row);
+        const unsubscribeMenu = ctx.contextMenus?.active?.subscribe?.(() => {
+          if (hover && ctx.contextMenus.active.getSnapshot()?.kind === "workspace") clearHover();
+        });
+        function onAddPointer(event) {
+          if (event.button === 0 && addWorkspaceButton(event.target)) event.stopPropagation();
         }
-        function menuButtonRow(target) {
-          if (!(target instanceof Element) || target.closest('[data-row-key^="session:"]')) return null;
-          const button = target.closest("button");
-          const row = button?.closest('[data-row-key^="workspace:"]');
-          return row && workspaceMenuButton(row) === button ? row : null;
-        }
-        function onMenuPointer(event) {
-          if (event.button === 0 && addWorkspaceButton(event.target)) {
-            event.stopPropagation();
-            return;
-          }
-          if (event.button === 0 && menuButtonRow(event.target)) event.stopPropagation();
-        }
-        function onMenuClick(event) {
-          if (addWorkspaceButton(event.target)) {
-            event.preventDefault();
-            event.stopPropagation();
-            publishTree({ manage: true, add: true, sequence: ++requestSequence });
-            return;
-          }
-          const row = menuButtonRow(event.target);
-          if (!row) return;
-          showTreeMenu(event, row, true);
-        }
-        function showTreeMenu(event, row, ellipsis = false) {
-          const id = row.getAttribute("data-row-key").slice("workspace:".length);
-          const workspace = ctx.workspaces.list.getSnapshot().items.find((item) => item.workspaceId === id);
-          if (!workspace) return;
+        function onAddClick(event) {
+          if (!addWorkspaceButton(event.target)) return;
           event.preventDefault();
           event.stopPropagation();
-          const nativeMenu = workspaceMenuButton(row);
-          const rect = (ellipsis ? nativeMenu : row).getBoundingClientRect();
-          const displayTitle = row.querySelector('[class*="_projectText"] [class*="_title"]')?.textContent?.trim() || workspace.title;
-          publishTree({
-            workspace,
-            displayTitle,
-            sequence: ++requestSequence,
-            trigger: row,
-            ellipsis,
-            nativeMenu,
-            x: ellipsis ? rect.left : event.clientX || rect.left + 20,
-            y: ellipsis ? rect.bottom : event.clientY || rect.bottom
-          });
+          publishTree({ add: true, sequence: ++requestSequence });
         }
-        function onContextMenu(event) {
-          if (!(event.target instanceof Element)) return;
-          if (event.target.closest('[data-row-key^="session:"]')) return;
-          const row = event.target.closest('[data-row-key^="workspace:"]');
-          if (!row) return;
-          showTreeMenu(event, row);
-        }
-        function onKeyboard(event) {
-          if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
-          onContextMenu(event);
-        }
-        document.addEventListener("contextmenu", onContextMenu, true);
-        document.addEventListener("keydown", onKeyboard, true);
-        document.addEventListener("pointerdown", onMenuPointer, true);
-        document.addEventListener("click", onMenuClick, true);
+        document.addEventListener("pointerdown", onAddPointer, true);
+        document.addEventListener("click", onAddClick, true);
         return () => {
+          unsubscribeMenu?.();
           observer.disconnect();
           refreshNativeCards = () => {
           };
@@ -3336,10 +3291,8 @@ function factory(require2) {
           document.removeEventListener("focusout", onProjectOut, true);
           document.removeEventListener("scroll", clearHover, true);
           window.removeEventListener("resize", clearHover);
-          document.removeEventListener("contextmenu", onContextMenu, true);
-          document.removeEventListener("keydown", onKeyboard, true);
-          document.removeEventListener("pointerdown", onMenuPointer, true);
-          document.removeEventListener("click", onMenuClick, true);
+          document.removeEventListener("pointerdown", onAddPointer, true);
+          document.removeEventListener("click", onAddClick, true);
           publishTree(null);
         };
       });
@@ -4195,7 +4148,7 @@ function factory(require2) {
               setState(value);
               setLoading(false);
             }
-            publishTree({ manage: true, project: project ? structuredClone(project) : { title: "", folders: [], primary: "" }, sessionId, sequence: ++requestSequence });
+            publishTree({ project: project ? structuredClone(project) : { title: "", folders: [], primary: "" }, sessionId, sequence: ++requestSequence });
           } catch (e2) {
             if (launcher.current === request && currentId.current === sessionId) {
               setError(e2.message);
@@ -4490,7 +4443,21 @@ function factory(require2) {
                       "div",
                       { className: "dpm-source", "data-primary": draft.primary === folder, tabIndex: 0, "aria-label": folder },
                       h2("div", { className: "dpm-folder-main", title: folder }, h2(FolderIcon), h2("span", { className: "dpm-folder-name" }, folderLabel(folder, draft.folders))),
-                      draft.primary === folder ? h2("span", { className: "dpm-badge" }, t2("primary")) : button(t2("setPrimaryButton"), () => setDraft({ ...draft, primary: folder }), { className: "dpm-set-primary", "aria-label": t2("setPrimaryButton") + ": " + folder }),
+                      draft.primary === folder ? button(
+                        h2(
+                          React.Fragment,
+                          null,
+                          t2("primary"),
+                          h2(
+                            "svg",
+                            { width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, "aria-hidden": true },
+                            h2("rect", { x: 3, y: 7, width: 14, height: 14, rx: 3 }),
+                            h2("path", { d: "M7 7V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-1" })
+                          )
+                        ),
+                        () => copyPath(folder),
+                        { className: "dpm-badge dpm-copy-primary", title: t2("copy") + ": " + folder, "aria-label": t2("copy") }
+                      ) : button(t2("setPrimaryButton"), () => setDraft({ ...draft, primary: folder }), { className: "dpm-set-primary", "aria-label": t2("setPrimaryButton") + ": " + folder }),
                       button("\xD7", () => removeFolder(folder), { className: "dpm-folder-remove", "aria-label": t2("removeFolder") + ": " + folder, title: t2("removeFolder") })
                     ),
                     warnings(directoryWarnings.filter((w) => w.path === folder))
@@ -4501,7 +4468,7 @@ function factory(require2) {
                 needsDirectoryPolicy && h2("label", { className: "dpm-directory-policy" }, t2("directorySwitch"), h2("select", { "aria-label": t2("directorySwitch"), value: directoryPolicy, disabled: busy, onChange: (e2) => setDirectoryPolicy(e2.target.value) }, h2("option", { value: "" }, t2("directoryPolicy")), h2("option", { value: "keep" }, t2("directoryKeep")), h2("option", { value: "follow" }, t2("directoryRestore")))),
                 h2("p", { className: "dpm-edit-note", title: t2("note") }, t2("saveNote")),
                 h2("div", { className: "dpm-foot" }, draft.id && button(t2("remove"), async () => {
-                  if (window.confirm(t2("removeConfirm")) && await action({ action: "remove", id: draft.id })) close(true);
+                  if (window.confirm(t2(workspaceId ? "removeTreeConfirm" : "removeConfirm")) && await action({ action: "remove", id: draft.id })) close(true);
                 }, { className: "dpm-danger" }), button(t2("cancel"), () => close(), { className: "dpm-cancel" }), button(t2("save"), save, { className: "dpm-save", disabled: busy || !valid }))
               ),
               error && h2("div", { className: "dpm-error", role: "alert" }, error)
@@ -4536,144 +4503,16 @@ function factory(require2) {
       }
       function TreeOverlay() {
         const request = useSyncExternalStore(treeSource.subscribe, treeSource.getSnapshot);
-        const pins = useSyncExternalStore(treePinSource.subscribe, treePinSource.getSnapshot);
-        const [editor, setEditor] = useState(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-        const [position, setPosition] = useState({ left: 8, top: 8 });
-        const menu = useRef2(null);
-        const editorRef = useRef2(editor);
-        editorRef.current = editor;
-        const activeRequest = useRef2(request);
-        activeRequest.current = request;
-        const closeMenu = () => publishTree(null);
-        useEffect(() => {
-          setEditor(null);
-          setError("");
-          setBusy(false);
-          if (!request || request.manage) return;
-          const node = menu.current;
-          const rect = node?.getBoundingClientRect();
-          setPosition({ left: Math.max(8, Math.min(request.x, window.innerWidth - (rect?.width ?? 206) - 8)), top: Math.max(8, Math.min(request.y, window.innerHeight - (rect?.height ?? 280) - 8)) });
-          node?.querySelector("button")?.focus();
-          const outside = (event) => {
-            if (!editorRef.current && !menu.current?.contains(event.target)) closeMenu();
-          };
-          const escape = (event) => {
-            if (!editorRef.current && event.key === "Escape") {
-              event.preventDefault();
-              event.stopPropagation();
-              closeMenu();
-              request.trigger?.focus();
-            }
-          };
-          document.addEventListener("pointerdown", outside, true);
-          document.addEventListener("keydown", escape, true);
-          window.addEventListener("resize", closeMenu);
-          return () => {
-            document.removeEventListener("pointerdown", outside, true);
-            document.removeEventListener("keydown", escape, true);
-            window.removeEventListener("resize", closeMenu);
-          };
-        }, [request]);
-        async function sessionFor(workspace) {
-          const current = Object.values(ctx.sessions.list.getSnapshot().byId).find((s) => (s.retainedBy.mainView ?? 0) > 0)?.id;
-          if (current && workspace.sessionIds.includes(current)) return current;
-          return ctx.sessions.create({ workspaceId: workspace.workspaceId });
-        }
-        async function run(kind) {
-          if (!request || busy || kind === "pin" && treeOrderBusy) return;
-          const target = request;
-          setBusy(true);
-          setError("");
-          try {
-            const workspace = target.workspace;
-            if (kind === "pin") {
-              await setTreePin(workspace.workspaceId, !treePins.includes(workspace.workspaceId));
-              closeMenu();
-              return;
-            }
-            if (kind === "more") {
-              const nativeMenus = ctx.contextMenus;
-              if (typeof nativeMenus?.open !== "function" || typeof nativeMenus?.close !== "function") throw new Error(t2("nativeUnavailable"));
-              nativeMenus.close();
-              if (target.trigger?.isConnected) target.trigger.focus({ preventScroll: true });
-              else document.activeElement?.blur?.();
-              nativeMenus.open({ kind: "workspace", value: { workspaceId: workspace.workspaceId, path: workspace.path, displayTitle: target.displayTitle || workspace.title } }, { x: position.left, y: position.top });
-              closeMenu();
-              return;
-            }
-            if (kind === "openFolder") {
-              await call(void 0, { action: "open_folder", workspaceId: workspace.workspaceId });
-              if (activeRequest.current === target) closeMenu();
-              return;
-            }
-            if (kind === "remove" && !window.confirm(t2("removeTreeConfirm"))) return;
-            const state = await call(void 0, { action: "list" });
-            if (activeRequest.current !== target) return;
-            const project = state.projects.find((p) => p.primary === workspace.path || p.sessionRoots.includes(workspace.path));
-            if (kind === "copy") {
-              await copyPath(project?.primary || workspace.path);
-              closeMenu();
-              return;
-            }
-            if (kind === "newChat") {
-              if (project) await call(void 0, { action: "touch", id: project.id });
-              await openNewSession(workspace.workspaceId, closeMenu);
-              return;
-            }
-            if (kind === "remove") {
-              if (project) await call(void 0, { action: "remove", id: project.id });
-              await ctx.workspaces.delete(workspace.workspaceId);
-              closeMenu();
-              return;
-            }
-            const sessionId = await sessionFor(workspace);
-            ctx.uiWorkspace.openSession(sessionId);
-            setEditor({ sessionId, workspaceId: workspace.workspaceId, project: project ?? { title: workspace.title, folders: [workspace.path], primary: workspace.path } });
-          } catch (e2) {
-            if (activeRequest.current === target) setError(e2.message);
-          } finally {
-            if (activeRequest.current === target) setBusy(false);
-          }
-        }
-        function keyboard(event) {
-          const keys = ["ArrowDown", "ArrowUp", "Home", "End", "Tab"];
-          if (!keys.includes(event.key)) return;
-          const items = [...menu.current.querySelectorAll("[role=menuitem]:not(:disabled)")];
-          if (!items.length) return;
-          event.preventDefault();
-          const current = items.indexOf(document.activeElement);
-          const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (current + (event.key === "ArrowUp" || event.key === "Tab" && event.shiftKey ? -1 : 1) + items.length) % items.length;
-          items[next].focus();
-        }
         if (!request) return null;
-        if (request.manage) return h2(Manager, { key: request.sequence, sessionId: request.sessionId, initialProject: request.add ? { title: "", folders: [], primary: "" } : request.project ?? null, initialOpen: true, hiddenLauncher: true, onClose: closeMenu });
-        if (editor) return h2(Manager, { key: request.sequence, ...editor, initialProject: editor.project, initialOpen: true, hiddenLauncher: true, onClose: closeMenu });
-        const item = (key, label = key) => h2("button", { key, type: "button", role: "menuitem", disabled: busy, onClick: (event) => {
-          if (key === "more") {
-            event.preventDefault();
-            event.stopPropagation();
-          }
-          run(key);
-        }, className: key === "remove" ? "dpm-danger" : void 0 }, t2(label));
-        return h2("div", { className: "dpm" }, h2("style", null, css), h2(
-          "div",
-          { ref: menu, className: "dpm-menu", "data-window-drag-exclude": "", role: "menu", "aria-label": t2("title"), style: position, onKeyDown: keyboard },
-          h2("div", { className: "dpm-menu-title" }, request.workspace.title),
-          item("edit"),
-          item("pin", pins.includes(request.workspace.workspaceId) ? "unpin" : "pin"),
-          item("openFolder"),
-          item("copy"),
-          item("newChat"),
-          h2("button", { type: "button", role: "menuitem", disabled: busy, onClick: () => {
-            const target = workspaceColorTarget(request.workspace);
-            openColor(target, request.nativeMenu || request.trigger, position);
-            closeMenu();
-          } }, t2("colorLabel")),
-          h2("div", { className: "dpm-menu-separator", role: "separator" }),
-          item("more"),
-          item("remove"),
-          error && h2("div", { className: "dpm-error", role: "alert" }, error)
-        ));
+        return h2(Manager, {
+          key: request.sequence,
+          sessionId: request.sessionId,
+          workspaceId: request.workspaceId,
+          initialProject: request.add ? { title: "", folders: [], primary: "" } : request.project,
+          initialOpen: true,
+          hiddenLauncher: true,
+          onClose: () => publishTree(null)
+        });
       }
       function ExperienceOverlay() {
         useSyncExternalStore(noticeSource.subscribe, noticeSource.getSnapshot);
@@ -4757,7 +4596,7 @@ function factory(require2) {
       });
       ctx.effect(() => {
         const mounted = /* @__PURE__ */ new Map(), addButtons = /* @__PURE__ */ new Map();
-        const openAddProject = () => publishTree({ manage: true, add: true, sequence: ++requestSequence });
+        const openAddProject = () => publishTree({ add: true, sequence: ++requestSequence });
         const style = document.createElement("style");
         style.textContent = '.dpm-workspace-actions:not([class*="_headerActionsHidden"]){max-width:none}.dpm-workspace-manage,.dpm-workspace-add{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}.dpm-workspace-manage:focus-visible,.dpm-workspace-add:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-workspace-manage svg,.dpm-workspace-add svg{width:16px;height:16px;pointer-events:none}';
         document.head.append(style);
@@ -4840,6 +4679,40 @@ function factory(require2) {
           style.remove();
         };
       });
+      ctx.slots.inject("contextMenu.icon", () => ctx.slots.register({ name: "contextMenu.icon", key: "dsh-workdock.edit" }, () => h2(
+        "svg",
+        { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true },
+        h2("path", { d: "M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5" })
+      )));
+      async function editWorkspaceProject(workspaceId) {
+        const workspace = ctx.workspaces.list.getSnapshot().items.find((item) => item.workspaceId === workspaceId);
+        if (!workspace) throw new Error(t2("treeProjectUnavailable"));
+        await call(void 0, { action: "list" });
+        const project = matchingProject(workspace);
+        const current = Object.values(ctx.sessions.list.getSnapshot().byId).find((s) => (s.retainedBy.mainView ?? 0) > 0)?.id;
+        const sessionId = current && workspace.sessionIds.includes(current) ? current : await ctx.sessions.create({ workspaceId });
+        ctx.uiWorkspace.openSession(sessionId);
+        publishTree({ sequence: ++requestSequence, sessionId, workspaceId, project: project ?? { title: workspace.title, folders: [workspace.path], primary: workspace.path } });
+      }
+      if (ctx.contextMenus) ctx.effect(() => ctx.contextMenus.register({
+        id: "dsh-workdock.workspace",
+        target: "workspace",
+        order: 150,
+        observe: () => [ctx.locale, treePinSource],
+        resolve: ({ workspaceId }) => {
+          const item = (id, key, action) => ({
+            id,
+            label: t2(id),
+            icon: { key },
+            run: () => action().catch((error) => ctx.contextMenus.notify(error.message))
+          });
+          const pin = treePins.includes(workspaceId) ? "unpin" : "pin";
+          return [
+            item("edit", "dsh-workdock.edit", () => editWorkspaceProject(workspaceId)),
+            item(pin, "workspace.".concat(pin), () => setTreePin(workspaceId, pin === "pin"))
+          ];
+        }
+      }));
       if (ctx.contextMenus) ctx.effect(() => ctx.contextMenus.register({
         id: "dsh-workdock.set-working-directory",
         target: "session",

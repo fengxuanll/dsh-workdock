@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import React, { act } from 'react';
 import { JSDOM } from 'jsdom';
+import {contextMenus} from './context-menus.js';
 
 test('left project tree context menu targets workspace, edits directories and disposes listeners', async () => {
   const dom = new JSDOM('<div id="overlay"></div><div data-row-key="workspace:w1" tabindex="0"><span id="project-label">Project one</span><button id="new-session">+</button><span data-slot-factory="contextMenu.button"><button id="native-menu" data-context-menu-trigger>…</button></span><div data-row-key="session:s1"><span id="session-label">Chat</span></div></div><div data-row-key="workspace:unknown" id="unknown">Unknown</div>',{runScripts:'outside-only',url:'https://harness.test/proxy/'});
@@ -29,7 +30,7 @@ test('left project tree context menu targets workspace, edits directories and di
     sessions:{list:{subscribe:()=>()=>{},getSnapshot:()=>({byId})},create:async options=>{created.push(options);return 'new-session';}},
     workspaces:{list:{getSnapshot:()=>({items:[workspace]})},rename:async(...args)=>{renames.push(args);},delete:async()=>{},create:async()=>workspace},
     uiWorkspace:{openSession:id=>opens.push(id),startSession:()=>{}},
-    contextMenus:{register:()=>()=>{}},
+    contextMenus:contextMenus(),
     remote:{directoryPicker:{pick:async()=>({ok:true,value:'D:/extra-reference'})},commands:{execute(){throw Error('UI must not execute visible slash commands');}}},effect(fn){disposers.push(fn());},
   };
   dom.window.fetch=async(url,options)=>{
@@ -56,13 +57,26 @@ test('left project tree context menu targets workspace, edits directories and di
     plugin.apply(ctx);
   }};
   dom.window.eval(await readFile(new URL('../client.js',import.meta.url),'utf8'));
-  const Overlay=entries.get('dsh-workdock-tree-menu');
-  const Tooltip=entries.get('dsh-workdock-primary-tooltip');
+  const menus=ctx.contextMenus;
+  // Register independent host actions so a replacement menu or duplicated entries fail the test.
+  const nativeCalls=[];
+  for(const [id,order,label] of [['rename',100,'重命名'],['reveal',200,'在文件夹显示'],['copy',210,'复制目录'],['open',220,'打开目录'],['archive',250,'归档所有会话'],['delete',300,'删除工作区']]){
+    menus.register({id:`host.${id}`,target:'workspace',order,resolve:target=>[{id,label,run:()=>nativeCalls.push([id,target.workspaceId])}]});
+  }
+  const nativeRow=document.getElementById('project-label').parentElement;
+  const nativeTrigger=document.getElementById('native-menu');
+  const showNative=event=>{if(!event.defaultPrevented)menus.openWorkspace(workspace);};
+  document.getElementById('project-label').addEventListener('contextmenu',showNative);
+  nativeTrigger.addEventListener('click',showNative);
+  nativeRow.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||(e.key==='F10'&&e.shiftKey))showNative(e);});
   function context(target) {
     const event=new dom.window.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:40,clientY:60});
     document.querySelector(target).dispatchEvent(event);return event;
   }
-  const click = async text => {const button=[...document.querySelectorAll('button')].find(b=>b.textContent===text);assert.ok(button,`Missing button ${text}`);await act(async()=>button.click());};
+  const click = async text => {
+    if(menus.active.getSnapshot())return act(async()=>menus.select(text));
+    const button=[...document.querySelectorAll('button')].find(b=>b.textContent===text);assert.ok(button,`Missing button ${text}`);await act(async()=>button.click());
+  };
   const addWorkspace=document.createElement('button');
   addWorkspace.setAttribute('aria-label','添加工作区');
   addWorkspace.innerHTML='<span>+</span>';document.body.append(addWorkspace);
@@ -100,14 +114,15 @@ test('left project tree context menu targets workspace, edits directories and di
     assert.equal(newSessionClicks,1,'the native new-session action is not a menu trigger');
     assert.equal(document.querySelector('[role=menu]'),null);
     assert.equal(context('#unknown').defaultPrevented,false);
-    await act(async()=>assert.equal(context('#project-label').defaultPrevented,true));
-    assert.ok(document.querySelector('[role=menu][data-window-drag-exclude]'));
-    const contextMenuMarkup=document.querySelector('[role=menu]').innerHTML;
-    assert.ok(![...document.querySelectorAll('[role=menuitem]')].some(b=>b.textContent==='用于当前聊天'));
-    assert.equal(document.activeElement.textContent,'编辑项目');
-    assert.deepEqual([...document.querySelectorAll('[role=menuitem]')].map(b=>b.textContent),['编辑项目','置顶','在资源管理器中打开','复制主要目录路径','新建会话','颜色标记','更多…','移除本地项目'],'the project menu offers no primary-directory switch');
-    await act(async()=>document.activeElement.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true})));
-    assert.equal(document.activeElement.textContent,'置顶');
+    await act(async()=>assert.equal(context('#project-label').defaultPrevented,false));
+    assert.equal(document.querySelector('.dpm-menu'),null,'only the host renders the project menu');
+    assert.equal(menus.active.getSnapshot().kind,'workspace');
+    const labels=()=>menus.items.map(item=>item.label);
+    const expectedLabels=['重命名','编辑项目','置顶','在文件夹显示','复制目录','打开目录','归档所有会话','删除工作区'];
+    assert.deepEqual(labels(),expectedLabels);
+    assert.equal(entries.has('dsh-workdock.newChat'),false);
+    assert.equal(entries.has('dsh-workdock.colorLabel'),false);
+    for(const item of menus.items.filter(item=>item.icon?.key.startsWith('dsh-workdock.')))assert.ok(entries.has(item.icon.key));
     await click('编辑项目');
     assert.ok(document.querySelector('[role=dialog]'));
     assert.equal(document.querySelector('#dpm-name').value,'Project one');
@@ -161,15 +176,15 @@ test('left project tree context menu targets workspace, edits directories and di
     await act(async()=>{document.body.append(nativeCard,unrelatedCard);});
     assert.equal(nativeCard.style.display,'none','already-armed native project cards are suppressed');
     assert.notEqual(unrelatedCard.style.display,'none','other native hover cards remain available');
-    await act(async()=>row.dispatchEvent(new dom.window.MouseEvent('mouseout',{bubbles:true,relatedTarget:document.body})));
+    await act(async()=>context('#project-label'));
     assert.equal(document.querySelector('[role=tooltip]'),null);
     assert.equal(row.getAttribute('aria-describedby'),null);
-    // Both triggers share identical menu entries, order, separators and styles.
-    await act(async()=>document.getElementById('native-menu').click());
-    assert.equal(document.querySelector('[role=menu]').innerHTML,contextMenuMarkup);
-    assert.equal(document.querySelector('[role=menu]').className,'dpm-menu');
-    assert.ok(![...document.querySelectorAll('[role=menuitem]')].some(node=>node.textContent==='项目管理'));
-    assert.ok([...document.querySelectorAll('[role=menuitem]')].some(node=>node.textContent==='编辑项目'));
+    // Even after changing the primary, only the host contributes a directory copy action.
+    const changed=labels();
+    assert.deepEqual(changed,expectedLabels);
+    menus.close();
+    await act(async()=>nativeTrigger.click());
+    assert.deepEqual(labels(),changed);
     await click('编辑项目');
     assert.equal(selectedPanel,null);
     assert.equal(document.querySelector('.dpm-page'),null);
@@ -179,76 +194,17 @@ test('left project tree context menu targets workspace, edits directories and di
     await click('取消');
     assert.equal(document.querySelector('[role=dialog]'),null);
     assert.equal(selectedPanel,null);
-    await act(async()=>document.getElementById('native-menu').click());
-    await click('在资源管理器中打开');
-    assert.ok(calls.some(call=>call.args.action==='open_folder'&&call.args.workspaceId==='w1'));
-    assert.equal(document.querySelector('[role=menu]'),null);
-    // More must open a fresh captured target through the menu service, not toggle
-    // a DOM trigger whose host opener state may still refer to an older popup.
-    let nativeClicks=0,activeNativeTarget=null,failNativeOpen=false,expectedDisplayTitle='Project one';
-    const nativeAPIEvents=[],nativeTargets=[];
-    const nativeTrigger=document.getElementById('native-menu');
-    const nativePopup=document.createElement('div');nativePopup.id='native-popup';nativePopup.setAttribute('role','menu');
-    const nativeAction=document.createElement('button');nativeAction.textContent='Native action';nativePopup.append(nativeAction);
-    const nativeOutside=e=>{if(nativePopup.isConnected&&e.target!==nativeTrigger&&!nativePopup.contains(e.target)){nativePopup.remove();activeNativeTarget=null;}};
-    nativeTrigger.onclick=()=>{nativeClicks++;if(activeNativeTarget){nativePopup.remove();activeNativeTarget=null;}else document.body.append(nativePopup);};
-    ctx.contextMenus.close=()=>{nativeAPIEvents.push('close');nativePopup.remove();activeNativeTarget=null;};
-    ctx.contextMenus.open=(target,point)=>{
-      nativeAPIEvents.push('open');
-      if(failNativeOpen)throw Error('Native menu failed');
-      assert.equal(activeNativeTarget,null,'clear the old occurrence before opening; do not toggle it');
-      assert.equal(document.activeElement.getAttribute('data-row-key'),'workspace:w1','return focus belongs to the stable workspace row, not the unmounting More button');
-      assert.deepEqual(JSON.parse(JSON.stringify(target)),{kind:'workspace',value:{workspaceId:'w1',path:'D:/main',displayTitle:expectedDisplayTitle}});
-      assert.ok(Number.isFinite(point.x)&&Number.isFinite(point.y));
-      nativeTargets.push(target);activeNativeTarget=target;document.body.append(nativePopup);
-    };
-    document.addEventListener('click',nativeOutside);
-    try{
-      for(const mode of ['mouse','keyboard']){
-        await act(async()=>mode==='mouse'?context('#project-label'):nativeTrigger.click());
-        const more=[...document.querySelectorAll('[role=menuitem]')].find(b=>b.textContent==='更多…');assert.ok(more);
-        activeNativeTarget={kind:'workspace',value:{workspaceId:'w1'}};
-        await act(async()=>{
-          if(mode==='mouse'){
-            const label=document.createElement('span');label.textContent=more.textContent;more.replaceChildren(label);
-            label.dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));
-          }else{more.focus();more.click();}
-        });
-        assert.ok(nativePopup.isConnected,'native popup remains after the opening gesture finishes');
-        assert.equal(document.querySelector('.dpm-menu'),null,'plugin menu closes during handoff');
-        await act(async()=>nativeAction.click());assert.ok(nativePopup.isConnected,'inside native popup does not dismiss');
-        await act(async()=>document.body.click());assert.equal(nativePopup.isConnected,false,'subsequent outside click still dismisses');
-      }
-      assert.equal(nativeClicks,0,'never simulate a click on the host toggle');
-      assert.equal(nativeTargets.length,2,'both mouse and keyboard open the captured workspace');
-      assert.deepEqual(nativeAPIEvents,['close','open','close','open']);
-      // Match the native visible label even when it differs from stored title.
-      const label=document.getElementById('project-label'),projectText=document.createElement('span');
-      projectText.className='native_projectText';label.className='native_title';label.before(projectText);projectText.append(label);
-      label.textContent=expectedDisplayTitle='本地项目显示名称';
-      // Missing/replaced row buttons cannot break a service-based handoff.
-      nativeTrigger.remove();
-      await act(async()=>context('#project-label'));
-      await click('更多…');assert.ok(nativePopup.isConnected);nativeOutside({target:document.body});
-      // A service failure must leave an error surface and allow an explicit retry.
-      failNativeOpen=true;
-      await act(async()=>context('#project-label'));await click('更多…');
-      assert.match(document.querySelector('.dpm-menu [role=alert]').textContent,/Native menu failed/);
-      failNativeOpen=false;await click('更多…');assert.ok(nativePopup.isConnected);
-      nativeOutside({target:document.body});
-      const openNative=ctx.contextMenus.open;ctx.contextMenus.open=undefined;
-      await act(async()=>context('#project-label'));await click('更多…');
-      assert.ok(document.querySelector('.dpm-menu [role=alert]'),'missing service reports failure, never a silent DOM fallback');
-      ctx.contextMenus.open=openNative;await click('更多…');assert.ok(nativePopup.isConnected);
-      nativeOutside({target:document.body});
-      const closeNative=ctx.contextMenus.close;ctx.contextMenus.close=undefined;
-      await act(async()=>context('#project-label'));await click('更多…');
-      assert.ok(document.querySelector('.dpm-menu [role=alert]'),'an API without close cannot safely reset a previous native occurrence');
-      ctx.contextMenus.close=closeNative;await click('更多…');assert.ok(nativePopup.isConnected);
-      nativeOutside({target:document.body});
-      label.textContent='Project one';
-      document.querySelector('[data-row-key="workspace:w1"]').prepend(nativeTrigger);
-    }finally{document.removeEventListener('click',nativeOutside);nativePopup.remove();}
+    // Keyboard gestures reach the host, including other contributors' actions.
+    const key=options=>row.dispatchEvent(new dom.window.KeyboardEvent('keydown',{bubbles:true,cancelable:true,...options}));
+    for(const [options,label] of [[{key:'F10',shiftKey:true},'打开目录'],[{key:'ContextMenu'},'删除工作区']]){
+      await act(async()=>assert.ok(key(options)));
+      assert.deepEqual(labels(),changed);
+      await click(label);
+    }
+    assert.deepEqual(nativeCalls,[['open','w1'],['delete','w1']]);
+    assert.ok(!calls.some(call=>['open_folder','remove'].includes(call.args.action)));
+    failAction='list';await act(async()=>context('#project-label'));await click('编辑项目');
+    assert.match(menus.notices.at(-1),/Test operation failed/);failAction=null;
     // Explicit editing may create a workspace chat; passive management must not.
     byId={};sessionsSnapshot={byId};
     await act(async()=>context('#project-label'));
@@ -285,13 +241,6 @@ test('left project tree context menu targets workspace, edits directories and di
     await click('返回聊天');
     showManager=false;
     await act(async()=>renderHarness());
-    const createdBefore=created.length;
-    await act(async()=>context('#project-label'));
-    assert.ok(![...document.querySelectorAll('[role=menuitem]')].some(b=>b.textContent==='新建聊天'));
-    await click('新建会话');
-    assert.equal(created.length,createdBefore+1,'menu explicitly creates even with an existing workspace session');
-    assert.equal(created.at(-1).workspaceId,'w1');assert.equal(opens.at(-1),'new-session');assert.equal(selectedPanel,null);
-    assert.equal(document.querySelector('[role=menu]'),null);
     byId={};sessionsSnapshot={byId};
     await act(async()=>addWorkspace.click());
     assert.match(document.querySelector('[role=dialog]').textContent,/请先打开或创建一个聊天/);
@@ -299,6 +248,8 @@ test('left project tree context menu targets workspace, edits directories and di
     await act(async()=>{for(const dispose of disposers)await dispose?.();root.unmount();});
     assert.equal(nativeCard.style.display,'','native card visibility is restored on plugin disposal');
     assert.equal(context('#project-label').defaultPrevented,false);
+    assert.deepEqual(labels(),['重命名','在文件夹显示','复制目录','打开目录','归档所有会话','删除工作区']);
+    assert.equal(menus.providers.size,6);
     addWorkspace.click();
     addWorkspace.dispatchEvent(new dom.window.MouseEvent('pointerdown',{button:0,bubbles:true}));
     assert.equal(nativeAddClicks,1);assert.equal(nativeAddPointers,1);

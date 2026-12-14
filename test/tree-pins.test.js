@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import React, {act} from 'react';
 import {JSDOM} from 'jsdom';
+import {contextMenus} from './context-menus.js';
 
 const KEY='dsh-workdock-pinned-workspaces';
 const ORDER_KEY='dsh-workdock-workspace-unpinned-order';
@@ -42,6 +43,7 @@ async function harness(t,{saved,baseline,locale='en',workspaces=workspaceFixture
   }
   function publish(items){snapshot={...snapshot,items};renderNative();for(const fn of listeners)fn();}
   const ctx={
+    contextMenus:contextMenus(),
     effect(fn){disposers.push(fn());},
     locale:{register(_ns,values){dictionary=values[locale];return()=>{};},bind(){return key=>dictionary[key];}},
     slots:{inject(_name,fn){fn();},register(options,component){entries.set(options.key||options.id,component);return()=>{};}},
@@ -71,11 +73,9 @@ async function harness(t,{saved,baseline,locale='en',workspaces=workspaceFixture
     React.createElement(entries.get('dsh-workdock-experience')))));
   const ids=()=>snapshot.items.map(item=>item.workspaceId);
   const nativeIds=()=>[...document.querySelectorAll('#native-list > [data-row-key]')].map(row=>row.dataset.rowKey.slice('workspace:'.length));
-  const context=async id=>{let event;await act(async()=>{event=new dom.window.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:40,clientY:60});document.getElementById(`label-${id}`).dispatchEvent(event);});return event;};
-  const click=async target=>act(async()=>{const node=typeof target==='string'?document.querySelector(target):target;assert.ok(node,`Missing click target ${target}`);node.click();});
-  const menuLabels=()=>[...document.querySelectorAll('[role=menuitem]')].map(node=>node.textContent);
-  const menuAction=label=>{const node=[...document.querySelectorAll('[role=menuitem]')].find(node=>node.textContent===label);assert.ok(node,`Missing menu action ${label}; got ${menuLabels().join(', ')}`);return node;};
-  const action=async label=>click(menuAction(label));
+  const context=async id=>act(async()=>ctx.contextMenus.openWorkspace(snapshot.items.find(w=>w.workspaceId===id)));
+  const menuLabels=()=>ctx.contextMenus.items.map(item=>item.label);
+  const action=async label=>act(async()=>ctx.contextMenus.select(label));
   const pin=async id=>{await context(id);await action(locale==='zh'?'置顶':'Pin');};
   const unpin=async id=>{await context(id);await action(locale==='zh'?'取消置顶':'Unpin');};
   const storage=async(value,{key=KEY}={})=>act(async()=>{
@@ -97,7 +97,7 @@ async function harness(t,{saved,baseline,locale='en',workspaces=workspaceFixture
     assert.deepEqual(opened,[]);assert.deepEqual(started,[]);assert.deepEqual(created,[]);assert.deepEqual(workspaceWrites,[]);assert.deepEqual(panels,[]);
     assert.ok(requests.every(request=>request.args.action==='list'),'native pinning must not call management backend pin/save/bind/touch or mutate chats');
   };
-  return {dom,ctx,ids,nativeIds,rows,moves,context,click,menuLabels,menuAction,action,pin,unpin,storage,dispose,assertNative,assertNoChatMutation,
+  return {dom,ctx,ids,nativeIds,rows,moves,context,menuLabels,action,pin,unpin,storage,dispose,assertNative,assertNoChatMutation,
     get saved(){return JSON.parse(dom.window.localStorage.getItem(KEY)||'[]');},
     setGate(value){gate=value;},setMoveFailure(value){moveFailure=value;},
     async setWorkspaces(items){await act(async()=>publish(items));},
@@ -105,15 +105,14 @@ async function harness(t,{saved,baseline,locale='en',workspaces=workspaceFixture
   };
 }
 
-test('native tree right-click and ellipsis share Pin/Unpin; pin reorders actual model groups without extra rows or chat mutations',async t=>{
-  const h=await harness(t);assert.equal((await h.context('w3')).defaultPrevented,true);
+test('native workspace Pin/Unpin reorders actual model groups without extra rows or chat mutations',async t=>{
+  const h=await harness(t);await h.context('w3');
   const labels=h.menuLabels();assert.ok(labels.includes('Pin'));assert.ok(!labels.includes('Unpin'));
-  await h.click('#menu-w3');assert.deepEqual(h.menuLabels(),labels);
   await h.action('Pin');assert.deepEqual(h.saved,['w3']);assert.deepEqual(h.ids(),['w3','w1','w2','w4']);assert.ok(h.moves.length>0);
   assert.deepEqual(JSON.parse(h.dom.window.localStorage.getItem(ORDER_KEY)),['w1','w2','w3','w4']);
   assert.deepEqual(JSON.parse(h.moves[0].pinsAtCall),['w3'],'pin persistence is validated before the first native model write');
   h.assertNative();await h.context('w3');const pinned=h.menuLabels();assert.ok(pinned.includes('Unpin'));assert.ok(!pinned.includes('Pin'));
-  await h.click('#menu-w3');assert.deepEqual(h.menuLabels(),pinned);await h.action('Unpin');
+  await h.action('Unpin');
   assert.deepEqual(h.saved,[]);assert.deepEqual(h.ids(),['w1','w2','w3','w4']);h.assertNative();h.assertNoChatMutation();
 });
 
@@ -148,7 +147,8 @@ test('malformed or non-array saved pins do not change native order and can be re
 });
 
 test('cross-tab pin changes reconcile native model order and ignore unrelated storage events',async t=>{
-  const h=await harness(t);await h.storage('["w4","w2"]');assert.deepEqual(h.ids(),['w4','w2','w1','w3']);
+  const h=await harness(t);await h.context('w4');await h.storage('["w4","w2"]');assert.deepEqual(h.ids(),['w4','w2','w1','w3']);
+  assert.ok(h.menuLabels().includes('Unpin'),'an open native menu follows pin updates');
   const count=h.moves.length;await h.storage('["w1"]',{key:'unrelated-preference'});assert.deepEqual(h.ids(),['w4','w2','w1','w3']);assert.equal(h.moves.length,count);
   await h.storage('["w3","missing","w3"]');assert.deepEqual(h.ids(),['w3','w4','w2','w1'],'autosync keeps the current relative order of normal workspaces');
   await h.storage(null);assert.deepEqual(h.ids(),['w3','w4','w2','w1'],'cross-tab clear does not undo native manual ordering');h.assertNative();h.assertNoChatMutation();
@@ -159,38 +159,39 @@ test('storage failures show menu errors without changing pin state or starting n
   prototype.setItem=function(key,value){if(key===KEY&&fail)throw new h.dom.window.DOMException('Storage quota denied','QuotaExceededError');return original.call(this,key,value);};
   t.after(()=>{prototype.setItem=original;});
   await h.context('w3');fail=true;await h.action('Pin');assert.deepEqual(h.ids(),['w1','w2','w3','w4']);assert.equal(h.moves.length,0);assert.equal(h.dom.window.localStorage.getItem(KEY),null);
-  assert.match(document.querySelector('[role=menu] [role=alert]')?.textContent||'',/Storage quota denied/);
-  fail=false;await h.action('Pin');const count=h.moves.length;await h.context('w3');fail=true;await h.action('Unpin');
+  assert.match(h.ctx.contextMenus.notices.at(-1),/Storage quota denied/);
+  fail=false;await h.pin('w3');const count=h.moves.length;await h.context('w3');fail=true;await h.action('Unpin');
   assert.deepEqual(h.saved,['w3']);assert.deepEqual(h.ids(),['w3','w1','w2','w4']);assert.equal(h.moves.length,count);
-  assert.match(document.querySelector('[role=menu] [role=alert]')?.textContent||'',/Storage quota denied/);
-  fail=false;await h.action('Unpin');assert.deepEqual(h.saved,[]);h.assertNative();h.assertNoChatMutation();
+  assert.equal(h.ctx.contextMenus.notices.length,2);
+  assert.match(h.ctx.contextMenus.notices.at(-1),/Storage quota denied/);
+  fail=false;await h.unpin('w3');assert.deepEqual(h.saved,[]);h.assertNative();h.assertNoChatMutation();
 });
 
-test('pending native reorder disables menu actions and double clicks do not duplicate pin requests',async t=>{
-  const h=await harness(t);let release;h.setGate(new Promise(resolve=>{release=resolve;}));await h.context('w4');const button=h.menuAction('Pin');
-  await act(async()=>{button.click();button.click();});assert.equal(button.disabled,true);assert.ok([...document.querySelectorAll('[role=menuitem]')].every(node=>node.disabled));
+test('pending native reorder cannot be duplicated by reopening the menu',async t=>{
+  const h=await harness(t);let release,pending;h.setGate(new Promise(resolve=>{release=resolve;}));await h.context('w4');
+  await act(async()=>{pending=h.ctx.contextMenus.select('Pin');});assert.deepEqual(h.menuLabels(),[]);
+  await h.pin('w4');
   assert.deepEqual(h.ids(),['w1','w2','w3','w4'],'host order is unchanged until insertBefore resolves');
   assert.equal(h.moves.length,1,'only one native reorder request may be in flight');
-  h.setGate(null);await act(async()=>release());assert.deepEqual(h.saved,['w4']);assert.deepEqual(h.ids(),['w4','w1','w2','w3']);h.assertNative();h.assertNoChatMutation();
+  h.setGate(null);await act(async()=>{release();await pending;});assert.deepEqual(h.saved,['w4']);assert.deepEqual(h.ids(),['w4','w1','w2','w3']);h.assertNative();h.assertNoChatMutation();
 });
 
-test('native reorder failure is visible in the menu and permits an explicit retry',async t=>{
+test('native reorder failure shows a host notice and permits an explicit retry',async t=>{
   const h=await harness(t);h.setMoveFailure('Native order rejected');await h.pin('w3');
-  assert.match(document.querySelector('[role=menu] [role=alert]')?.textContent||'',/Native order rejected/);assert.deepEqual(h.ids(),['w1','w2','w3','w4']);assert.deepEqual(h.saved,[],'failed explicit reorder restores previous pin persistence');
-  assert.ok([...document.querySelectorAll('[role=menuitem]')].every(node=>!node.disabled),'failure must release busy state');
-  h.setMoveFailure(null);await h.action('Pin');assert.deepEqual(h.ids(),['w3','w1','w2','w4']);assert.deepEqual(h.saved,['w3']);h.assertNative();h.assertNoChatMutation();
+  assert.match(h.ctx.contextMenus.notices.at(-1),/Native order rejected/);assert.deepEqual(h.ids(),['w1','w2','w3','w4']);assert.deepEqual(h.saved,[],'failed explicit reorder restores previous pin persistence');
+  h.setMoveFailure(null);await h.pin('w3');assert.deepEqual(h.ids(),['w3','w1','w2','w4']);assert.deepEqual(h.saved,['w3']);h.assertNative();h.assertNoChatMutation();
 });
 
 test('partially failed native unpin restores its previous pin preference and original model order',async t=>{
   const h=await harness(t);await h.pin('w4');const count=h.moves.length;
   h.setMoveFailure(index=>index===count+2?'Second native move rejected':null);await h.unpin('w4');
-  assert.match(document.querySelector('[role=menu] [role=alert]')?.textContent||'',/Second native move rejected/);
+  assert.match(h.ctx.contextMenus.notices.at(-1),/Second native move rejected/);
   assert.deepEqual(h.saved,['w4']);assert.deepEqual(h.ids(),['w4','w1','w2','w3'],'best-effort rollback restores already-applied native moves');
-  h.setMoveFailure(null);await h.action('Unpin');assert.deepEqual(h.saved,[]);assert.deepEqual(h.ids(),['w1','w2','w3','w4']);h.assertNative();h.assertNoChatMutation();
+  h.setMoveFailure(null);await h.unpin('w4');assert.deepEqual(h.saved,[]);assert.deepEqual(h.ids(),['w1','w2','w3','w4']);h.assertNative();h.assertNoChatMutation();
 });
 
 test('unsupported host reorder API reports a menu error, without fallback shortcuts, state changes or chat mutations',async t=>{
-  const h=await harness(t,{supported:false});await h.pin('w3');assert.ok(document.querySelector('[role=menu] [role=alert]'));
+  const h=await harness(t,{supported:false});await h.pin('w3');assert.match(h.ctx.contextMenus.notices.at(-1),/does not support workspace ordering/);
   assert.deepEqual(h.saved,[]);assert.deepEqual(h.ids(),['w1','w2','w3','w4']);h.assertNative();h.assertNoChatMutation();
 });
 
@@ -211,6 +212,6 @@ test('workspace updates stable-partition pins without changing current normal/ne
 test('native remount keeps one row per workspace; disposal disconnects storage/model reconciliation and preserves host tree',async t=>{
   const h=await harness(t);await h.pin('w3');await h.remount();h.assertNative();assert.deepEqual(h.ids(),['w3','w1','w2','w4']);
   await act(async()=>h.dispose());const count=h.moves.length;await h.storage('["w2"]');await h.remount('after');
-  assert.equal(h.moves.length,count);assert.deepEqual(h.ids(),['w3','w1','w2','w4']);assert.equal((await h.context('w1')).defaultPrevented,false);
+  assert.equal(h.moves.length,count);assert.deepEqual(h.ids(),['w3','w1','w2','w4']);await h.context('w1');assert.deepEqual(h.menuLabels(),[]);
   assert.ok(document.getElementById('native-add'));assert.ok(document.getElementById('native-list'));h.assertNative();h.assertNoChatMutation();
 });

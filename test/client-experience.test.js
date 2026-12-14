@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import React, {act} from 'react';
 import {JSDOM} from 'jsdom';
+import {contextMenus} from './context-menus.js';
 
 test('project browsing, draft protection, shortcuts, folder recovery and global feedback', async()=>{
   const dom=new JSDOM('<div id="root"></div><div data-row-key="workspace:w"><span id="row">Workspace</span><button>…</button></div>',{url:'https://test.local/',runScripts:'outside-only'});
@@ -25,12 +26,13 @@ test('project browsing, draft protection, shortcuts, folder recovery and global 
     React.createElement(entries.get('dsh-workdock-experience'))));
   let snapshot={byId:{}},dictionary,selection='D:/one/src',confirmResult=false,confirmations=0,releaseSave=null,warning=true;
   let projects=[
-    {id:'z',title:'Zulu',primary:'D:/one/src',folders:['D:/one/src','D:/two/src'],sessionRoots:['D:/one/src'],pinned:false,lastUsedAt:10},
+    {id:'z',title:'Zulu',primary:'D:/one/src',folders:['D:/one/src','D:/two/src'],sessionRoots:['D:/one/src','D:/old'],pinned:false,lastUsedAt:10},
     {id:'a',title:'Alpha',primary:'D:/alpha',folders:['D:/alpha'],sessionRoots:[],pinned:false,lastUsedAt:30},
     {id:'p',title:'Pinned',primary:'D:/pinned',folders:['D:/pinned'],sessionRoots:[],pinned:true},
   ];
   dom.window.confirm=()=>{confirmations++;return confirmResult;};
   const ctx={
+    contextMenus:contextMenus(),
     effect(fn){disposers.push(fn());},
     locale:{register(_ns,values){dictionary=values.en;},bind(){return key=>dictionary[key];}},
     slots:{inject(_slot,fn){fn();},register(options,component){if(options.name!=='sidebar.panellist')entries.set(options.key||options.id,component);}},
@@ -56,12 +58,15 @@ test('project browsing, draft protection, shortcuts, folder recovery and global 
   dom.window.eval(await readFile(new URL('../client.js',import.meta.url),'utf8'));
   const Manager=entries.get('dsh-workdock-dock'),Overlay=entries.get('dsh-workdock-tree-menu'),Experience=entries.get('dsh-workdock-experience');
   const render=async(show=false)=>act(async()=>{showManager=show;renderHarness();});
-  const click=async(text,scope=document)=>{const node=[...scope.querySelectorAll('button')].find(b=>b.textContent===text);assert.ok(node,`Missing button ${text}`);await act(async()=>node.click());};
+  const click=async(text,scope=document)=>{
+    if(ctx.contextMenus.active.getSnapshot())return act(async()=>ctx.contextMenus.select(text));
+    const node=[...scope.querySelectorAll('button')].find(b=>b.textContent===text);assert.ok(node,`Missing button ${text}`);await act(async()=>node.click());
+  };
   const input=async(node,value)=>act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value').set.call(node,value);node.dispatchEvent(new dom.window.Event('input',{bubbles:true}));});
   const key=async(key,extra={})=>{const event=new dom.window.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...extra});await act(async()=>document.querySelector('[role=dialog]').dispatchEvent(event));return event;};
   const names=()=>[...document.querySelectorAll('.dpm-card strong')].map(n=>n.textContent);
   const card=title=>[...document.querySelectorAll('.dpm-card')].find(n=>n.querySelector('strong').textContent===title);
-  const context=async()=>act(async()=>document.getElementById('row').dispatchEvent(new dom.window.MouseEvent('contextmenu',{bubbles:true,cancelable:true})));
+  const context=async()=>act(async()=>ctx.contextMenus.openWorkspace(ctx.workspaces.list.getSnapshot().items[0]));
   try{
     await render();
     await act(async()=>ctx.layout.selectPanel('dsh-workdock-projects'));
@@ -80,33 +85,33 @@ test('project browsing, draft protection, shortcuts, folder recovery and global 
     await act(async()=>{sort.value='recent';sort.dispatchEvent(new dom.window.Event('change',{bubbles:true}));});
     assert.deepEqual(names(),['⌖ Pinned','Alpha','Zulu']);
     assert.equal(dom.window.localStorage.getItem('dsh-workdock-sort'),'recent');
-    await click('Open folder in file manager',card('Zulu'));
+    await click('Open folder',card('Zulu'));
     assert.ok(calls.some(c=>c.args.action==='open_folder'&&c.args.id==='z'&&!c.sessionId));
     assert.equal([...card('Zulu').querySelectorAll('button')].some(button=>button.textContent==='Copy primary path'),false,'the project list no longer includes the copy-primary action');
     const actionsStyle=dom.window.getComputedStyle(card('Zulu').querySelector('.dpm-actions'));
-    assert.equal(actionsStyle.width,'1%');assert.equal(actionsStyle.whiteSpace,'nowrap');
+    assert.equal(actionsStyle.width,'max-content');assert.equal(actionsStyle.whiteSpace,'nowrap');
     assert.equal(dom.window.getComputedStyle(card('Zulu').querySelector('.dpm-actions .dpm-row')).flexWrap,'nowrap');
     for(const button of card('Zulu').querySelectorAll('.dpm-actions button')){
       const style=dom.window.getComputedStyle(button);assert.equal(style.flexShrink,'0');assert.equal(style.whiteSpace,'nowrap');
     }
-    await context();await click('Copy primary path');assert.match(document.querySelector('.dpm-global [role=alert]').textContent,/Clipboard is unavailable/);
-    await expire(3000);assert.match(document.querySelector('.dpm-global [role=alert]').textContent,/Clipboard is unavailable/,'error notices stay until dismissed');
-    let copied='';Object.defineProperty(dom.window.navigator,'clipboard',{value:{writeText:async path=>{copied=path;}},configurable:true});
-    await context();await click('Copy primary path');assert.equal(copied,'D:/one/src');
-    assert.match(document.querySelector('.dpm-global [role=status]').textContent,/Path copied/);
-    await expire(3000);assert.doesNotMatch(document.querySelector('.dpm-global')?.textContent||'',/Path copied/,'status notices dismiss themselves after 3s');
+    await context();assert.ok(!ctx.contextMenus.items.some(item=>item.id==='copy'),'native copy already uses the primary path');
+    ctx.contextMenus.close();
+    const historical={workspaceId:'w',title:'Zulu',path:'D:/old',sessionIds:[]};
+    ctx.workspaces.list.getSnapshot=()=>({items:[historical]});
     assert.deepEqual(created,[],'passive browsing must not create sessions');
     await click('New session',card('Zulu'));assert.deepEqual(started,['workspace-chat']);
     assert.equal(created.length,1,'explicit new-session action creates one session');
     assert.equal(calls.find(c=>c.args.action==='touch').sessionId,undefined);
-    await context();await click('Open folder in file manager');
-    assert.equal(calls.at(-1).args.action,'open_folder');assert.equal(calls.at(-1).sessionId,undefined);
-    await context();confirmResult=true;await click('Remove project');assert.deepEqual(deleted,['w']);
-    assert.equal(calls.at(-1).sessionId,undefined);
-    assert.equal(created.length,1,'opening folders and deleting must not create additional sessions');
     await context();await click('Edit project');
     assert.deepEqual(JSON.parse(JSON.stringify(created)),[{workspaceId:'w'},{workspaceId:'w'}]);
     assert.ok(document.getElementById('dpm-name'));
+    const copyPrimary=()=>act(async()=>document.querySelector('[data-primary=true] button[aria-label="Copy primary path"]').click());
+    await copyPrimary();assert.match(document.querySelector('.dpm-global [role=alert]').textContent,/Clipboard is unavailable/);
+    await expire(3000);assert.match(document.querySelector('.dpm-global [role=alert]').textContent,/Clipboard is unavailable/,'error notices stay until dismissed');
+    let copied='';Object.defineProperty(dom.window.navigator,'clipboard',{value:{writeText:async path=>{copied=path;}},configurable:true});
+    await copyPrimary();assert.equal(copied,'D:/one/src','copy the primary, not the historical workspace path');
+    assert.match(document.querySelector('.dpm-global [role=status]').textContent,/Path copied/);
+    await expire(3000);assert.doesNotMatch(document.querySelector('.dpm-global')?.textContent||'',/Path copied/,'status notices dismiss themselves after 3s');
     await click('Cancel');
     await act(async()=>{snapshot={byId:{s:{id:'s',retainedBy:{mainView:1}}}};for(const fn of sessionListeners)fn();});
     await render(true);await act(async()=>ctx.layout.selectPanel('dsh-workdock-projects'));await click('Edit project',card('Zulu'));
@@ -151,8 +156,10 @@ test('project browsing, draft protection, shortcuts, folder recovery and global 
     assert.ok(![...document.querySelectorAll('button')].some(b=>b.textContent==='Use in this chat'));
     assert.ok(!calls.some(c=>c.args.action==='bind'),'browsing cannot bind the current chat');
     await click('Back to chat');
-    await context();await click('Edit project');await click('Remove project');
-    assert.deepEqual(deleted,['w','w'],'removing from a tree editor also unregisters its workspace');
+    await context();await click('Edit project');
+    dom.window.confirm=message=>{assert.match(message,/delete the selected workspace/);return true;};
+    await click('Remove project');
+    assert.deepEqual(deleted,['w'],'removing from a tree editor also unregisters its workspace');
   }finally{
     await act(async()=>{root.unmount();for(const dispose of disposers)dispose?.();});dom.window.close();
     for(const [key,value]of Object.entries(previous)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}
