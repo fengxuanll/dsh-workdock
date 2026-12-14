@@ -1,8 +1,8 @@
 // Build an offline browser fixture from the actual plugin + installed React.
 // Only the Harness service/slot boundary and network responses are stubbed.
-import {readFile, mkdir, writeFile} from 'node:fs/promises';
+import {mkdir, writeFile} from 'node:fs/promises';
+import {react,client} from './preview-runtime.mjs';
 const root=new URL('../',import.meta.url);
-const [react,reactDOM,client]=await Promise.all(['node_modules/react/umd/react.development.js','node_modules/react-dom/umd/react-dom.development.js','client.js'].map(path=>readFile(new URL(path,root),'utf8')));
 const inline=text=>text.replace(/<\/script/gi,'<\\/script');
 const fixture=String.raw`
 const h=React.createElement,entries=new Map(),disposers=[],requests=[],createdSessions=[],openedSessions=[],navigation=[],shortcutSessions=[];
@@ -34,7 +34,7 @@ window.fetch=async(url,options)=>{
  if(args.action==='remove')projects=projects.filter(p=>p.id!==args.id);
  return {ok:true,json:async()=>({ok:true,value})};
 };
-window.__ModuleLoader__={load({factory}){factory(()=>React).apply(ctx);}};
+window.__ModuleLoader__={load({factory}){factory(name=>name==='react-dom'?ReactDOM:React).apply(ctx);}};
 `;
 const checks=String.raw`
 const root=ReactDOM.createRoot(document.getElementById('root'));
@@ -141,7 +141,7 @@ const input=async(node,value)=>{Object.getOwnPropertyDescriptor(HTMLInputElement
 `;
 // A main keyed slot and a sidebar id are separate namespaces in the real host.
 const adjustedFixture=fixture.replace("entries.set(options.id||options.key,{options,component});", "entries.set(options.name==='sidebar.panellist'?'nav-projects':options.id||options.key,{options,component});");
-const html='<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,#root{height:100%;margin:0}body{font:14px "Segoe UI","Microsoft YaHei",sans-serif;background:#292929;color:#eee}.fixture-shell{height:100%;display:grid;grid-template-columns:230px minmax(0,1fr)}aside{padding:24px 16px;background:#202020;border-right:1px solid #404040}.fixture-brand{font-size:20px;font-weight:600;margin-bottom:30px}aside button{background:#384658;color:#e3edff;border:0;padding:10px 12px;border-radius:9px;width:100%;text-align:left;font:inherit}.fixture-workspace{color:#aaa;font-size:12px;margin:32px 10px 12px}.fixture-path{padding:10px}.GAkraW_sectionHeader{display:flex;align-items:center;gap:6px;font-size:12px;color:#aaa}.GAkraW_sectionHeader>span{flex:1}.GAkraW_headerActions{display:flex;gap:4px;max-width:60px;overflow:hidden;flex:none}.GAkraW_headerActionsHidden{max-width:0;opacity:0;visibility:hidden;pointer-events:none}.GAkraW_sectionHeader button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;background:transparent;color:inherit;border-radius:5px}.GAkraW_sectionHeader button:hover{background:#383838}main{display:flex;flex-direction:column;min-width:0;min-height:0}.fixture-conversation{padding:32px;box-sizing:border-box;margin-top:auto;height:160px;transform:translateZ(0)}</style></head><body><div id="root"></div><script>'+inline(react)+'</script><script>'+inline(reactDOM)+'</script><script>'+inline(adjustedFixture)+'</script><script>'+inline(client)+'</script><script>'+inline(checks)+'</script></body></html>';
+const html='<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,#root{height:100%;margin:0}body{font:14px "Segoe UI","Microsoft YaHei",sans-serif;background:#292929;color:#eee}.fixture-shell{height:100%;display:grid;grid-template-columns:230px minmax(0,1fr)}aside{padding:24px 16px;background:#202020;border-right:1px solid #404040}.fixture-brand{font-size:20px;font-weight:600;margin-bottom:30px}aside button{background:#384658;color:#e3edff;border:0;padding:10px 12px;border-radius:9px;width:100%;text-align:left;font:inherit}.fixture-workspace{color:#aaa;font-size:12px;margin:32px 10px 12px}.fixture-path{padding:10px}.GAkraW_sectionHeader{display:flex;align-items:center;gap:6px;font-size:12px;color:#aaa}.GAkraW_sectionHeader>span{flex:1}.GAkraW_headerActions{display:flex;gap:4px;max-width:60px;overflow:hidden;flex:none}.GAkraW_headerActionsHidden{max-width:0;opacity:0;visibility:hidden;pointer-events:none}.GAkraW_sectionHeader button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;background:transparent;color:inherit;border-radius:5px}.GAkraW_sectionHeader button:hover{background:#383838}main{display:flex;flex-direction:column;min-width:0;min-height:0}.fixture-conversation{padding:32px;box-sizing:border-box;margin-top:auto;height:160px;transform:translateZ(0)}</style></head><body><div id="root"></div><script>'+inline(react)+'</script><script>'+inline(adjustedFixture)+'</script><script>'+inline(client)+'</script><script>'+inline(checks)+'</script></body></html>';
 await mkdir(new URL('dist/',root),{recursive:true});
 await writeFile(new URL('dist/project-page-preview.html',root),html);
 console.log(new URL('dist/project-page-preview.html',root).pathname);

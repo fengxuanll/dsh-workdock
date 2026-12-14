@@ -164,7 +164,7 @@ test('workspace toolbar survives native rerenders and cleans up without changing
   const original=document.querySelector('.dpm-workspace-manage');
   await act(async()=>original.remove());
   assert.equal(document.querySelector('.dpm-workspace-manage'),original,'removed icon is restored once');
-  await act(async()=>fixture.innerHTML='<div class="next_root"><div class="next_sectionHeader"><span>工作区</span><div class="next_headerActions next_headerActionsHidden"><button id="native-add">+</button></div></div></div><div class="decoy_sectionHeader"><div class="decoy_headerActions"></div></div>');
+  await act(async()=>fixture.innerHTML='<div data-slot-children="sidebar"><div data-sidebar-workspace-header class="next_sectionHeader"><span>工作区</span><div class="next_headerActions next_headerActionsHidden"><button id="native-add">+</button></div></div></div><div class="decoy_sectionHeader"><div class="decoy_headerActions"></div></div>');
   assert.equal(document.querySelectorAll('.dpm-workspace-manage').length,1);
   const icon=document.querySelector('.dpm-workspace-manage');assert.ok(icon.classList.contains('next_iconButton'));
   assert.ok(icon.parentElement.classList.contains('next_headerActionsHidden'),'search visibility remains host-owned');

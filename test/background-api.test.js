@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { access, mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { apply } from '../src/index.js';
 
 test('background route reads and saves projects without executing commands or appending chat events',async()=>{
@@ -67,7 +68,9 @@ test('background route reads and saves projects without executing commands or ap
   }finally{for(const dispose of disposers)await dispose?.();await rm(root,{recursive:true,force:true});}
 });
 
-const connectionModule=new URL('../.reference/runtime/node_modules/@deepseek-ai/dsh-client-connection/lib/index.js',import.meta.url);
+const connectionModule=process.env.DSH_INSTALL_DIR && process.versions.electron
+  ? pathToFileURL(join(process.env.DSH_INSTALL_DIR,'../dsh-client-connection/lib/index.js'))
+  : new URL('../.reference/runtime/node_modules/@deepseek-ai/dsh-client-connection/lib/index.js',import.meta.url);
 test('actual Harness Connection admits background routes only for the authenticated owner peer',{
   skip:!await access(connectionModule).then(()=>true,()=>false),
 },async()=>{

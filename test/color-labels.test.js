@@ -5,7 +5,7 @@ import React, { act } from 'react';
 import { JSDOM } from 'jsdom';
 
 test('project and session color controls persist, stay independent and survive native rerenders',async()=>{
-  const dom=new JSDOM('<div id="overlay"></div><div data-row-key="workspace:w1"><span class="host_projectText"><span class="host_title" id="project-label">Project</span></span><button id="native-menu">…</button></div><div data-row-key="session:s1"><span id="session-label" class="host_title" style="color: white">Chat</span><span class="host_time" style="color: gray">12:00</span></div><div data-row-key="workspace:w2"><span class="host_projectText"><span class="host_title">Native project</span></span></div>',{runScripts:'outside-only',url:'https://harness.test/'});
+  const dom=new JSDOM('<div id="overlay"></div><div data-row-key="workspace:w1"><span class="host_projectText"><span class="host_title" id="project-label">Project</span></span><button id="native-menu" data-context-menu-trigger>…</button></div><div data-row-key="session:s1"><span id="session-label" class="host_title" style="color: white">Chat</span><span class="host_time" style="color: gray">12:00</span></div><div data-row-key="workspace:w2"><span class="host_projectText"><span class="host_title">Native project</span></span></div>',{runScripts:'outside-only',url:'https://harness.test/'});
   const previous={window:globalThis.window,document:globalThis.document,IS_REACT_ACT_ENVIRONMENT:globalThis.IS_REACT_ACT_ENVIRONMENT};
   globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
   dom.window.structuredClone=structuredClone;

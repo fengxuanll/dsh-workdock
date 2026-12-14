@@ -1,1229 +1,4863 @@
-window.__ModuleLoader__.load({
-  id: 'dsh-workdock',
-  factory(require) {
-    const React = require('react');
-    const h = React.createElement;
-    const { useState, useEffect, useRef, useSyncExternalStore } = React;
-    const baseCss = `
-.dpm button,.dpm input{font:inherit;color:inherit}.dpm button{cursor:pointer;border:1px solid var(--dsw-alias-border-l3,#555);background:transparent;border-radius:9px;padding:7px 11px}.dpm button:hover{background:var(--dsw-alias-bg-hover,#ffffff15)}.dpm button:disabled{opacity:.45;cursor:default}.dpm input{box-sizing:border-box;background:transparent;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:9px;padding:10px;width:100%}.dpm-backdrop{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:1000;padding:20px}.dpm-dialog{box-sizing:border-box;width:min(660px,100%);max-height:85vh;overflow:auto;padding:24px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:20px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-text-primary,#eee);box-shadow:0 24px 90px #0006}.dpm-head,.dpm-row,.dpm-foot{display:flex;align-items:center;gap:10px}.dpm-head{justify-content:space-between;margin-bottom:18px}.dpm h2{font-size:20px;margin:0}.dpm p{opacity:.7;font-size:13px;line-height:1.6}.dpm-list{display:grid;gap:10px;margin:16px 0}.dpm-card{padding:13px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px}.dpm-path{font-size:12px;opacity:.65;word-break:break-all;margin:6px 0 10px}.dpm-row{flex-wrap:wrap}.dpm-row .dpm-grow{flex:1;min-width:100px}.dpm-source{padding:12px 0;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-source input[type=radio]{width:auto}.dpm-source label{display:flex;gap:9px;align-items:center;word-break:break-all;font-size:13px}.dpm-source button{font-size:12px}.dpm-foot{justify-content:flex-end;margin-top:22px}.dpm .dpm-save{background:var(--dsw-alias-text-primary,#eee);color:var(--dsw-alias-bg-base,#292929)}.dpm .dpm-danger{color:#ef8880}.dpm-error{color:#ef8880;font-size:13px;margin-top:12px;white-space:pre-wrap}.dpm-badge{font-size:11px;color:#8bb6ed;margin-left:8px}.dpm-launch{width:100%;text-align:left}.dpm label.dpm-label{display:block;margin:16px 0 8px;font-size:13px}.dpm-dock{font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpm-mini{font-size:12px!important;padding:4px 8px!important}
-.dpm-menu{position:fixed;z-index:1100;width:228px;box-sizing:border-box;max-height:calc(100vh - 16px);overflow:auto;padding:6px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px;box-shadow:0 12px 42px #0005}.dpm-menu button{display:block;text-align:left;width:100%;border:0;border-radius:7px;padding:9px 12px}.dpm-menu button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-2px}.dpm-menu-title{padding:7px 12px;font-size:12px;opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpm-menu-separator{height:1px;margin:5px 8px;background:var(--dsw-alias-border-l3,#555)}
-.dpm-edit{width:min(520px,100%);padding:22px;border-radius:18px}.dpm-edit .dpm-head{margin-bottom:14px}.dpm-edit h2{font-size:20px}.dpm-edit .dpm-head button{border:0;padding:2px 6px;opacity:.65;font-size:19px}.dpm-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.dpm-name-field{display:flex;align-items:center;gap:12px;border:1px solid var(--dsw-alias-border-l3,#4c4c4c);border-radius:12px;padding-left:14px}.dpm-name-field:focus-within{border-color:var(--dsw-alias-state-business-primary,#81abc7);box-shadow:0 0 0 1px var(--dsw-alias-state-business-primary,#81abc7)}.dpm .dpm-name-field input{border:0;padding:12px 10px 12px 0;outline:0;min-width:0;font-size:13px}.dpm-folder-icon{width:18px;height:18px;flex:none;opacity:.55}.dpm-folder-box{border:1px solid var(--dsw-alias-border-l3,#424242);border-radius:12px;overflow:hidden}.dpm .dpm-source{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-bottom:1px solid var(--dsw-alias-border-l3,#424242)}.dpm-source label{flex:1;min-width:0;cursor:pointer;gap:12px}.dpm-source input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}.dpm-source label:focus-within{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:4px;border-radius:4px}.dpm-folder-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:13px}.dpm-source[data-primary=true] .dpm-folder-icon{color:var(--dsw-alias-state-business-primary,#8bb6ed);opacity:1}.dpm-source .dpm-badge{margin:0;white-space:nowrap;font-size:11px}.dpm .dpm-source .dpm-folder-remove{border:0;padding:4px 6px;opacity:.55;font-size:16px}.dpm .dpm-folder-add{display:flex;align-items:center;gap:12px;border:0;border-radius:0;text-align:left;width:100%;min-height:48px;padding:0 14px;opacity:.7;font-size:13px}.dpm-edit .dpm-foot{margin-top:20px;gap:12px}.dpm-edit .dpm-foot .dpm-danger{margin-right:auto;background:#b04c3a20;border:0;font-size:13px}.dpm-edit .dpm-foot .dpm-cancel{border:0;opacity:.6}.dpm-edit .dpm-foot .dpm-save{padding:7px 15px;border:0;font-size:13px}.dpm-edit .dpm-edit-note{font-size:11px;opacity:.5;margin:6px 0 0}.dpm-primary-tooltip{position:fixed;z-index:900;box-sizing:border-box;width:300px;max-width:calc(100vw - 16px);padding:12px 15px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);box-shadow:0 8px 32px #0004;pointer-events:none}.dpm-primary-tooltip strong{font-size:13px}.dpm-primary-tooltip .dpm-path{margin:7px 0 0;opacity:.8}.dpm-primary-tooltip small{display:block;margin-top:7px;opacity:.5;font-size:11px}
-`;
-    const folderCss = `
-.dpm-menu{width:214px;padding:5px;border-radius:10px}.dpm-menu button{padding:6px 10px;font-size:13px;line-height:20px;border-radius:6px}.dpm-menu-title{padding:5px 10px;font-size:11px}.dpm-menu-separator{margin:4px 7px}
-.dpm-folder-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0}.dpm .dpm-source{cursor:default}.dpm-source:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-3px}.dpm .dpm-set-primary{flex:none;visibility:hidden;opacity:0;pointer-events:none;border:0;padding:5px 8px;font-size:11px;color:var(--dsw-alias-state-business-primary,#8bb6ed);white-space:nowrap;transition:opacity .12s}.dpm-source:hover .dpm-set-primary,.dpm-source:focus-within .dpm-set-primary{visibility:visible;opacity:1;pointer-events:auto}@media(hover:none){.dpm .dpm-set-primary{visibility:visible;opacity:1;pointer-events:auto}}
-.dpm .dpm-source{flex-wrap:wrap;padding-top:8px;padding-bottom:8px}.dpm-folder-main{min-width:90px}.dpm-error{overflow-wrap:anywhere}.dpm select{font:inherit;color:inherit;background:var(--dsw-alias-bg-base,#292929);border:1px solid var(--dsw-alias-border-l3,#555);border-radius:9px;padding:7px}@media(prefers-reduced-motion:reduce){.dpm .dpm-set-primary{transition:none}}
-`;
-    const compactCss = `
-.dpm-dialog{padding:16px;border-radius:14px}
-.dpm-edit{width:min(470px,100%);padding:16px;border-radius:14px}
-.dpm-head{margin-bottom:12px;gap:8px}
-.dpm h2,.dpm-edit h2{font-size:16px;line-height:1.35}
-.dpm-edit .dpm-head{margin-bottom:10px}
-.dpm-edit .dpm-head button{font-size:16px;padding:0 5px;line-height:20px}
-.dpm button{border-radius:8px;padding:4px 9px;font-size:13px;line-height:18px}
-.dpm .dpm-mini{padding:4px 8px;font-size:12px;line-height:16px}
-.dpm .dpm-dock{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;width:24px;height:24px;padding:3px;border:0;border-radius:5px;color:var(--dsw-alias-label-secondary,#aaa);vertical-align:middle}.dpm-dock svg{width:16px;height:16px;pointer-events:none}.dpm .dpm-dock:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}
-.dpm input{border-radius:8px;padding:7px 9px;font-size:13px}
-.dpm select{padding:6px 8px;border-radius:8px;font-size:13px}
-.dpm label.dpm-label{display:block;margin:10px 0 6px;font-size:12px;opacity:.72}
-.dpm-name-field{gap:10px;border-radius:10px;padding-left:11px}
-.dpm .dpm-name-field input{padding:7px 8px 7px 0;font-size:13px}
-.dpm-folder-icon{width:16px;height:16px}
-.dpm-folder-box{border-radius:10px}
-.dpm .dpm-source{box-sizing:border-box;gap:7px;min-height:36px;padding:4px 10px}
-.dpm-source label{gap:9px}
-.dpm-folder-name{font-size:13px}
-.dpm-source .dpm-badge{font-size:10px;padding:1px 0}
-.dpm .dpm-source .dpm-folder-remove{font-size:15px;padding:2px 5px;line-height:1}
-.dpm .dpm-set-primary{padding:3px 7px;font-size:11px;line-height:16px}
-.dpm .dpm-source .dpm-mini{flex:none;border:0;padding:3px 7px;font-size:11px;line-height:16px;opacity:.55}
-.dpm .dpm-source .dpm-mini:hover{opacity:.9}
-.dpm .dpm-source .dpm-mini:focus-visible{opacity:1}
-.dpm .dpm-folder-add{min-height:36px;padding:0 11px;font-size:13px;gap:9px}
-.dpm-folder-main{gap:9px}
-.dpm-edit .dpm-foot{margin-top:12px;gap:8px}
-.dpm-edit .dpm-foot .dpm-danger{font-size:12px;padding:5px 10px}
-.dpm p{font-size:12px;line-height:1.5;margin:6px 0}
-.dpm-edit-note{font-size:11px;line-height:1.45;margin:8px 0 0;opacity:.6}
-.dpm-removed-folder{font-size:11px;line-height:1.45;margin-top:6px;color:var(--dsw-alias-label-secondary,#aaa);overflow-wrap:anywhere}.dpm .dpm-removed-folder .dpm-undo{font-size:11px;line-height:16px;padding:2px 6px}
-.dpm-list{gap:8px;margin:12px 0}
-.dpm-card{padding:10px;border-radius:10px}
-.dpm-path{font-size:12px;margin:4px 0 8px}
-.dpm-row{gap:6px}
-.dpm-searchbar{margin-top:7px}
-.dpm-row .dpm-grow{min-width:90px}
-.dpm-badge{font-size:11px;margin-left:6px}
-.dpm-error{font-size:12px;margin-top:8px}
-.dpm-menu{width:206px;padding:4px;border-radius:10px}
-.dpm-menu button{padding:5px 9px;font-size:13px;line-height:18px;border-radius:6px}
-.dpm-menu-title{padding:4px 9px;font-size:11px}
-.dpm-menu-separator{margin:3px 6px}
-.dpm-primary-tooltip{width:280px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.45}
-.dpm-primary-tooltip strong{font-size:13px;font-weight:600}
-.dpm-primary-tooltip .dpm-path{font-size:11px;margin:3px 0}
-.dpm-global{position:fixed;right:16px;bottom:52px;z-index:1200;max-width:min(420px,calc(100vw - 32px));padding:9px 11px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:10px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-text-primary,#eee);white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5}
-.dpm-global p{margin:3px 0}
-.dpm .dpm-global .dpm-mini{padding:3px 7px;font-size:11px}
-.dpm-browse{position:fixed;right:16px;bottom:16px;z-index:950;padding:5px 10px;font-size:12px;background:var(--dsw-alias-bg-base,#292929)!important}
-.dpm-backdrop{padding:16px}
-.dpm-dialog{max-height:88vh}
-.dpm-edit-note{max-height:3.2em;overflow:auto}
-`;
-    // A workspace index, not a marketing dashboard: inherit Harness typography and
-    // theme, reserve blue for current/pinned state, and give paths the most room.
-    const pageCss = `
-.dpm-page{box-sizing:border-box;display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;height:100%;padding:calc(24px + var(--dsh-frame-top-clearance,0px)) 28px 24px max(28px,var(--dsh-frame-leading-clearance,0px));color:var(--dsw-alias-text-primary,#eee);background:var(--dsw-alias-bg-base,#292929)}
-.dpm-page-content{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0}.dpm-table tr.dpm-card{border-radius:0;padding:0;border:0}.dpm-page-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}.dpm-page h1{font-weight:600;font-size:22px;line-height:1.3;margin:0}.dpm-page-header p{margin:5px 0 0}.dpm-page-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.dpm-page-toolbar input{flex:1;min-width:160px;max-width:540px}.dpm-page-toolbar label{display:flex;align-items:center;gap:8px;font-size:12px}.dpm-page-toolbar .dpm-save{margin-left:auto}
-.dpm-table-scroll{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--dsw-alias-border-l3,#555);border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}.dpm-table th{position:sticky;top:0;z-index:1;background:var(--dsw-alias-bg-base,#292929);font-weight:500;font-size:12px;color:var(--dsw-alias-label-secondary,#aaa);padding:11px 12px;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table td{padding:13px 12px;vertical-align:top;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table tr:last-child td{border-bottom:0}.dpm-table tbody tr:hover{background:var(--dsw-alias-bg-hover,#ffffff09)}.dpm-table td:first-child{min-width:140px;max-width:240px;overflow-wrap:anywhere}.dpm-table strong{font-weight:600}.dpm-table .dpm-path{min-width:180px;max-width:460px;opacity:.8;margin:0;line-height:1.6}.dpm-table .dpm-count{white-space:nowrap}.dpm-table .dpm-actions{width:1%;white-space:nowrap}.dpm-table .dpm-row{gap:4px}.dpm-table .dpm-actions .dpm-row{flex-wrap:nowrap}.dpm-table .dpm-row button{font-size:12px;padding:3px 7px}.dpm-table .dpm-actions button{flex-shrink:0;white-space:nowrap}.dpm-table .dpm-badge{display:inline-block}.dpm-table-empty{text-align:center;padding:48px 16px!important}
-.dpm-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:14px;font-size:12px}.dpm-pagination label,.dpm-pagination nav{display:flex;align-items:center;gap:8px}.dpm-page :is(button,input,select):focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-page .dpm-error{margin:6px 0}.dpm-page-nav{display:flex;align-items:center;gap:8px;width:100%;text-align:left}
-@media(max-width:700px){.dpm-page{padding:16px 12px}.dpm-page-header{align-items:flex-start;margin-bottom:14px}.dpm-page h1{font-size:18px}.dpm-page-toolbar input{max-width:none}.dpm-page-toolbar .dpm-save{margin-left:0}.dpm-pagination{gap:10px}.dpm-table td,.dpm-table th{padding:10px 8px}}
-`;
-    const palette = {red:'#e27676',orange:'#df994f',yellow:'#c2ad44',green:'#64ae85',blue:'#6d9fe0',purple:'#ae8bda'};
-    const isHexColor = color => typeof color==='string' && color.length===7 && /^#[0-9a-f]{6}$/i.test(color);
-    const colorValue = color => palette[color] || (isHexColor(color)?color:undefined);
-    const colorCss = `
-[data-dpm-label-color] > span[class*="_title"],[data-dpm-label-color] > span[class*="_projectText"] > span[class*="_title"]{color:var(--dpm-label-color)!important}
-.dpm-color-dot{display:inline-block;width:9px;height:9px;flex:none;border-radius:50%;background:var(--dpm-color,transparent);border:1px solid currentColor;box-sizing:border-box;vertical-align:middle;margin-right:7px}.dpm-sidebar-color{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:0;background:transparent;color:var(--dsw-alias-label-secondary,#aaa);border-radius:5px;cursor:pointer}.dpm-sidebar-color .dpm-color-dot{margin:0}.dpm-sidebar-color:hover{background:var(--dsw-alias-bg-hover,#ffffff15)}.dpm-sidebar-color:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-2px}.dpm-color-menu button[aria-checked=true]{background:var(--dsw-alias-bg-hover,#ffffff15)}
-.dpm-color-custom{display:grid;gap:7px;margin:4px 6px;padding:9px 0 2px;border-top:1px solid var(--dsw-alias-border-l3,#555);font-size:12px}.dpm-color-inputs{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:7px}.dpm-color-custom input{height:30px;padding:4px 7px;border-radius:5px;min-width:0;font-size:12px}.dpm-color-custom input[type=color]{padding:2px;cursor:pointer}.dpm-color-custom input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:1px}.dpm-color-custom input[aria-invalid=true]{border-color:#ef8880}.dpm-color-hint{font-size:11px;color:var(--dsw-alias-label-secondary,#aaa)}.dpm-color-custom button{border:1px solid var(--dsw-alias-border-l3,#555);padding:3px 8px;text-align:center}
-`;
-    const turnCss = `
-.dpm-turn-hidden{display:block!important}.dpm-turn-hidden:not(.dpm-turn-placeholder){height:0!important;min-height:0!important;margin-block:0!important;padding-block:0!important;border-block-width:0!important;overflow:hidden!important}.dpm-turn-hidden > :not(.dpm-turn-restore){display:none!important}
-.dpm-turn-placeholder{margin-block:0!important;padding-block:0!important}.dpm-turn-restore{display:flex;align-items:center;gap:8px;min-height:22px;padding:0;margin:0;color:var(--dsw-alias-label-secondary,#aaa);font-size:12px;line-height:22px}.dpm-turn-restore button,.dpm-turn-action{font:inherit;color:var(--dsw-alias-label-secondary,#aaa);background:transparent;border:0;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px}.dpm-turn-restore button:hover,.dpm-turn-action:hover{background:var(--dsw-alias-bg-hover,#ffffff15)}.dpm-turn-restore button:focus-visible,.dpm-turn-action:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}
-.dpm-turn-restore button{padding:0 4px;line-height:22px}.dpm-turn-action-seat{display:inline-flex;align-items:center;flex:none}.dpm-turn-hide-button{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:4px;flex:none}.dpm-turn-hide-button:disabled{opacity:.4;cursor:default}.dpm-turn-restore-all{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;padding:4px;flex:none;vertical-align:middle}
-`;
-    const directoryCss = `
-.dpm-directory-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;padding:3px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary,#aaa);cursor:pointer;vertical-align:middle;flex:none}.dpm-directory-button .dpm-folder-icon{width:16px;height:16px;opacity:1}.dpm-directory-button[data-override=true]{color:var(--dsw-alias-state-business-primary,#8bb6ed)}.dpm-directory-button:hover{background:var(--dsw-alias-bg-hover,#ffffff15)}.dpm-directory-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-directory-button:disabled{opacity:.4;cursor:default}.dpm-directory-mode{display:flex;align-items:center;gap:9px;margin:12px 0;cursor:pointer}.dpm .dpm-directory-mode input{width:auto;margin:0;accent-color:var(--dsw-alias-state-business-primary,#8bb6ed)}.dpm-directory-summary{padding:10px 0;border-bottom:1px solid var(--dsw-alias-border-l3,#444);font-size:12px}.dpm-directory-path{display:block;overflow-wrap:anywhere;margin:6px 0;line-height:1.5}.dpm .dpm-directory-folders{width:100%;max-width:100%;margin:0 0 8px}.dpm-directory-selected{font-size:12px;overflow-wrap:anywhere;line-height:1.6}.dpm .dpm-directory-note{margin:12px 0 0;line-height:1.6}.dpm .dpm-directory-restore{margin-right:auto}.dpm .dpm-directory-policy{display:grid;gap:8px;margin-top:14px;font-size:12px}.dpm-directory-policy select{max-width:100%}
-`;
-    const favoriteCss = `
-.dpm-tabs{display:flex;gap:8px;margin-bottom:16px}.dpm-tabs button[aria-pressed=true]{border-color:var(--dsw-alias-state-business-primary,#8bb6ed);background:var(--dsw-alias-bg-hover,#ffffff15)}.dpm-favorites{display:flex;flex-direction:column;flex:1;min-height:0}.dpm-favorite-columns{display:grid;grid-template-columns:minmax(220px,32%) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--dsw-alias-border-l3,#555)}.dpm-favorite-list{overflow:auto;padding:8px 12px 8px 0;border-right:1px solid var(--dsw-alias-border-l3,#555)}.dpm .dpm-favorite-item{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:12px;margin-bottom:4px}.dpm-favorite-item[aria-current=true]{background:var(--dsw-alias-bg-hover,#ffffff15);box-shadow:inset 3px 0 #c2ad44}.dpm-favorite-item strong{display:block;overflow-wrap:anywhere}.dpm-favorite-meta{display:block;font-size:12px;opacity:.65;line-height:1.6;overflow-wrap:anywhere}.dpm-favorite-snippet{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;margin-top:6px}.dpm-favorite-detail{overflow:auto;padding:16px 24px;min-width:0}.dpm-favorite-content{margin:20px 0;overflow-wrap:anywhere;font-size:14px;line-height:1.7}.dpm-favorite-content pre{overflow:auto;white-space:pre-wrap}.dpm-favorite-content table{display:block;overflow:auto}.dpm-favorite-content img{max-width:100%}.dpm-favorite-detail textarea{box-sizing:border-box;width:100%;min-height:88px;resize:vertical;font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:8px;padding:8px}.dpm-favorite-highlight{outline:2px solid #c2ad44;outline-offset:4px}.dpm-favorite-button{font:inherit;color:var(--dsw-alias-label-secondary,#aaa);background:transparent;border:0;border-radius:6px;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px}.dpm-favorite-button[aria-pressed=true]{color:#c2ad44}.dpm-favorite-button:disabled{opacity:.4;cursor:default}.dpm-favorite-button:focus-visible,.dpm-favorite-detail textarea:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}@media(max-width:700px){.dpm-favorite-columns{display:flex;flex-direction:column;overflow:auto}.dpm-favorite-list{max-height:35vh;flex:none;border-right:0;border-bottom:1px solid var(--dsw-alias-border-l3,#555);padding:4px 0}.dpm-favorite-detail{overflow:visible;padding:16px 4px}}`;
-    const css = baseCss + folderCss + compactCss + pageCss + colorCss + turnCss + directoryCss + favoriteCss;
-    const zh = { title:'项目管理', edit:'编辑项目', add:'添加项目', name:'项目名称', folders:'源文件夹', primary:'主要目录', addFolder:'添加文件夹', path:'输入绝对目录路径', save:'保存', cancel:'取消', close:'关闭', remove:'移除本地项目', removeFolder:'移除', bind:'用于当前聊天', active:'当前项目', pin:'置顶', unpin:'取消置顶', newChat:'新建会话', empty:'暂无项目，添加项目后可设置多个源目录。', needSession:'请先打开或创建一个聊天，再管理项目。', note:'保存后立即用于当前聊天。后续修改与新命令默认使用主要目录；其他源目录作为只读参考。已运行的终端进程保留原目录。', removeConfirm:'仅移除项目配置，不删除磁盘文件。确认移除？', reload:'刷新', conflict:'操作失败', browse:'选择目录' };
-    const en = { title:'Projects', edit:'Edit project', add:'Add project', name:'Project name', folders:'Source folders', primary:'Primary', addFolder:'Add folder', path:'Absolute directory path', save:'Save', cancel:'Cancel', close:'Close', remove:'Remove project', removeFolder:'Remove', bind:'Use in this chat', active:'Current project', pin:'Pin', unpin:'Unpin', newChat:'New session', empty:'No projects. Add one to configure its source folders.', needSession:'Open or create a chat before managing projects.', note:'Subsequent edits and new commands use the primary directory. Other folders are read-only references. Existing terminal processes keep their cwd.', removeConfirm:'Remove project settings? Files on disk will be kept.', reload:'Refresh', conflict:'Operation failed', browse:'Choose directory' };
-    Object.assign(zh,{more:'更多…',treeOrderUnavailable:'当前宿主不支持项目排序，请升级 Harness。',treeProjectUnavailable:'项目已不存在，请刷新后重试。',nativeUnavailable:'宿主项目菜单不可用，请使用项目行上的更多按钮。',removeTreeConfirm:'从左侧项目树移除此项目及目录配置？磁盘文件和聊天记录会保留。'});
-    Object.assign(en,{more:'More…',treeOrderUnavailable:'This host does not support workspace ordering. Update Harness.',treeProjectUnavailable:'This project no longer exists. Refresh and try again.',nativeUnavailable:'The host project menu is unavailable. Use the project row menu button.',removeTreeConfirm:'Remove this project and its directory settings from the sidebar? Files and chat history will be kept.'});
-    Object.assign(zh,{manage:'项目管理',openFolder:'在资源管理器中打开',rename:'重命名',deleteWorkspace:'删除工作区'});
-    Object.assign(en,{manage:'Project management',openFolder:'Open folder in file manager',rename:'Rename',deleteWorkspace:'Delete workspace'});
-    Object.assign(zh,{setPrimaryButton:'设为主要目录',saveNote:'保存后关联当前聊天；会话专属目录优先于项目主要目录。'});
-    Object.assign(en,{setPrimaryButton:'Set as primary',saveNote:'Saving associates this chat with the project. A session directory takes priority over the project primary.'});
-    Object.assign(en,{discard:'Discard unsaved changes?',search:'Search projects',noResults:'No matching projects.',sort:'Sort projects',orderName:'Name',orderRecent:'Recently used',copy:'Copy primary path',copied:'Path copied',clipboardUnavailable:'Clipboard is unavailable.',undo:'Undo',removedFolder:'Folder removed',bound:'Project applied',syncWarning:'Sidebar sync needs attention',retrySync:'Retry sidebar sync'});
-    Object.assign(zh,{discard:'放弃未保存的修改？',search:'搜索项目',noResults:'没有匹配的项目。',sort:'项目排序',orderName:'名称',orderRecent:'最近使用',copy:'复制主要目录路径',copied:'已复制路径',clipboardUnavailable:'剪贴板不可用。',undo:'撤销',removedFolder:'已移除目录',bound:'已应用项目',syncWarning:'侧边栏同步需要重试',retrySync:'重试侧边栏同步'});
-    Object.assign(zh,{needSession:'请先打开或创建一个聊天，再添加、编辑或切换项目。'});
-    Object.assign(en,{needSession:'Open or create a chat to add, edit or apply a project.'});
-    Object.assign(zh,{backToChat:'返回聊天',pageHint:'集中管理项目与工作目录',projectCount:'项目总数',folderCount:'源目录数',actions:'操作',pageSize:'每页',previousPage:'上一页',nextPage:'下一页',pageStatus:'第 {page} / {pages} 页，共 {count} 个项目',loading:'正在加载项目…'});
-    Object.assign(en,{backToChat:'Back to chat',pageHint:'Manage projects and working directories',projectCount:'Total projects',folderCount:'Folders',actions:'Actions',pageSize:'Per page',previousPage:'Previous page',nextPage:'Next page',pageStatus:'Page {page} / {pages}, {count} projects',loading:'Loading projects…'});
-    Object.assign(zh,{colorLabel:'颜色标记',colorNone:'无颜色',colorSaved:'颜色标记已更新',colorCustom:'自定义颜色',colorPicker:'选择自定义颜色',colorHex:'HEX 色值',colorHexHint:'格式：#RRGGBB，如 #FF8800',colorApply:'应用',red:'红色',orange:'橙色',yellow:'黄色',green:'绿色',blue:'蓝色',purple:'紫色'});
-    Object.assign(en,{colorLabel:'Color label',colorNone:'No color',colorSaved:'Color label updated',colorCustom:'Custom color',colorPicker:'Choose custom color',colorHex:'HEX color',colorHexHint:'Format: #RRGGBB, e.g. #FF8800',colorApply:'Apply',red:'Red',orange:'Orange',yellow:'Yellow',green:'Green',blue:'Blue',purple:'Purple'});
-    Object.assign(zh,{hideTurn:'隐藏本轮',hiddenTurn:'本轮对话已隐藏',restoreTurn:'恢复显示',restoreTurns:'恢复全部隐藏轮次',hideTurnNote:'仅在当前浏览器隐藏；原始历史和模型上下文不变，不减少上下文用量。',hideStorageError:'无法保存隐藏状态，请检查浏览器本地存储权限。'});
-    Object.assign(en,{hideTurn:'Hide turn',hiddenTurn:'This turn is hidden',restoreTurn:'Show turn',restoreTurns:'Show all hidden turns',hideTurnNote:'Hidden only in this browser. History and model context are unchanged; context usage is not reduced.',hideStorageError:'Cannot save hidden turns. Check browser local storage permissions.'});
-    Object.assign(zh,{sessionDirectory:'会话工作目录',setSessionDirectory:'设置工作目录…',directoryFollow:'跟随项目目录',directoryCustom:'会话专属目录',directoryInitial:'会话初始目录',directoryCurrent:'当前生效目录',directoryChoose:'选择其他目录…',directoryPick:'选择会话工作目录',directorySaved:'会话工作目录已更新，对后续操作生效',directoryNote:'仅影响当前会话后续操作；其他会话、项目主要目录及已运行进程不变。选择其他目录不会自动获得额外访问权限。',directoryOutside:'该目录不在项目源目录中；实际访问仍受 Harness 权限和沙箱策略限制。',directoryLoading:'正在读取工作目录…',directoryRestore:'恢复跟随项目',directorySwitch:'切换项目时如何处理会话专属目录？',directoryKeep:'保留会话专属目录',directoryPolicy:'请选择处理方式',directoryRetry:'重新读取目录',directorySource:'来源'});
-    Object.assign(en,{sessionDirectory:'Session working directory',setSessionDirectory:'Set working directory…',directoryFollow:'Follow project directory',directoryCustom:'Session-specific directory',directoryInitial:'Initial session directory',directoryCurrent:'Effective directory',directoryChoose:'Choose another directory…',directoryPick:'Choose session working directory',directorySaved:'Session working directory updated for subsequent work',directoryNote:'Only subsequent work in this session changes. Other sessions, the project primary and running processes are unchanged. Choosing a directory does not grant additional access.',directoryOutside:'This directory is outside the project folders. Harness permissions and sandbox rules still apply.',directoryLoading:'Loading working directory…',directoryRestore:'Follow project again',directorySwitch:'How should the session directory change with this project?',directoryKeep:'Keep session-specific directory',directoryPolicy:'Choose how to proceed',directoryRetry:'Reload directory',directorySource:'Source'});
-    Object.assign(zh,{favorites:'收藏回复',favorite:'收藏回复',unfavorite:'取消收藏',favoriteSaved:'已收藏，可在项目管理的「收藏回复」中查找',favoriteRemoved:'已取消收藏',favoriteSearch:'搜索正文、标题、备注或会话',favoriteAll:'全部项目',favoriteUnassigned:'未关联项目',favoriteProject:'所属项目',favoriteEmpty:'暂无收藏。在回复操作栏点击星标，即可在这里查找。',favoriteNoResults:'没有匹配的收藏，试试其他关键词或全部项目。',favoriteSelect:'选择一条收藏查看完整回复。',favoriteTitle:'收藏标题',favoriteNote:'我的备注',favoriteUpdated:'收藏已更新',favoriteSource:'回到原对话',favoriteMissing:'来源不可用或已删除，收藏快照仍保留。',favoriteCopy:'复制回复',favoriteCode:'代码',favoriteWrap:'自动换行',favoriteUnwrap:'取消换行',favoriteFootnotes:'脚注',favoriteCopied:'回复已复制',favoriteLoading:'正在读取收藏…',favoriteSnapshot:'收藏时的回复快照；附件文件不另行备份。',favoriteDiscard:'放弃收藏标题或备注的未保存修改？',favoritePending:'生成完成后可收藏',favoriteReload:'重新读取收藏'});
-    Object.assign(en,{favorites:'Saved replies',favorite:'Save reply',unfavorite:'Unsave reply',favoriteSaved:'Reply saved. Find it in Projects > Saved replies.',favoriteRemoved:'Reply unsaved',favoriteSearch:'Search content, title, notes or session',favoriteAll:'All projects',favoriteUnassigned:'No project',favoriteProject:'Project',favoriteEmpty:'No saved replies. Use the star in a reply action bar to save one.',favoriteNoResults:'No matching replies. Try other keywords or all projects.',favoriteSelect:'Select a saved reply to read it in full.',favoriteTitle:'Saved title',favoriteNote:'My notes',favoriteUpdated:'Saved reply updated',favoriteSource:'Back to original chat',favoriteMissing:'The source is unavailable or deleted. The saved snapshot is kept.',favoriteCopy:'Copy reply',favoriteCode:'Code',favoriteWrap:'Wrap lines',favoriteUnwrap:'Unwrap lines',favoriteFootnotes:'Footnotes',favoriteCopied:'Reply copied',favoriteLoading:'Loading saved replies…',favoriteSnapshot:'Snapshot at save time. Attachment files are not backed up.',favoriteDiscard:'Discard unsaved title or notes?',favoritePending:'Save after generation completes',favoriteReload:'Reload saved replies'});
-    function folderLabel(path, folders) {
-      const parts = path.replace(/[\\/]+$/,'').split(/[\\/]/);
-      for(let n=1;n<=parts.length;n++) {
-        const suffix=parts.slice(-n).join('/');
-        if(folders.filter(other=>other.replace(/[\\/]+$/,'').split(/[\\/]/).slice(-n).join('/').toLowerCase()===suffix.toLowerCase()).length===1)return suffix;
+// Generated by npm run build. Edit src/client.js instead.
+window.__ModuleLoader__.load({id:'dsh-workdock', factory(require){
+const module={exports:{}};
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to2, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to2, key) && key !== except)
+        __defProp(to2, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to2;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// src/client.js
+var client_exports = {};
+__export(client_exports, {
+  default: () => factory
+});
+module.exports = __toCommonJS(client_exports);
+
+// node_modules/markdown-to-jsx/dist/entities.browser.js
+var e;
+function t(r) {
+  if (!e) {
+    if (typeof document > "u") return;
+    e = document.createElement("textarea");
+  }
+  var n = "&".concat(r, ";");
+  e.innerHTML = n;
+  var d = e.value;
+  return d === n ? void 0 : d;
+}
+
+// node_modules/markdown-to-jsx/dist/index.js
+var Z = __toESM(require("react"), 1);
+var Xa = __toESM(require("react"), 1);
+var Qa = { blockQuote: 0, breakLine: 1, breakThematic: 2, codeBlock: 3, codeInline: 4, footnote: 5, footnoteReference: 6, frontmatter: 7, gfmTask: 8, heading: 9, htmlBlock: 10, htmlComment: 11, htmlSelfClosing: 12, image: 13, link: 14, orderedList: 15, paragraph: 16, ref: 17, refCollection: 18, table: 19, text: 20, textFormatted: 21, unorderedList: 22 };
+var h = Qa;
+var Ya = /^---[ \t]*\r?\n/;
+var pr = /[^\n\r]*(?:\r\n?|\n|$)/y;
+var Za = /^[ \t]*\w[\w.-]*:[\t\n\r ]/;
+function Ht(e2) {
+  var r = Ya.exec(e2);
+  if (r === null) return null;
+  var n = false;
+  pr.lastIndex = r[0].length;
+  for (var t2 = pr.exec(e2); t2 !== null && t2[0] !== ""; t2 = pr.exec(e2)) {
+    if (t2[0].startsWith("---")) return { endPos: pr.lastIndex, hasValidYaml: n };
+    n = n || Za.test(t2[0]);
+  }
+  return null;
+}
+var ja = /&([a-zA-Z0-9]+|#[0-9]{1,7}|#x[0-9a-fA-F]{1,6});/gi;
+var qa = (() => {
+  for (var e2 = { class: "className", for: "htmlFor" }, r = "allowFullScreen allowTransparency autoComplete autoFocus autoPlay cellPadding cellSpacing charSet classId colSpan contentEditable contextMenu crossOrigin encType formAction formEncType formMethod formNoValidate formTarget frameBorder hrefLang inputMode keyParams keyType marginHeight marginWidth maxLength mediaGroup minLength noValidate radioGroup readOnly rowSpan spellCheck srcDoc srcLang srcSet tabIndex useMap viewBox".split(" "), n = 0; n < r.length; n++) e2[r[n].toLowerCase()] = r[n];
+  return e2;
+})();
+var $a = {};
+var ei = /^(?:xlink|xmlns|xml):./i;
+function Cn(e2) {
+  if (!e2) return $a;
+  var r = {};
+  for (var n in e2) {
+    var t2 = n.toLowerCase(), a = qa[t2];
+    if (a) r[a] = e2[n];
+    else if ((n.charCodeAt(0) | 32) === 120 && ei.test(n)) {
+      var i = n.indexOf(":");
+      r[n.slice(0, i) + n[i + 1].toUpperCase() + n.slice(i + 2)] = e2[n];
+    } else r[n] = e2[n];
+  }
+  return r;
+}
+function Et(e2) {
+  if (Array.isArray(e2)) {
+    for (var r = 0; r < e2.length; r++) if (Et(e2[r])) return true;
+    return false;
+  }
+  return e2 != null && typeof e2 != "boolean" && e2 !== "";
+}
+function mt(e2, r) {
+  return typeof e2 == "string" && !Et(r) ? e2 : void 0;
+}
+var bt = /(\n|^[-*]\s|^#|^ {2,}|^-{2,}|^>\s|^<(div|p|h[1-6]|ul|ol|li|blockquote|pre|table|thead|tbody|tr|td|th|dl|dt|dd|hr|address|article|aside|details|dialog|figure|figcaption|footer|form|header|main|menu|nav|section|summary|textarea|fieldset|legend|center|dir|hgroup|marquee|search|output|template)\b)/i;
+function ne(e2) {
+  return e2.indexOf("&") === -1 ? e2 : e2.replace(ja, (r, n) => {
+    var t2 = t(n);
+    if (t2) return t2;
+    if (n[0] === "#") {
+      var a = n[1] === "x" || n[1] === "X" ? Number.parseInt(n.slice(2), 16) : Number.parseInt(n.slice(1), 10);
+      return a === 0 || a >= 55296 && a <= 57343 || a > 1114111 ? "\uFFFD" : String.fromCodePoint(a);
+    }
+    return r;
+  });
+}
+var ri = /(javascript|vbscript|data(?!:image)):/i;
+var _t = new RegExp("^[^/?#]*?".concat(ri.source), "i");
+var ni = /[/?#][\s\S]*$/;
+var Te = { malformed: 3, safe: 0, unsafe: 1, unsafeDecoded: 2 };
+var ti = /[^A-Za-z0-9/:]/g;
+var ai = /[%\t\n\r]/;
+function ii(e2) {
+  return decodeURIComponent(e2).replace(ti, "");
+}
+function sn(e2) {
+  if (_t.test(e2)) return Te.unsafe;
+  if (!ai.test(e2)) return Te.safe;
+  try {
+    return decodeURIComponent(e2), _t.test(ii(e2.replace(ni, ""))) ? Te.unsafeDecoded : Te.safe;
+  } catch {
+    return Te.malformed;
+  }
+}
+var oi = /* @__PURE__ */ new Set(["image href", "image src", "image srcset", "image xlink:href", "img src", "img srcset", "input src", "source src", "source srcset", "video poster"]);
+var Ct = /[\u0000- ]/g;
+var st = /^image\/svg\+xml(?:;|$)/;
+function cn(e2, r, n) {
+  return li(e2) && !oi.has("".concat(r.toLowerCase(), " ").concat(n.toLowerCase()));
+}
+function li(e2) {
+  var r = e2.charCodeAt(0);
+  if (r > 32 && (r | 32) !== 100) return false;
+  var n = e2.indexOf(":");
+  if (n === -1 || e2.slice(0, n).replace(Ct, "").toLowerCase() !== "data") return false;
+  var t2 = e2.indexOf(",", n), a = e2.slice(n + 1, t2 === -1 ? e2.length : t2).replace(Ct, "").toLowerCase();
+  if (st.test(a)) return true;
+  try {
+    return st.test(decodeURIComponent(a));
+  } catch {
+    return false;
+  }
+}
+function he(e2, r, n) {
+  var t2 = sn(e2);
+  return t2 === Te.safe && (r === void 0 || !cn(e2, r, n || "")) ? e2 : null;
+}
+var fi = 192;
+var ui = "aaaaaaaceeeeiiiidnooooo ouuuuy  aaaaaaaceeeeiiiidnooooo ouuuuy yaaaaaaccccccccddddeeeeeeeeeegggggggghhhhiiiiiiiiii  jjkk llllllllllnnnnnn nnoooooooorrrrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzs                                oo             uu                            aaiioouuuuuuuuuu aaaa    ggkkoooo  j   gg  nnaa    aaaaeeeeiiiioooorrrruuuusstt  hh      aaeeooooooooyy";
+var ct = 7680;
+var Ai = "aabbbbbbccddddddddddeeeeeeeeeeffgghhhhhhhhhhiiiikkkkkkllllllllmmmmmmnnnnnnnnoooooooopppprrrrrrrrssssssssssttttttttuuuuuuuuuuvvvvwwwwwwwwwwxxxxyyzzzzzzhtwy      aaaaaaaaaaaaaaaaaaaaaaaaeeeeeeeeeeeeeeeeiiiioooooooooooooooooooooooouuuuuuuuuuuuuuyyyyyyyy";
+function di(e2) {
+  if (e2 === 223) return "ss";
+  var r = e2 < ct ? ui.charAt(e2 - fi) : Ai.charAt(e2 - ct);
+  return r === " " ? "" : r;
+}
+function se(e2) {
+  return e2 < 128 && (gn[e2] & (Ot | Nt)) !== 0;
+}
+function ie(e2) {
+  for (var r = "", n = -1, t2 = e2.length, a = 0; a < t2; a++) {
+    var i = e2.charCodeAt(a);
+    if (i >= 97 && i <= 122 || i >= 48 && i <= 57) {
+      n < 0 && (n = a);
+      continue;
+    }
+    n >= 0 && (r += e2.slice(n, a), n = -1), r += i >= 65 && i <= 90 ? String.fromCharCode(i + 32) : i === 32 || i === 45 ? "-" : di(i);
+  }
+  return n >= 0 && (r += e2.slice(n)), r;
+}
+function pt(e2) {
+  return e2?.trim() ? e2 : void 0;
+}
+var gt = /* @__PURE__ */ new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr", "circle", "ellipse", "line", "path", "polygon", "polyline", "rect", "use", "stop", "animate", "set"]);
+function Se(e2) {
+  let r = e2.toLowerCase();
+  if (gt.has(r)) return true;
+  let n = r.indexOf(":");
+  return n !== -1 ? (r = r.slice(n + 1), gt.has(r)) : false;
+}
+var Nr = 1;
+var nr = 4;
+var Ot = 8;
+var Nt = 16;
+var gn = (() => {
+  for (var e2 = new Uint8Array(128), r = 33; r <= 126; r++) e2[r] = r >= 48 && r <= 57 ? Nt : (r | 32) >= 97 && (r | 32) <= 122 ? Ot : nr;
+  return e2[9] = e2[10] = e2[12] = e2[13] = e2[32] = Nr, e2;
+})();
+var kt = /[\p{P}\p{S}]/u;
+var yt = /\p{Zs}/u;
+var we = [];
+function Lt(e2) {
+  var r = e2.indexOf("\r"), n = e2.indexOf("\0");
+  if (r === -1 && n === -1) return e2;
+  var t2 = e2.length;
+  we.length = 0;
+  var a = 0, i = 0;
+  for (r === -1 ? i = n : n === -1 ? i = r : i = r < n ? r : n; i < t2; i++) {
+    var o = e2.charCodeAt(i);
+    o === 13 ? (a < i && we.push(e2.slice(a, i)), i + 1 < t2 && e2.charCodeAt(i + 1) === 10 && i++, we.push("\n"), a = i + 1) : o === 0 && (a < i && we.push(e2.slice(a, i)), we.push("\uFFFD"), a = i + 1);
+  }
+  return a < t2 && we.push(e2.slice(a)), we.join("");
+}
+var _i = />\s+</g;
+var Ci = /\n+/g;
+function vt(e2) {
+  return e2.replace(_i, "><").replace(Ci, " ");
+}
+function wt(e2) {
+  for (var r = "", n = 0, t2 = false, a = 0, i = 0; i < e2.length; i += 1) {
+    var o = e2.charCodeAt(i);
+    if (o === 60) {
+      var l = e2.charCodeAt(i + 1);
+      t2 = l >= 97 && l <= 122 || l >= 65 && l <= 90, a = o;
+    } else if (o === 62) t2 = false;
+    else if (t2 && a === 61 && (o === 34 || o === 39)) {
+      var u = e2.indexOf(e2[i], i + 1);
+      u === -1 && (u = e2.length), r += vt(e2.slice(n, i + 1)) + e2.slice(i + 1, u), n = u, i = u, a = o;
+    } else o !== 32 && o !== 9 && o !== 10 && o !== 13 && (a = o);
+  }
+  return (r + vt(e2.slice(n))).trim();
+}
+function kr(e2) {
+  if (!e2) return false;
+  for (var r in e2) return true;
+  return false;
+}
+function It(e2) {
+  return { attrs: {}, children: [{ type: h.text, text: e2 }], O: void 0, l: true, type: h.htmlBlock, tag: "header" };
+}
+var si = /^\n+/;
+function Pt(e2) {
+  return e2.replace(si, "");
+}
+function Pe(e2) {
+  if ((e2.type === h.htmlSelfClosing || e2.type === h.htmlBlock) && e2.b) return [];
+  if (e2.type === h.paragraph) {
+    var r = e2.children;
+    return r ? r.flatMap(Pe) : [];
+  }
+  return e2.type === h.text ? e2.text?.trim() ? [e2] : [] : e2.type === h.htmlBlock && e2.children ? [{ ...e2, children: e2.children?.flatMap(Pe) }] : [e2];
+}
+function vn(e2) {
+  for (var r = 0; r < e2.length; r++) {
+    var n = e2[r];
+    if (n.type === h.htmlBlock) {
+      var t2 = n, a = false;
+      if (t2.l && r === e2.length - 1) {
+        var i = t2.q === void 0 ? t2.b ? t2.h || "" : (t2.h || "") + (t2.i || "") : t2.q, o = "</".concat(String(t2.tag).toLowerCase(), ">"), l = i.toLowerCase().indexOf(o);
+        if (l !== -1) {
+          var u = i.slice(l + o.length).replace(/<\/[a-z][a-z0-9-]*\s*>/gi, "");
+          u.trim() && (a = true);
+        }
       }
-      return path;
+      a || (t2.l = false);
     }
-    const folderName = path => path.replace(/[\\/]+$/,'').split(/[\\/]/).pop() || path;
-    function FolderIcon({add=false}) {
-      return h('svg',{className:'dpm-folder-icon',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,'aria-hidden':true},
-        h('path',{d:add?'M14 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v4':'M3 8h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2'}),
-        add&&h('path',{d:'M18 15v7m-3.5-3.5h7'}));
+    "children" in e2[r] && e2[r].children && vn(e2[r].children);
+  }
+}
+function Mt(e2, r) {
+  let n = e2.at(-1);
+  return n === void 0 || n.type !== h.htmlBlock || n.l !== true ? false : (n.O || n.q) === r;
+}
+function xt(e2, r) {
+  for (var n = 0; n < e2.length; n++) {
+    var t2 = e2[n];
+    if (t2.type === h.paragraph && t2.children) for (var a = t2.children, i = 0; i < a.length; i++) {
+      var o = a[i];
+      if (o.type === h.htmlSelfClosing && o.b && o.tag.toLowerCase() === r) {
+        var l = e2.slice(0, n);
+        i > 0 && l.push({ type: h.paragraph, children: a.slice(0, i) });
+        var u = [];
+        if (i + 1 < a.length) {
+          var A = a.slice(i + 1).filter((f) => !(f.type === h.htmlSelfClosing && f.b));
+          A.length > 0 && (u = A);
+        }
+        return u = u.concat(e2.slice(n + 1)), { found: true, beforeClose: l, afterClose: u };
+      }
     }
-    return {
-      inject: ['slots', 'layout', 'remote', 'remote.directoryPicker', 'sessions', 'workspaces', 'uiWorkspace', 'uiConversation', 'locale', 'contextMenus'],
-      apply(ctx) {
-        ctx.effect(() => ctx.locale.register('dsh-workdock', { zh, en }));
-        const t = ctx.locale.bind('dsh-workdock');
-        let notice = null, syncWarnings = [];
-        const noticeListeners = new Set();
-        let noticeVersion = 0, noticeTimer = null;
-        const NOTICE_LIFETIME = 3000;
-        const noticeSource = {subscribe(fn){noticeListeners.add(fn);return()=>noticeListeners.delete(fn);},getSnapshot:()=>noticeVersion};
-        function publishNotice() {noticeVersion++;for(const fn of noticeListeners)fn();}
-        function clearNoticeTimer() {if(noticeTimer!==null){clearTimeout(noticeTimer);noticeTimer=null;}}
-        function dismissNotice() {clearNoticeTimer();notice=null;publishNotice();}
-        // Status notices (applied project, copied path) fade on their own; errors stay until dismissed.
-        function announce(text, error=false) {clearNoticeTimer();notice={text,error};if(!error&&NOTICE_LIFETIME>0)noticeTimer=setTimeout(dismissNotice,NOTICE_LIFETIME);publishNotice();}
-        function updateWarnings(warnings) {syncWarnings=warnings;publishNotice();}
-        ctx.effect(() => () => clearNoticeTimer());
-        async function copyPath(path) {
-          try {if(!navigator.clipboard?.writeText)throw new Error(t('clipboardUnavailable'));await navigator.clipboard.writeText(path);announce(t('copied')+': '+path);}
-          catch(e){announce(e.message,true);}
+    if ((t2.type === h.htmlSelfClosing || t2.type === h.htmlBlock) && t2.b && t2.tag.toLowerCase() === r) return { found: true, beforeClose: e2.slice(0, n), afterClose: e2.slice(n + 1) };
+  }
+  return { found: false, beforeClose: e2, afterClose: [] };
+}
+function ci(e2) {
+  var r = "";
+  for (var n in e2) {
+    var t2 = e2[n];
+    t2 === true ? r += " ".concat(n) : t2 !== void 0 && t2 != null && t2 !== false && (r += " ".concat(n, '="').concat(String(t2), '"'));
+  }
+  return r;
+}
+function Rt(e2, r, n, t2) {
+  var a;
+  return r === void 0 ? a = ci(n) : a = r.length > 0 && r.charCodeAt(0) > 32 ? " ".concat(r) : r, "<".concat(e2).concat(a).concat(t2);
+}
+function Rn(e2, r) {
+  var n = e2.tag, t2 = e2.type === h.htmlSelfClosing, a = e2, i = a.d, o = "</".concat(n, ">");
+  if (!t2 && a.b) return { kind: "literal", literal: (a.i || o) + (a.h || "") };
+  if (t2) {
+    var l = e2;
+    return l.b ? { kind: "literal", literal: l.i || o } : l.U ? { kind: "literal", literal: l.U } : { kind: "literal", literal: Rt(n, i, e2.attrs, " />") };
+  }
+  var u = Rt(n, i, e2.attrs, ">"), A = a.children, f = A != null && A.length > 0;
+  if (a.l && a.q !== void 0) return f ? { kind: "sandwich", open: u, close: o } : { kind: "literal", literal: a.q };
+  if (a.l && !f) return { kind: "literal", literal: u + (a.h || "") + (a.i || (i === void 0 ? o : "")) };
+  if (A != null && A.length > 0) {
+    for (var d = "", _ = 0; _ < A.length; _++) {
+      var s = A[_];
+      if (s.type !== h.text) return { kind: "sandwich", open: u, close: o };
+      d += s.text;
+    }
+    return { kind: "literal", literal: u + (r ? r(d) : d) + o };
+  }
+  var c = a.h || "";
+  return c && c.indexOf(o) !== -1 ? { kind: "literal", literal: u + c } : { kind: "literal", literal: u + c + o };
+}
+function Bt(e2, r, n) {
+  var t2 = [], a = e2, i = n;
+  if (a && t2.push(a), Array.isArray(r)) for (var o = 0; o < r.length; o++) t2.push(r[o]);
+  else r != null && t2.push(r);
+  i && t2.push(i);
+  for (var l = [], u = 0; u < t2.length; u++) {
+    var A = t2[u];
+    typeof A == "string" && l.length > 0 && typeof l.at(-1) == "string" ? l[l.length - 1] = l.at(-1) + A : l.push(A);
+  }
+  return l;
+}
+function Je(e2) {
+  return e2 == null || e2.tagfilter !== false;
+}
+function Tn(e2, r, n, t2) {
+  var a = r(e2, n, t2);
+  return a === null ? null : Ri(a);
+}
+function Dt(e2) {
+  var r = [];
+  if (!e2) return r;
+  for (var n in e2) n.charCodeAt(0) === 94 && r.push({ identifier: n, footnote: e2[n].target });
+  return r;
+}
+function gi(e2) {
+  for (var r = 0, n = e2.length; r < n; ) {
+    var t2 = e2.charCodeAt(r);
+    if (t2 >= 65 && t2 <= 90) return e2.toLowerCase();
+    r++;
+  }
+  return e2;
+}
+var vi = Object.prototype.hasOwnProperty;
+function Ie(e2, r) {
+  if (e2 != null) {
+    var n = typeof e2 == "function" ? Function.prototype : Object.prototype;
+    return r in n && !vi.call(e2, r) ? void 0 : e2[r];
+  }
+}
+function Tt(e2, r) {
+  var n = gi(r);
+  if (n !== r) {
+    var t2 = Ie(e2, n), a = r.charCodeAt(0);
+    if (t2 || a < 65 || a > 90) return t2;
+    var i = a + 32;
+    for (var o in e2) {
+      var l = o.charCodeAt(0), u = o.length === r.length && (l === a || l === i || l >= 128);
+      if (u && o.toLowerCase() === n) {
+        var A = Ie(e2, o);
+        if (A) return A;
+      }
+    }
+  }
+}
+function Me(e2, r, n) {
+  if (r.indexOf(".") === -1) {
+    var t2 = Ie(e2, r);
+    return t2 || !e2 ? t2 || n : Tt(e2, r) || n;
+  }
+  var a = r.split("."), i = Ie(e2, a[0]);
+  i === void 0 && e2 && (i = Tt(e2, a[0]));
+  for (var o = 1; i !== void 0 && o < a.length; ) i = Ie(i, a[o]), o++;
+  return i || n;
+}
+var hn = /^(?:attr|bool|prop):/i;
+function tr(e2) {
+  var r = e2.charCodeAt(4) === 58 && hn.test(e2) ? 5 : 0, n = e2.charCodeAt(r), t2 = e2.charCodeAt(r + 1);
+  return (n === 111 || n === 79) && (t2 === 110 || t2 === 78);
+}
+function yr(e2, r, n, t2) {
+  var a;
+  for (var i in r) if (tr(i) && typeof r[i] != "function") {
+    if (a === void 0) {
+      var o = e2.charCodeAt(0);
+      if (t2 !== void 0 && o >= 65 && o <= 90 && typeof t2(e2, n) != "string") return r;
+      a = { ...r };
+    }
+    delete a[i];
+  }
+  return a || r;
+}
+function ht(e2) {
+  return e2 >= 48 && e2 <= 57 || e2 >= 65 && e2 <= 70 || e2 >= 97 && e2 <= 102;
+}
+function Ri(e2) {
+  for (var r = "", n = 0, t2 = 0; t2 < e2.length; t2++) {
+    var a = e2.charCodeAt(t2), i = a <= 32 || a === 34 || a === 37 || a === 60 || a === 62 || a === 91 || a === 92 || a === 93 || a === 94 || a === 96 || a >= 123;
+    if (i) {
+      if (a === 37 && t2 + 2 < e2.length && ht(e2.charCodeAt(t2 + 1)) && ht(e2.charCodeAt(t2 + 2))) {
+        t2 += 2;
+        continue;
+      }
+      if (a >= 55296 && a <= 57343) {
+        var o = e2.charCodeAt(t2 + 1);
+        if (a > 56319 || !(o >= 56320 && o <= 57343)) continue;
+        r += e2.slice(n, t2) + encodeURI(e2.slice(t2, t2 + 2)), n = ++t2 + 1;
+        continue;
+      }
+      r += e2.slice(n, t2) + encodeURI(e2[t2]), n = t2 + 1;
+    }
+  }
+  return n === 0 ? e2 : r + e2.slice(n);
+}
+function Ft(...e2) {
+  return e2.filter(Boolean).join(" ");
+}
+var Ti = /* @__PURE__ */ new Set(["title", "textarea", "style", "xmp", "iframe", "noembed", "noframes", "script", "plaintext"]);
+var Or = /<(\/?)(title|textarea|style|xmp|iframe|noembed|noframes|script|plaintext)(\s|>|\/)/gi;
+function Sn(e2) {
+  return Ti.has(e2.toLowerCase());
+}
+function Xt(e2) {
+  return Or.lastIndex = 0, Or.test(e2);
+}
+function Hn(e2, r) {
+  var n = e2.toLowerCase();
+  return n === "pre" || n === "textarea" ? ne(r) : r;
+}
+function En(e2) {
+  return Or.lastIndex = 0, e2.replace(Or, (r, n, t2, a) => "&lt;".concat(n).concat(t2).concat(a));
+}
+function vr(e2) {
+  var r = e2 || {};
+  let n = r.slugify;
+  return { disableAutoLink: r.disableAutoLink, disableFrontmatter: r.disableFrontmatter, disableParsingRawHTML: r.disableParsingRawHTML, enforceAtxHeadings: r.enforceAtxHeadings, evalUnserializableExpressions: r.evalUnserializableExpressions, ignoreHTMLBlocks: r.ignoreHTMLBlocks, optimizeForStreaming: r.optimizeForStreaming, overrides: r.overrides, preserveFrontmatter: r.preserveFrontmatter, sanitizer: r.sanitizer || he, slugify: n ? (t2) => n(t2, ie) : ie };
+}
+var Un = 0;
+function F(e2, r) {
+  return Un = e2, r;
+}
+function Kn(e2) {
+  return new Set(e2.split(" "));
+}
+var da = /^<([a-zA-Z][a-zA-Z0-9-]*)\s[^>]*>/;
+var _a = /^<[A-Z]/;
+var hi = ["pre", "script", "style", "textarea"];
+var jr = new Set(hi);
+var Ca = Kn("address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link main menu menuitem nav noframes ol optgroup option p param search section summary table tbody td tfoot th thead title tr track ul");
+var mn = Kn("action background cite data formaction href longdesc poster src xlink:href xlinkhref");
+var Si = Kn("children dangerouslysetinnerhtml innerhtml outerhtml ref");
+var Hi = /^[\t\n\f\r \d.]*[;,]?[\t\n\f\r ]*(?:url[\t\n\f\r ]*=[\t\n\f\r ]*)?["']?/i;
+var Ei = /\/\*[\s\S]*?(?:\*\/|$)/g;
+var mi = /\\(?:([0-9a-f]{1,6})[\t\n\f\r ]?|([\s\S]))/gi;
+var bi = /[\u0000- "']/g;
+var pi = /[(,](?:javascript|vbscript|data(?!:image\/)):|expression\(|-moz-binding|(?:^|[;{])behavior:/;
+var Oi = /[\u0000-\u001F\u007F]/g;
+var Ni = /[{}"'`]/g;
+var ki = /&#(x[0-9a-f]+|[0-9]+);?/gi;
+var sa = /</g;
+var Ve = "";
+var Ee = new Uint16Array(128);
+(() => {
+  var e2;
+  for (e2 = 65; e2 <= 90; e2++) Ee[e2] |= 912, Ee[e2 + 32] |= 912;
+  for (e2 = 65; e2 <= 70; e2++) Ee[e2] |= 64, Ee[e2 + 32] |= 64;
+  for (e2 = 48; e2 <= 57; e2++) Ee[e2] |= 992;
+  for (var r = [[" 	", 8203], ["\n", 9230], [" ", 4], ["\r", 8200], ["\f", 8], ["-", 896], ["_.", 2816], [":", 2304], ["!#$%&'*+/=?^`{|}~", 512], ["`*_~=[!<\\&hwf", 1024], [",!?)~*]", 2048], [" 	\n>\"'=<`", 4096], ["<>", 8192], ["/>", 16384], ["=>", 32768]], n = 0; n < r.length; n++) {
+    var t2 = r[n][0], a = r[n][1];
+    for (e2 = 0; e2 < t2.length; e2++) Ee[t2.charCodeAt(e2)] |= a;
+  }
+})();
+function J(e2, r) {
+  return e2 < 128 && (Ee[e2] & r) !== 0;
+}
+function ca(e2) {
+  return jr.has(e2);
+}
+function qr(e2, r, n) {
+  var t2 = r + (n ? 2 : 1);
+  if (n && e2.charCodeAt(r + 1) !== 47) return false;
+  var a = y(e2, t2, Math.min(e2.length, t2 + 9), 16), i = a - t2, o = i === 3 ? "pre" : i === 5 ? "style" : i === 6 ? "script" : i === 8 ? "textarea" : "";
+  if (!(o && Zn(e2, t2, o))) return false;
+  if (n) return a < e2.length && e2.charCodeAt(a) === 62;
+  var l = a < e2.length ? e2.charCodeAt(a) : 0;
+  return !se(l) && l !== 95;
+}
+function ga(e2) {
+  for (var r = e2.indexOf("<"); r !== -1; r = e2.indexOf("<", r + 1)) if (qr(e2, r, false)) return true;
+  return false;
+}
+function V(e2) {
+  return (e2 | 32) >= 97 && (e2 | 32) <= 122;
+}
+function Cr(e2) {
+  return e2.indexOf(Ve) === -1 ? e2 : e2.split(Ve).join("");
+}
+function $r(e2) {
+  return e2 < 128 ? gn[e2] : e2 === 160 ? Nr : 0;
+}
+function sr(e2) {
+  var r = e2.indexOf("\\");
+  if (r === -1) return e2;
+  for (var n = "", t2 = 0, a = e2.length, i = r; i < a; ) e2.charCodeAt(i) === 92 && i + 1 < a && $r(e2.charCodeAt(i + 1)) & nr ? (n += e2.slice(t2, i) + e2[i + 1], t2 = i += 2) : i++;
+  return t2 < a ? n + e2.slice(t2) : n;
+}
+function yi(e2) {
+  if (e2.indexOf("[") < 0 && e2.indexOf("]") < 0) return false;
+  for (var r = 0; r < e2.length; r++) {
+    var n = e2.charCodeAt(r);
+    if (n === 92) r++;
+    else if (n === 91 || n === 93) return true;
+  }
+  return false;
+}
+function Ln(e2) {
+  for (var r = e2.length, n = true, t2 = r > 0, a = 0; a < r; a++) {
+    var i = e2.charCodeAt(a);
+    if (i === 32) {
+      if (n) {
+        t2 = false;
+        break;
+      }
+      n = true;
+    } else if (i < 33 || i > 126 || i >= 65 && i <= 90) {
+      t2 = false;
+      break;
+    } else n = false;
+  }
+  if (t2 && !n) return e2;
+  var o = e2.replace(/\s+/g, " ").trim();
+  return (o.indexOf("\u1E9E") === -1 ? o : o.replace(/\u1E9E/g, "ss")).toLowerCase();
+}
+var Ut = null;
+var Kt = -1;
+var bn = -1;
+var Q = null;
+function Gn(e2) {
+  return Q !== null && Q.V === e2 || (Q = { C: -1, W: -1, P: /* @__PURE__ */ Object.create(null), X: 0, D: null, V: e2, Y: -1, Z: -1, _: -1, $: -1 }), Q;
+}
+function D(e2, r) {
+  if (r >= Kt && r <= bn && e2 === Ut) return bn;
+  var n = e2.indexOf("\n", r), t2 = n < 0 ? e2.length : n;
+  return Ut = e2, Kt = r, bn = t2, t2;
+}
+function x(e2, r) {
+  var n = D(e2, r);
+  return n < e2.length ? n + 1 : n;
+}
+function pn(e2, r) {
+  return r < e2.length ? x(e2, r) : e2.length;
+}
+function ar(e2, r) {
+  for (; r > 0 && e2.charCodeAt(r - 1) !== 10; ) r--;
+  return r;
+}
+function y(e2, r, n, t2) {
+  for (; r < n && J(e2.charCodeAt(r), t2); ) r++;
+  return r;
+}
+function Ue(e2, r, n, t2) {
+  for (; r < n && !J(e2.charCodeAt(r), t2); ) r++;
+  return r;
+}
+function Rr(e2, r, n) {
+  return r < n && V(e2.charCodeAt(r)) ? y(e2, r + 1, n, 128) : r;
+}
+function ge(e2, r, n, t2) {
+  for (; n > r; ) {
+    var a = e2.charCodeAt(n - 1);
+    if (a === 10 || t2 && (a === 32 || a === 9 || a === 13)) n--;
+    else break;
+  }
+  return n;
+}
+function Xr(e2, r) {
+  return e2.slice(r, ge(e2, r, e2.length, false));
+}
+function W(e2, r, n, t2) {
+  for (var a = 0; r + a < n && e2.charCodeAt(r + a) === t2; ) a++;
+  return a;
+}
+function oe(e2, r, n, t2) {
+  for (; r < n; ) {
+    if (e2.charCodeAt(r) === t2) return r;
+    r++;
+  }
+  return -1;
+}
+function G(e2, r, n) {
+  for (; r < n; ) {
+    var t2 = e2.charCodeAt(r);
+    if (t2 !== 32 && t2 !== 9) return false;
+    r++;
+  }
+  return true;
+}
+function Wn(e2, r, n) {
+  return y(e2, r, n, 8) < n;
+}
+function Lr(e2, r) {
+  var n = x(e2, r), t2 = Gn(e2);
+  if (n >= t2.W && n <= t2.C) return t2.C;
+  for (t2.W = n; n < e2.length && !G(e2, n, D(e2, n)); ) n = x(e2, n);
+  return t2.C = n < e2.length ? n : e2.length, t2.C;
+}
+var X = 0;
+var U = 0;
+function K(e2, r, n, t2 = 0, a = 1e9) {
+  for (var i = t2, o = 0; i < a && r + o < n; ) {
+    var l = e2.charCodeAt(r + o);
+    if (l === 9) i += 4 - i % 4;
+    else if (l === 32) i++;
+    else break;
+    o++;
+  }
+  X = i, U = o;
+}
+function Li(e2, r, n, t2) {
+  var a = r + U;
+  if (a >= n) return true;
+  if (X < t2) return false;
+  var i = e2.charCodeAt(n - 1);
+  return (i === 32 || i === 9) && G(e2, a, n);
+}
+function va(e2, r, n) {
+  for (var t2 = 0, a = r; a < n; a++) t2 += e2.charCodeAt(a) === 9 ? 4 - t2 % 4 : 1;
+  return t2;
+}
+function dr(e2, r, n, t2, a) {
+  var i = oe(e2, r, n, 9);
+  if (i < 0) return a > 0 ? " ".repeat(a) + e2.slice(r, n) : e2.slice(r, n);
+  for (var o = a > 0 ? " ".repeat(a) : "", l = t2, u = r, A = r; A < n; A++) if (e2.charCodeAt(A) === 9) {
+    A > u && (o += e2.slice(u, A));
+    var f = 4 - l % 4;
+    o += " ".repeat(f), l += f, u = A + 1;
+  } else l++;
+  return u < n ? o + e2.slice(u, n) : o;
+}
+function Jr(e2, r, n, t2, a) {
+  for (var i = 0, o = r, l = 0; o < n && i < t2; ) {
+    var u = e2.charCodeAt(o);
+    if (u === 9) {
+      var A = 4 - i % 4;
+      if (i + A > t2) {
+        l = i + A - t2, o++;
+        break;
+      }
+      i += A;
+    } else if (u === 32) i++;
+    else break;
+    o++;
+  }
+  return l > 0 ? a ? dr(e2, o, n, t2 + l, l) : " ".repeat(l) + e2.slice(o, n) : e2.slice(o, n);
+}
+function wn(e2) {
+  if (e2.charCodeAt(0) !== 123) return false;
+  var r = y(e2, 1, e2.length, 8), n = r < e2.length ? e2.charCodeAt(r) : 0;
+  return n === 91 || n === 123;
+}
+function wi(e2) {
+  try {
+    var r = JSON.parse(e2.slice(1, -1));
+    return Array.isArray(r) ? r : null;
+  } catch {
+    return null;
+  }
+}
+function Ra(e2) {
+  return pi.test(In(ne(e2)).replace(Ei, "").replace(mi, Ii).replace(bi, "").toLowerCase());
+}
+function Ii(e2, r, n) {
+  if (r === void 0) return n || "";
+  var t2 = Number.parseInt(r, 16);
+  return t2 === 0 || t2 > 1114111 ? "\uFFFD" : String.fromCodePoint(t2);
+}
+function In(e2) {
+  return e2.indexOf("&#") === -1 ? e2 : e2.replace(ki, (r, n) => {
+    var t2 = n.charCodeAt(0), a = t2 === 120 || t2 === 88 ? Number.parseInt(n.slice(1), 16) : Number.parseInt(n, 10);
+    return a > 0 && a <= 1114111 ? String.fromCodePoint(a) : r;
+  });
+}
+var Pr;
+function On(e2) {
+  return !!Me(Pr?.overrides, e2, void 0);
+}
+function Gt(e2, r, n, t2) {
+  return r ? sn(e2) !== Te.safe || n !== void 0 && cn(e2, n, t2) : he(e2, n, t2) === null;
+}
+function cr(e2, r, n, t2, a) {
+  if (e2.charCodeAt(4) === 58 && hn.test(e2)) return cr(e2.slice(5), r, n, t2, a);
+  var i = e2.toLowerCase();
+  if (Si.has(i) || i === "srcdoc") return true;
+  var o = n && r.charCodeAt(0) === 123;
+  if (o && r.charCodeAt(1) === 91) {
+    var l = wi(r);
+    if (l) return cr(e2, String(l), n, t2, a);
+  }
+  if (i === "attributename") {
+    if (o && wn(r)) return false;
+    var u = In(ne(r)).replace(Ni, "").trim().toLowerCase();
+    return u = u.slice(u.lastIndexOf(":") + 1), mn.has(u) || u.slice(0, 2) === "on";
+  }
+  if (o && !tr(e2) && (!mn.has(i) || wn(r))) return false;
+  if (tr(e2)) return !(n && r === "");
+  if (i === "style") return Ra(r);
+  if (mn.has(i) || i === "content") {
+    var A = In(ne(r)), f = A.charCodeAt(y(A, 0, A.length, 8));
+    if (i === "content" && !J(f, 32) && f !== 46) return false;
+    if (i === "content" && (A = A.replace(Hi, "")), Gt(A, t2, a, i)) return true;
+    var d = A.replace(Oi, "");
+    return d !== A && Gt(d, t2, a, i);
+  }
+  return false;
+}
+function Mr(e2, r) {
+  return "<" + (e2.m ? "/" : "") + e2.e + e2.r + (r === void 0 ? e2.d : r) + (e2.v ? e2.aa ? " />" : "/>" : ">");
+}
+function Wt(e2, r, n, t2, a) {
+  for (var i = [], o = r, l = 0; l < t2.length; l += 2) if (!(a !== void 0 && a.indexOf(t2[l]) !== -1)) {
+    var u = t2[l] > o ? e2.slice(o, t2[l]).trim() : "";
+    u && i.push(u), o = t2[l + 1];
+  }
+  if (o < n) {
+    var A = e2.slice(o, n).trim();
+    A && i.push(A);
+  }
+  return i.join(" ");
+}
+var Ta = 1024;
+var ue = false;
+function Ur(e2, r, n, t2) {
+  var a = t2 === void 0 ? e2.length : t2, i = Ue(e2, r + 2, a, 16392), o = e2.slice(r + 1, i), l = 0;
+  for (ue = false; i < a; ) {
+    var u = e2.charCodeAt(i);
+    if (u === 62) return ue = ue || l > i + 1, i + 1;
+    if (J(u, 8) || u === 47) {
+      i++;
+      continue;
+    }
+    var A = i;
+    i = Ue(e2, i + 1, a, 49160);
+    var f = e2.slice(A, i);
+    i = y(e2, i, a, 8);
+    var d = "", _ = -1;
+    if (i < a && e2.charCodeAt(i) === 61) {
+      i = y(e2, i + 1, a, 8);
+      var s = e2.charCodeAt(i);
+      if (s === 34 || s === 39) {
+        _ = ++i;
+        var c = oe(e2, i, a, s);
+        i = c === -1 ? a : c, d = e2.slice(_, i), i++;
+      } else {
+        var v = i;
+        for (i = Ue(e2, i, a, 32776); i < a && e2.charCodeAt(i) === 61; ) i = Ue(e2, i + 1, a, 32776);
+        d = e2.slice(v, i);
+      }
+    }
+    if (!ue) {
+      var R = n === null ? void 0 : Ie(n, f);
+      ue = cr(f, d, R?.startsWith(d) === true, true, o);
+    }
+    if (t2 === void 0 && _ !== -1) {
+      for (var H = d.indexOf("<"); H !== -1 && !ue; H = d.indexOf("<", H + 1)) if (V(d.charCodeAt(H + 1))) {
+        var C = _ + H;
+        l = Math.max(l, Ur(e2, C, null, Math.min(a, C + Ta)));
+      }
+    }
+  }
+  return ue = true, a;
+}
+function Pi(e2, r, n, t2, a, i) {
+  var o = e2.slice(0, n + Ta);
+  if (a !== null && t2 !== null) {
+    for (var l = o.slice(r, a[0]), u = 0; u < a.length; u += 2) l += " ".repeat(a[u + 1] - a[u]) + o.slice(a[u + 1], u + 2 < a.length ? a[u + 2] : o.length);
+    o = l, n -= r, r = 0;
+  }
+  for (var A = Ur(o, o.charCodeAt(r + 1) === 47 ? r + 1 : r, t2); !ue && A < n; ) {
+    var f = o.indexOf("<", A);
+    if (f === -1 || f >= n) break;
+    var d = o.charCodeAt(f + 1) === 47;
+    A = V(o.charCodeAt(f + (d ? 2 : 1))) ? Ur(o, d ? f + 1 : f, null) : f + 1;
+  }
+  if (!ue) return a;
+  if (a === null) return i;
+  for (var _ = [], s = 0, c = 0; s < a.length || c < i.length; ) c >= i.length || a[s] < i[c] ? (_.push(a[s], a[s + 1]), s += 2) : (_.push(i[c], i[c + 1]), c += 2);
+  return _;
+}
+function de(e2, r, n, t2) {
+  if (e2.charCodeAt(r) !== 60) return null;
+  var a = e2.length, i = e2.charCodeAt(r + 1) === 47, o = r + (i ? 2 : 1), l = Rr(e2, o, a);
+  if (l === o) return null;
+  var u = e2.slice(o, l);
+  o = l;
+  var A = u.charCodeAt(0), f = A >= 65 && A <= 90, d = f || u.indexOf("-") !== -1, _ = f && On(u), s = o;
+  o = y(e2, o, a, 2);
+  var c = e2.slice(s, o);
+  if (o === s && o < a && !J(e2.charCodeAt(o), 16384)) return null;
+  for (var v = o, R = {}, H = null, C = null, T; (o = y(e2, o, a, 2)) < a; ) {
+    var S = e2.charCodeAt(o), g = S === 47 && o + 1 < a && e2.charCodeAt(o + 1) === 62;
+    if (S === 62 || g) {
+      var E = o + (g ? 2 : 1);
+      return C !== null && !t2 && (H = Pi(e2, r, E, _ ? R : null, H, C)), { E: R, ba: C !== null, a: E, aa: g && o > v && e2.charCodeAt(o - 1) === 32, m: i, ca: _, da: d, d: H ? Wt(e2, v, o, H) : e2.slice(v, o), ea: T === void 0 || H === null ? void 0 : Wt(e2, v, o, H, T), Q: H != null, v: g, e: u, r: c };
+    }
+    var m = o;
+    if (!V(S) && S !== 95 && S !== 58) return null;
+    o = y(e2, o + 1, a, 256);
+    var b = e2.slice(m, o), p = o;
+    o = y(e2, o, a, 1);
+    var O = "", I = false;
+    if (e2.charCodeAt(o) === 61) {
+      o = y(e2, o + 1, a, 1);
+      var k = e2.charCodeAt(o), N;
+      if (k === 34 || k === 39) {
+        N = ++o;
+        var P = e2.indexOf(k === 34 ? '"' : "'", N);
+        if (P === -1) return null;
+        for (var L = oe(e2, N, P, 60); L !== -1; L = oe(e2, L + 1, P, 60)) if (V(e2.charCodeAt(L + 1))) {
+          I = true;
+          break;
         }
-        // Presentation-only preferences: never touch Session events, model surfaces,
-        // summaries or host persistence. Store identities only, not message text.
-        const HIDDEN_TURNS_KEY='dsh-workdock-hidden-turns:v1:';
-        const validTurn=value=>typeof value==='string'&&/^(0|[1-9]\d*)$/.test(value)&&Number.isSafeInteger(Number(value));
-        const hiddenTurns=new Map(),hiddenListeners=new Set();
-        let hiddenVersion=0,refreshHiddenTurns=()=>{};
-        const hiddenSource={subscribe(fn){hiddenListeners.add(fn);return()=>hiddenListeners.delete(fn);},getSnapshot:()=>hiddenVersion};
-        const hiddenKey=sessionId=>HIDDEN_TURNS_KEY+encodeURIComponent(sessionId);
-        function readHiddenTurns(sessionId){
-          try{const value=JSON.parse(localStorage.getItem(hiddenKey(sessionId))||'[]');return new Set(Array.isArray(value)?value.filter(validTurn):[]);}catch{return new Set();}
+        if (O = e2.slice(N, P), o = P + 1, o < a && !J(e2.charCodeAt(o), 16386)) return null;
+      } else if (k === 123) {
+        N = o++;
+        for (var B = 1; o < a && B > 0; ) {
+          var M = e2.charCodeAt(o++);
+          M === 123 ? B++ : M === 125 ? B-- : (J(M, 8) || M === 62 || M === 34 || M === 39) && (I = true);
         }
-        function turnsFor(sessionId){if(!hiddenTurns.has(sessionId))hiddenTurns.set(sessionId,readHiddenTurns(sessionId));return hiddenTurns.get(sessionId);}
-        function publishHiddenTurns(){hiddenVersion++;refreshHiddenTurns();for(const fn of hiddenListeners)fn();}
-        function changeHiddenTurns(sessionId,turn,hidden){
-          if(!sessionId||(turn!==null&&!validTurn(String(turn))))return;
-          // Re-read before writes so another tab's unrelated hidden turns survive.
-          const next=readHiddenTurns(sessionId);
-          if(turn===null)next.clear();else if(hidden)next.add(String(turn));else next.delete(String(turn));
-          try{if(next.size)localStorage.setItem(hiddenKey(sessionId),JSON.stringify([...next]));else localStorage.removeItem(hiddenKey(sessionId));}
-          catch{announce(t('hideStorageError'),true);return;}
-          hiddenTurns.set(sessionId,next);publishHiddenTurns();return true;
+        O = e2.slice(N, o);
+      } else {
+        if (N = o, o = Ue(e2, o, a, 4096), o === N) return null;
+        O = e2.slice(N, o);
+      }
+      p = o;
+    }
+    if (cr(b, O, _, n, u)) {
+      (H || (H = [])).push(m, p);
+      var w = b.toLowerCase();
+      tr(b) && On(u) && (!f || O.charCodeAt(0) === 123) ? (R[b] = O, f && (T || (T = [])).push(m)) : w === "children" && !wn(O) && On(u) && (R.children = O, (T || (T = [])).push(m));
+    } else R[b] = O, I && (C || (C = [])).push(m, p);
+  }
+  return null;
+}
+var me;
+function Mi(e2, r) {
+  var n = r + 1 + (e2.charCodeAt(r + 1) === 47 ? 1 : 0), t2 = Rr(e2, n, e2.length);
+  return t2 > n && e2.charCodeAt(t2) === 62 ? t2 + 1 : -1;
+}
+function Pn(e2, r, n) {
+  var t2 = e2.indexOf("<");
+  if (t2 === -1) return e2;
+  for (var a = "", i, o, l, u = 0, A = false; t2 !== -1; ) {
+    var f = e2.charCodeAt(t2 + 1);
+    if (!(V(f) || f === 47 && V(e2.charCodeAt(t2 + 2)))) {
+      t2 = e2.indexOf("<", t2 + 1);
+      continue;
+    }
+    var d = Mi(e2, t2);
+    if (d !== -1) {
+      t2 = e2.indexOf("<", d);
+      continue;
+    }
+    var _ = de(e2, t2, r, true), s;
+    if (o = void 0, l = void 0, _?.Q && _.ba && _.ca) o = Pn(Mr(_), r), s = _.a;
+    else if (_ && !_.ba) s = _.a, _.Q && (o = Mr(_), _.ea !== void 0 && (l = Mr(_, _.ea)));
+    else if (_ || V(e2.charCodeAt(t2 + 1))) s = Ur(e2, _?.m ? t2 + 1 : t2, _?.ca ? _.E : null), ue && (o = e2.slice(t2, s).replace(sa, "&lt;"));
+    else {
+      t2 = e2.indexOf("<", t2 + 1);
+      continue;
+    }
+    if (o !== void 0) {
+      var c = e2.slice(u, t2);
+      i === void 0 && l !== void 0 && n && (i = a), a += c + o, i !== void 0 && (i += c + (l === void 0 ? o : l)), u = s, A = true;
+    }
+    t2 = e2.indexOf("<", s);
+  }
+  if (!A) return e2;
+  var v = e2.slice(u);
+  return i !== void 0 && n && (me = i + v), a + v;
+}
+function te(e2, r, n) {
+  var t2 = Pn(e2, r, n);
+  return t2 === e2 ? e2 : Pn(t2, true) === t2 ? t2 : (n && (me = void 0), t2.replace(sa, "&lt;"));
+}
+function ir(e2) {
+  return me = void 0, te(e2, void 0, true);
+}
+var Kr = "";
+var zn = "";
+var Nn = 0;
+var xr = 0;
+var zt = 0;
+var Mn = 0;
+var kn = 0;
+var Ne = 0;
+var ze = null;
+var lr = 0;
+var xn = -1;
+var wr = [];
+var xi = 256;
+function Bi() {
+  return kn === 2147483647 && (xr = Mn = kn = 0), ++kn;
+}
+function ha(e2, r, n) {
+  for (var t2 = r; t2 < n; ) {
+    var a = e2.charCodeAt(t2);
+    if (a === 93) return t2;
+    if (a === 91) return -1;
+    t2 += a === 92 && t2 + 1 < n ? 2 : 1;
+  }
+  return -1;
+}
+function Sa(e2, r, n, t2, a) {
+  var i = r;
+  if (i < n && e2.charCodeAt(i) === 60) {
+    for (var o = ++i; i < n; ) {
+      var l = e2.charCodeAt(i);
+      if (l === 62) return Kr = e2.slice(o, i), i + 1;
+      if (l === 10) return -1;
+      i += l === 92 && i + 1 < n && e2.charCodeAt(i + 1) !== 10 ? 2 : 1;
+    }
+    return -1;
+  }
+  if (a && xr === Ne && i >= Nn) return -1;
+  for (var u = 0, A = false; i < n; ) {
+    var f = e2.charCodeAt(i);
+    if (f === 92 && i + 1 < n && !(t2 && J(e2.charCodeAt(i + 1), 2))) {
+      i += 2;
+      continue;
+    }
+    if (f === 40) u++;
+    else if (f === 41) {
+      if (A = true, u === 0) break;
+      u--;
+    } else if (f === 32 || f === 10 || t2 && f === 9) break;
+    i++;
+  }
+  return a && i >= n && !A && (xr !== Ne || r < Nn) && (Nn = r, xr = Ne), t2 && i === r ? -1 : (Kr = e2.slice(r, i), i);
+}
+function Ha(e2, r, n, t2) {
+  var a = r < n ? e2.charCodeAt(r) : 0;
+  if (a !== 34 && a !== 39 && a !== 40) return -1;
+  for (var i = a === 40 ? 41 : a, o = r + 1; o < n; ) {
+    var l = e2.charCodeAt(o);
+    if (l === i) return zn = e2.slice(r + 1, o), o + 1;
+    if (l === 92 && o + 1 < n) {
+      o += 2;
+      continue;
+    }
+    if (t2 && l === 10 && o + 1 < n && e2.charCodeAt(o + 1) === 10) return -1;
+    o++;
+  }
+  return -1;
+}
+function Ea(e2, r, n) {
+  var t2 = e2.length;
+  if (e2.charCodeAt(r) !== 91) return null;
+  var a = ha(e2, r + 1, t2);
+  if (a === -1) return null;
+  var i = Cr(e2.slice(r + 1, a)), o = i.length <= 999 ? Ln(i) : "", l = a + 1;
+  if (!o || l >= t2 || e2.charCodeAt(l) !== 58) return null;
+  l++;
+  for (var u = false; l < t2; ) {
+    var A = e2.charCodeAt(l);
+    if (A === 32 || A === 9) l++;
+    else if (A === 10 && !u) u = true, l++;
+    else if (A === 30 && u) l++;
+    else break;
+  }
+  var f = l < t2 && e2.charCodeAt(l) === 60, d = Sa(e2, l, t2, true, false);
+  if (d < 0) return null;
+  var _ = Kr, s = D(e2, d), c = y(e2, d, s, 1);
+  if (f && c < s) {
+    var v = e2.charCodeAt(c);
+    if (c === d || v !== 34 && v !== 39 && v !== 40) return null;
+  }
+  var R = c === s && c < t2 ? y(e2, e2.charCodeAt(c + 1) === 30 ? c + 2 : c + 1, t2, 1) : c, H = Ha(e2, R, t2, true), C, T = false, S = s < t2 ? s + 1 : t2;
+  if (H >= 0) {
+    var g = y(e2, H, t2, 1);
+    (g >= t2 || e2.charCodeAt(g) === 10) && (C = Cr(zn), T = true, S = g < t2 ? g + 1 : t2);
+  }
+  return !T && R === c && c < s ? null : (n[o] || (n[o] = { target: ne(sr(_)), title: C === void 0 ? void 0 : ne(sr(C)) }), S);
+}
+var Qt = 0;
+var Vt = 0;
+var Yt = "";
+var Gr = 0;
+function ma(e2, r, n, t2) {
+  for (var a = n === Qt && t2 === Vt ? Yt : (Qt = n, Vt = t2, Yt = String.fromCharCode(n).repeat(t2)), i = r; i < e2.length; ) {
+    var o = e2.indexOf(a, i);
+    if (o === -1) break;
+    for (var l = o; l > 0 && o - l < 4 && e2.charCodeAt(l - 1) === 32; ) l--;
+    if (o - l <= 3 && (l === 0 || e2.charCodeAt(l - 1) === 10)) {
+      var u = o + t2 + W(e2, o + t2, e2.length, n), A = D(e2, u);
+      if (G(e2, u, A)) return Gr = x(e2, A), l;
+    }
+    i = o + 1;
+  }
+  return Gr = e2.length, -1;
+}
+function Di(e2, r, n) {
+  if (!n.optimizeForStreaming && e2.indexOf("[") === -1) return false;
+  for (var t2 = 0, a = e2.length, i = false, o = false; t2 < a; ) {
+    var l = D(e2, t2);
+    K(e2, t2, l);
+    var u = t2 + U;
+    if (u >= l) {
+      i = false, t2 = l < a ? l + 1 : a;
+      continue;
+    }
+    var A = X;
+    if (A < 4) {
+      var f = Vn(e2, u, l);
+      if (f >= 3) {
+        i = false;
+        var d = ma(e2, l < a ? l + 1 : a, e2.charCodeAt(u), f);
+        o = d === -1, t2 = Gr;
+        continue;
+      }
+    }
+    for (var _ = u; _ < l && e2.charCodeAt(_) === 62 && (_ += _ + 1 < l && e2.charCodeAt(_ + 1) === 32 ? 2 : 1, K(e2, _, l), _ += U, !(X >= 4)); ) i = false;
+    if (!i && A < 4 && _ < l && e2.charCodeAt(_) === 91 && !(_ + 1 < a && e2.charCodeAt(_ + 1) === 94)) {
+      var s = Ea(e2, _, r);
+      if (s) {
+        t2 = s, i = false;
+        continue;
+      }
+    }
+    i = !(A < 4 && (e2.charCodeAt(u) === 35 || Ye(e2, u, l))), t2 = l < a ? l + 1 : a;
+  }
+  return o;
+}
+function Qn(e2, r, n, t2) {
+  if (e2.charCodeAt(r) !== 35) return 0;
+  var a = W(e2, r, n, 35), i = r + a;
+  return a >= 1 && a <= 6 && (t2.enforceAtxHeadings === false || i >= n || J(e2.charCodeAt(i), 1)) ? a : 0;
+}
+function en(e2, r, n) {
+  var t2 = e2.charCodeAt(r);
+  return (t2 === 61 || t2 === 45) && G(e2, r + W(e2, r, n, t2), n) ? t2 === 61 ? 1 : 2 : 0;
+}
+var Bn = -1;
+function Ye(e2, r, n) {
+  var t2 = e2.charCodeAt(r);
+  if (t2 !== 45 && t2 !== 42 && t2 !== 95) return false;
+  for (var a = 0, i = r; i < n; i++) {
+    var o = e2.charCodeAt(i);
+    if (o === t2) a++;
+    else if (o !== 32 && o !== 9) return Bn = i, false;
+  }
+  return a >= 3;
+}
+function Vn(e2, r, n) {
+  var t2 = e2.charCodeAt(r);
+  if (t2 !== 96 && t2 !== 126) return 0;
+  var a = W(e2, r, n, t2);
+  return a < 3 || t2 === 96 && oe(e2, r + a, n, 96) !== -1 ? 0 : a;
+}
+function De(e2, r, n, t2, a, i) {
+  var o = n < t2 ? e2.charCodeAt(n) : 0;
+  if (o === 62) return true;
+  if (o === 35) return a === 0 ? Qn(e2, n, t2, i) > 0 : true;
+  if (o === 96 || o === 126) return a === 0 || a === 3 ? W(e2, n, t2, o) >= 3 : true;
+  if (o === 60 && a !== 3) return a === 0 ? !(i.ignoreHTMLBlocks || i.disableParsingRawHTML) && qe(e2, n, t2) === -1 && rn(e2, n, true) !== 0 : true;
+  if ((o === 45 || o === 42 || o === 95) && Ye(e2, n, t2)) return a === 0 ? o !== 45 || en(e2, n, t2) === 0 : true;
+  if (a === 3) return false;
+  if (o === 45 || o === 42 || o === 43) return a === 0 ? n + 1 < t2 && J(e2.charCodeAt(n + 1), 1) && !G(e2, n + 1, t2) : Ze(e2, r, t2) !== null;
+  if (o >= 48 && o <= 57) {
+    if (a === 0) return o === 49 && n + 2 < t2 && (e2.charCodeAt(n + 1) === 46 || e2.charCodeAt(n + 1) === 41) && J(e2.charCodeAt(n + 2), 1) && !G(e2, n + 2, t2);
+    if (a === 1) {
+      var l = y(e2, n, t2, 32);
+      return l < t2 && (e2.charCodeAt(l) === 46 || e2.charCodeAt(l) === 41);
+    }
+    return Ze(e2, r, t2) !== null;
+  }
+  if (o === 124 && a === 0) {
+    var u = x(e2, t2);
+    return u < e2.length && Yn(e2, u, D(e2, u)) !== null;
+  }
+  return false;
+}
+var Ir = [];
+var Ae = 0;
+var yn = false;
+function ba(e2, r, n) {
+  var t2 = r.length;
+  if (r.charCodeAt(0) === 30) return e2;
+  for (var a = 0, i = 0; i < Ae; i++) {
+    K(r, a, t2);
+    var o = a + U, l = Ir[i];
+    if (l === 0) {
+      if (X > 3 || r.charCodeAt(o) !== 62) break;
+      a = o + (r.charCodeAt(o + 1) === 32 ? 2 : 1);
+    } else if (o < t2) {
+      if (U !== X || X < l) break;
+      a += l;
+    } else if (yn && i === Ae - 1) break;
+  }
+  if (yn = false, i < Ae) {
+    K(r, a, t2);
+    for (var u = false, A = i; A < Ae; A++) u = u || Ir[A] === 0;
+    if (e2 === 1 && a + U < t2 && !(X < 4 && De(r, a, a + U, t2, u ? 1 : 2, n))) return e2;
+    Ae = i, e2 = 0;
+  }
+  for (var f = e2 < 0 || e2 === 2 || e2 > 3, d = 0, _ = 0, s = -1; !f; ) {
+    K(r, a, t2);
+    var c = a + U;
+    if (X > 3) break;
+    var v = r.charCodeAt(c);
+    if (v === 62) {
+      a = c + (r.charCodeAt(c + 1) === 32 ? 2 : 1), Ir[Ae++] = 0, d++;
+      continue;
+    }
+    var R = false;
+    (v !== _ || c >= s) && (Bn = -1, R = Ye(r, c, t2), _ = v, s = Bn);
+    var H = R ? null : Ze(r, a, t2);
+    if (!H || e2 === 1 && !d && (H.f || H.F && H.fa !== 1)) break;
+    a = H.G, Ir[Ae++] = H.H, yn = H.f, d++;
+  }
+  d && (e2 === 1 || e2 === 3) && (e2 = 0), K(r, a, t2);
+  var C = X, T = a + U, S = r.charCodeAt(T);
+  if (T >= t2) return e2 < 0 || e2 > 3 ? e2 : 0;
+  if (e2 < 0) {
+    var g = W(r, T, t2, S);
+    return C < 4 && S === (-e2 & 127) && g >= -e2 >> 7 && G(r, T + g, t2) ? 0 : e2;
+  }
+  if (e2 > 3) return Zt(e2 - 3, r, T, t2) ? 0 : e2;
+  if (e2 === 2) return 2;
+  if (e2 === 3 && (C > 3 || !De(r, a, T, t2, 3, n))) return 3;
+  if (C > 3) return e2 === 1 ? 1 : 0;
+  var E = Vn(r, T, t2);
+  if (E) return -(E * 128 + S);
+  if (Qn(r, T, t2, n) > 0 || Ye(r, T, t2) || e2 === 1 && en(r, T, t2) > 0) return 0;
+  if (S === 60 && !(n.ignoreHTMLBlocks || n.disableParsingRawHTML) && qe(r, T, t2) === -1) {
+    var m = rn(r, T, e2 === 1);
+    if (!m && e2 !== 1 && qr(r, T, true) && (m = G(r, r.indexOf(">", T) + 1, t2) ? 7 : 0), m) return m > 5 ? 2 : Zt(m, r, T, t2) ? 0 : 3 + m;
+  }
+  return e2 === 1 && oe(r, T, t2, 124) !== -1 && Yn(r, a, t2) !== null ? 3 : 1;
+}
+function Fi(e2, r, n, t2) {
+  for (; n < r.length; ) {
+    var a = r.indexOf("\n", n);
+    e2 = ba(e2, r.slice(n, a), t2), n = a + 1;
+  }
+  return e2;
+}
+function Zt(e2, r, n, t2) {
+  if (e2 > 1) {
+    var a = r.indexOf(e2 === 2 ? "-->" : e2 === 3 ? "?>" : e2 === 4 ? ">" : "]]>", n);
+    return a !== -1 && a < t2;
+  }
+  for (var i = r.indexOf("</", n); i !== -1 && i < t2; i = r.indexOf("</", i + 1)) if (qr(r, i, true)) return true;
+  return false;
+}
+function Yn(e2, r, n) {
+  var t2 = y(e2, r, n, 1);
+  if (t2 >= n) return null;
+  e2.charCodeAt(t2) === 124 && t2++;
+  for (var a = []; (t2 = y(e2, t2, n, 1)) < n; ) {
+    if (e2.charCodeAt(t2) === 124 && a.length > 0 && G(e2, t2 + 1, n)) return a;
+    var i = e2.charCodeAt(t2) === 58;
+    i && t2++;
+    var o = W(e2, t2, n, 45);
+    if (!o) return null;
+    t2 += o;
+    var l = t2 < n && e2.charCodeAt(t2) === 58;
+    if (l && t2++, a.push(i && l ? "center" : l ? "right" : i ? "left" : null), t2 = y(e2, t2, n, 1), t2 < n) {
+      if (e2.charCodeAt(t2) !== 124) return null;
+      t2++;
+    }
+  }
+  return a.length > 0 ? a : null;
+}
+function Xi(e2, r) {
+  if (!e2) return e2;
+  var n = r.qa || (r.qa = /* @__PURE__ */ Object.create(null)), t2 = n[e2];
+  if (t2 === void 0) return n[e2] = 0, e2;
+  for (var a = t2 + 1, i = "".concat(e2, "-").concat(a); n[i] !== void 0; ) i = "".concat(e2, "-").concat(++a);
+  return n[e2] = a, n[i] = 0, i;
+}
+function Ji(e2, r, n, t2) {
+  var a = D(e2, r);
+  K(e2, r, a);
+  var i = r + U, o = X <= 3 ? Qn(e2, i, a, t2) : 0;
+  if (!o) return null;
+  i = y(e2, i + o, a, 1);
+  for (var l = a; l > i && e2.charCodeAt(l - 1) === 32; ) l--;
+  for (var u = l; l > i && e2.charCodeAt(l - 1) === 35; ) l--;
+  if (l < u) if (l === i || e2.charCodeAt(l - 1) === 32) for (; l > i && e2.charCodeAt(l - 1) === 32; ) l--;
+  else l = u;
+  return F(x(e2, a), { type: h.heading, level: o, children: gr(e2.slice(i, l), false, n, t2), id: "" });
+}
+function Ui(e2) {
+  for (var r, n = e2.length, t2 = 0; t2 < n; ) {
+    var a = e2.charCodeAt(t2);
+    if (!V(a) && a !== 95) {
+      t2++;
+      continue;
+    }
+    for (var i = t2++; t2 < n && (J(e2.charCodeAt(t2), 128) || e2.charCodeAt(t2) === 95); ) t2++;
+    if (t2 + 1 < n && e2.charCodeAt(t2) === 61) {
+      var o = e2.charCodeAt(t2 + 1);
+      if (o === 34 || o === 39) {
+        var l = oe(e2, t2 + 2, n, o);
+        if (l !== -1) {
+          var u = e2.slice(i, t2), A = e2.slice(t2 + 2, l);
+          cr(u, A, false) || ((r || (r = {}))[u] = A), t2 = l + 1;
         }
-        function HideTurn({turn}){
-          const {createPortal}=require('react-dom');
-          // turnTail receives a scoped Turn location, not the numeric DOM turn.
-          // Keep numeric owners working for older hosts and lightweight previews.
-          const turnId=turn!==null&&typeof turn==='object'?turn.turn:turn;
-          const origin=useRef(null),[target,setTarget]=useState(null);
-          useEffect(()=>{
-            // The public turnTail slot sits above the native action row. Portal
-            // only our own control; never move React-owned native buttons/time.
-            const tail=origin.current?.closest('[data-turn-tail]');if(!tail)return;
-            const mount=document.createElement('span');mount.className='dpm-turn-action-seat';
-            const sync=()=>{
-              const row=[...tail.querySelectorAll('[data-clock="end"]')].find(node=>node.closest('[data-turn-tail]')===tail);
-              const endInfo=row?.lastElementChild,clock=endInfo?.lastElementChild;
-              if(endInfo?.tagName==='SPAN'&&[...endInfo.classList].some(name=>name.endsWith('_endInfo'))&&clock?.tagName==='SPAN'&&[...clock.classList].some(name=>name.endsWith('_timeEnd'))){
-                if(mount.parentNode!==endInfo||mount.nextSibling!==clock)endInfo.insertBefore(mount,clock);
-                setTarget(current=>current===mount?current:mount);
-              }else{mount.remove();setTarget(current=>current===null?current:null);}
-            };
-            const observer=new MutationObserver(sync);observer.observe(tail,{childList:true,subtree:true});sync();
-            return()=>{observer.disconnect();mount.remove();};
-          },[]);
-          const button=h('button',{type:'button',className:'dpm-turn-action dpm-turn-hide-button','data-dpm-hide-turn':turnId,disabled:!validTurn(String(turnId)),'aria-label':t('hideTurn'),title:`${t('hideTurn')} — ${t('hideTurnNote')}`,onClick:event=>{
-            const occurrence=event.currentTarget.closest('[data-conversation-session]');
-            const sessionId=occurrence?.getAttribute('data-conversation-session');
-            if(changeHiddenTurns(sessionId,turnId,true)){
-              const first=[...occurrence.querySelectorAll('.dpm-turn-placeholder')].find(node=>node.getAttribute('data-chat-turn')===String(turnId)&&node.closest('[data-conversation-session]')===occurrence);
-              first?.querySelector('.dpm-turn-restore button')?.focus();
+      }
+    }
+  }
+  return r;
+}
+function Ki(e2, r, n, t2) {
+  var a = D(e2, r);
+  K(e2, r, a);
+  var i = X, o = r + U, l = i <= 3 ? Vn(e2, o, a) : 0;
+  if (!l) return null;
+  var u = e2.charCodeAt(o), A = y(e2, o + l, a, 1), f = e2.slice(A, ge(e2, A, a, true)), d = f.indexOf(" "), _ = sr(d === -1 ? f : f.slice(0, d)), s = d === -1 ? "" : f.slice(d + 1).trim(), c = s ? Ui(s) : void 0, v = c && Wr(c, "code", t2), R = x(e2, a), H = ma(e2, R, u, l), C = H === -1 ? e2.length : H, T = Gr, S;
+  if (i === 0) S = e2.slice(R, C > R && e2.charCodeAt(C - 1) === 10 ? C - 1 : C);
+  else {
+    S = "";
+    for (var g = R; g < C; ) {
+      var E = D(e2, g);
+      K(e2, g, E), S += "".concat(e2.slice(g + Math.min(U, i), E), "\n"), g = x(e2, E);
+    }
+    S.charCodeAt(S.length - 1) === 10 && (S = S.slice(0, -1));
+  }
+  return n.inList && (S = Cr(S)), F(T, { type: h.codeBlock, lang: _ || void 0, text: S, infoString: s || void 0, attrs: v });
+}
+function Gi(e2, r) {
+  for (var n = "", t2 = "", a = r, i = r; a < e2.length; ) {
+    var o = D(e2, a);
+    if (G(e2, a, o)) t2 += "".concat(Jr(e2, a, o, 4, false), "\n");
+    else {
+      if (K(e2, a, o), X < 4) break;
+      n += "".concat(t2 + Jr(e2, a, o, 4, false), "\n"), t2 = "", i = x(e2, o);
+    }
+    a = x(e2, o);
+  }
+  return n = Xr(n, 0), n ? F(i, { type: h.codeBlock, lang: void 0, text: n, infoString: void 0, attrs: void 0 }) : null;
+}
+function Ze(e2, r, n) {
+  K(e2, r, n);
+  var t2 = X, a = r + U;
+  if (t2 > 3 || a >= n) return null;
+  var i = e2.charCodeAt(a), o = i >= 48 && i <= 57, l, u, A;
+  if (i === 45 || i === 42 || i === 43) l = a + 1, u = e2[a];
+  else if (o) {
+    var f = y(e2, a, Math.min(n, a + 9), 32), d = f < n ? e2.charCodeAt(f) : 0;
+    if (d !== 46 && d !== 41) return null;
+    l = f + 1, u = e2[f], A = Number.parseInt(e2.slice(a, f), 10);
+  } else return null;
+  if (l < n && !J(e2.charCodeAt(l), 2)) return null;
+  var _ = va(e2, r, l);
+  K(e2, l, n, _);
+  var s = l + U, c = X, v = s >= n;
+  return (v || c - _ > 4 || s === l) && (c = _ + 1, s = l < n && s > l ? l + 1 : l), { H: c, G: s, f: v, ga: u, ua: t2, F: o, fa: A };
+}
+function Wi(e2, r, n, t2) {
+  var a = D(e2, r);
+  if (K(e2, r, a), X > 3 || e2.charCodeAt(r + U) !== 62) return null;
+  var i = [], o = r, l, u = 0, A = 0;
+  for (Ae = 0; o < e2.length; ) {
+    var f = D(e2, o);
+    K(e2, o, f);
+    var d = o + U;
+    if (e2.charCodeAt(d) === 62) {
+      var _ = d + 1, s = X + 1, c = _ < f ? e2.charCodeAt(_) : 0, v = c === 32 ? dr(e2, _ + 1, f, s + 1, 0) : c === 9 ? dr(e2, _ + 1, f, s + (4 - s % 4), 3 - s % 4) : dr(e2, _, f, s, 0);
+      if (!(i.length > 0 || l) && v.charCodeAt(0) === 91 && v.charCodeAt(1) === 33) {
+        var R = y(v, 2, v.length, 16);
+        if (R > 2 && v.charCodeAt(R) === 93 && v.slice(R + 1).trim().length === 0) {
+          l = v.slice(2, R).toUpperCase(), o = x(e2, f);
+          continue;
+        }
+      }
+      i.push(v), o = x(e2, f);
+    } else {
+      if (G(e2, o, f)) break;
+      for (; A < i.length; A++) u = ba(u, i[A], t2);
+      if (u !== 1) break;
+      K(e2, o, f);
+      var H = o + U;
+      if (X < 4 && De(e2, o, H, f, 1, t2)) break;
+      i.push(e2.charCodeAt(H) === 30 ? e2.slice(H, f) : Ve + e2.slice(H, f)), A = i.length, o = x(e2, f);
+    }
+  }
+  if (!(i.length > 0 || l)) return null;
+  var { inBlockQuote: C, g: T } = n;
+  n.inBlockQuote = true, n.g = T || Wn(e2, o, e2.length), i.push("");
+  var S = Qe(i.join("\n"), n, t2);
+  return n.g = T, n.inBlockQuote = C, F(o, { type: h.blockQuote, children: S, alert: l || void 0 });
+}
+function pa(e2, r, n) {
+  for (var t2 = 0; t2 < e2.length; t2++) {
+    var a = e2[t2];
+    if (n && a.type === h.paragraph) for (var i = a.children, o = 0; o < i.length; o++) r.push(i[o]);
+    else r.push(a);
+  }
+}
+function jt(e2, r, n) {
+  Ke ? Ke.push({ R: r, ra: e2, sa: n }) : pa(e2, r, n);
+}
+var Br = false;
+function qt(e2, r, n, t2) {
+  var a = D(e2, r), i = Ze(e2, r, a);
+  if (!i) return null;
+  var o = [], { H: l, f: u } = i, A = !i.f, f = false, d = "", _ = 0, s = 0;
+  if (Ae = 0, !i.f) {
+    var c = va(e2, r, i.G);
+    d = "".concat(dr(e2, i.G, a, c, Math.max(0, c - i.H)), "\n");
+  }
+  for (var v = x(e2, a), R = -1; v < e2.length; ) {
+    var H = false, C = D(e2, v), T = l > 4 ? l : 4;
+    for (K(e2, v, C, 0, T); v < e2.length && Li(e2, v, C, T); ) {
+      H || (R = v, H = true);
+      var S = Jr(e2, v, C, l, false);
+      d += "".concat(S, "\n"), v = x(e2, C), v < e2.length && (C = D(e2, v), K(e2, v, C, 0, T));
+    }
+    if (v >= e2.length) break;
+    var g = X, E = v + U, m = e2.charCodeAt(E);
+    if (g < l && (m === 45 || m === 42 || m === 95) && Ye(e2, E, C)) break;
+    var b = u && !A, p = g <= 3 && (g < l || H && b) && (m === 45 || m === 42 || m === 43 || m >= 48 && m <= 57), O = p ? Ze(e2, v, C) : null;
+    if (O !== null && O.F === i.F && O.ga === i.ga) {
+      H && (f = true), o.push(d), l = O.H, u = O.f, A = !O.f, R = -1, d = O.f ? "" : "".concat(e2.slice(O.G, C), "\n"), _ = 0, s = 0, Ae = 0, v = x(e2, C);
+      continue;
+    }
+    if (H && b) break;
+    if (g >= l) {
+      R = -1, A = true;
+      var I = Jr(e2, v, C, l, true);
+      d += "".concat(I, "\n"), v = x(e2, C);
+      continue;
+    }
+    var k = !H && A;
+    if (k && s < d.length && (_ = Fi(_, d, s, t2), s = d.length), k && _ === 1 && !De(e2, v, E, C, 2, t2)) {
+      R = -1, d += m === 30 ? "".concat(e2.slice(E, C), "\n") : "".concat(Ve).concat(e2.slice(E, C), "\n"), s = d.length, v = x(e2, C);
+      continue;
+    }
+    break;
+  }
+  R !== -1 && (v = R), o.push(d);
+  for (var N = [], P = null, { inList: L, g: B } = n, M = 0; M < o.length; M++) {
+    var w = Xr(o[M], 0);
+    if (w.length >= 3 && w.charCodeAt(0) === 91 && w.charCodeAt(2) === 93) {
+      var z = w[1], ee = y(w, 3, w.length, 1), le = ee < w.length && w.charCodeAt(ee) !== 10;
+      (z === " " || z === "x" || z === "X") && J(w.charCodeAt(3), 8) && (le || eo(w, ee + 1, t2)) && (P || (P = Array(o.length).fill(null)), P[M] = { type: h.gfmTask, completed: z !== " " }, w = le ? Ve + w.slice(ee) : w.slice(3));
+    }
+    var Fe;
+    Wn(w, 0, w.length) ? (n.inList = true, n.g = B || M !== o.length - 1, Fe = Qe(w, n, t2), Br && (f = true)) : Fe = [], N.push(Fe);
+  }
+  if (n.inList = L, n.g = B, !f || P) for (var _e = 0; _e < N.length; _e++) {
+    var re = N[_e];
+    if (!f && re.length > 0) if (re.length === 1 && re[0].type === h.paragraph) re = re[0].children;
+    else {
+      var Sr = [];
+      jt(re, Sr, true), re = Sr;
+    }
+    var Y = P ? P[_e] : null;
+    if (Y) {
+      var $e = [Y, { type: h.text, text: " " }];
+      jt(re, $e, false), N[_e] = $e;
+    } else N[_e] = re;
+  }
+  return F(v, i.F ? { type: h.orderedList, start: i.fa, items: N } : { type: h.unorderedList, items: N });
+}
+function Wr(e2, r, n) {
+  var t2 = {}, a = r.charCodeAt(0), i = a >= 65 && a <= 90 && !!Me(n.overrides, r, void 0);
+  for (var o in e2) {
+    var l = e2[o], u = o.toLowerCase();
+    if (u === "style" && typeof l == "string") {
+      for (var A = {}, f = 0, d = 0, _ = false, s = 0, c = 0; c <= l.length; c++) {
+        var v = c < l.length ? l.charCodeAt(c) : 59;
+        if (v === 40) f++;
+        else if (v === 41) f--;
+        else if (v === 59 && f === 0) {
+          var R = l.slice(d, c);
+          d = c + 1;
+          var H = R.indexOf(":");
+          if (H !== -1) {
+            var C = R.slice(0, H).trim(), T = R.slice(H + 1).trim();
+            C && T && (Ra(R) ? _ = true : (A[C.indexOf("-") === -1 ? C : C.replace(/-([a-z])/g, (m, b) => b.toUpperCase())] = T, s++));
+          }
+        }
+      }
+      !_ && s > 0 && (t2[o] = A);
+    } else if (u === "href" || u === "src") {
+      var S = n.sanitizer(l, r, u);
+      S != null && (t2[o] = S);
+    } else if (l === "") t2[o] = true;
+    else if (i && l.length >= 2 && l.charCodeAt(0) === 123 && l.charCodeAt(l.length - 1) === 125) {
+      var g = l.slice(1, -1), E = g.charCodeAt(0);
+      if (E === 91 || E === 123) try {
+        t2[o] = JSON.parse(g);
+        continue;
+      } catch {
+      }
+      if (g === "true" || g === "false") t2[o] = g === "true";
+      else if (n.evalUnserializableExpressions) try {
+        t2[o] = (0, eval)("(".concat(g, ")"));
+      } catch {
+        t2[o] = g;
+      }
+      else t2[o] = g;
+    } else t2[o] = l;
+  }
+  return t2;
+}
+function zr(e2, r, n, t2) {
+  for (var a = t2 - r.length, i = r.charAt(0), o = n; o <= a; ) {
+    var l = e2.indexOf(i, o);
+    if (l === -1 || l > a) return -1;
+    if (Zn(e2, l, r)) return l;
+    o = l + 1;
+  }
+  return -1;
+}
+function Zn(e2, r, n) {
+  for (var t2 = 0; t2 < n.length; t2++) {
+    var a = e2.charCodeAt(r + t2), i = n.charCodeAt(t2);
+    if (a >= 65 && a <= 90 && (a += 32), i >= 65 && i <= 90 && (i += 32), a !== i) return false;
+  }
+  return true;
+}
+var xe = -1;
+function jn(e2) {
+  return e2 === 62 || J(e2, 2);
+}
+function zi(e2) {
+  for (var r = /* @__PURE__ */ Object.create(null), n = e2.indexOf("</"); n !== -1; ) {
+    for (var t2 = n + 2, a = e2.charCodeAt(t2); t2 < e2.length && a !== 47 && !jn(a); ) a = e2.charCodeAt(++t2);
+    (t2 === e2.length || a !== 47) && (r[e2.slice(n + 2, t2).toLowerCase()] = n), n = e2.indexOf("</", t2 - 1);
+  }
+  return r;
+}
+function $t(e2, r) {
+  for (var n = 0, t2 = e2.length; n < t2; ) {
+    var a = n + t2 >> 1;
+    e2[a] < r ? n = a + 1 : t2 = a;
+  }
+  return n;
+}
+function Dr(e2, r, n, t2, a = true) {
+  var i = n.toLowerCase(), o = "<".concat(i), l = "</".concat(i), u = 1, A = r;
+  if (xe = -1, Q !== null && Q.V === e2) {
+    if (Q.D !== null) {
+      var f = Q.D[i];
+      if (f === void 0 || f < r) return -1;
+    }
+    if (a) {
+      var d = Q.P[i];
+      if (d !== void 0) {
+        if (r >= d.ha && t2 <= d.ia) return -1;
+        if (t2 === d.S) {
+          var _ = $t(d.I, r);
+          if (_ < d.I.length && d.I[_] === r) return -1;
+        }
+      }
+    }
+  }
+  for (var s = null, c = -1, v = -2, R = -2, H = A; A < t2 && u > 0; ) {
+    if (R < A && (R = zr(e2, l, A, t2)), R === -1) {
+      c = A;
+      break;
+    }
+    if (v < A) {
+      var C = A > H ? A : H;
+      v = C < R ? zr(e2, o, C, R) : -1, H = v === -1 ? R : v + 1;
+    }
+    if (v !== -1 && v < R) {
+      var T = de(e2, v);
+      T ? (T.e.toLowerCase() === i && !T.m && !T.v && !Se(T.e) && (u++, a && (s || (s = [])).push(T.a)), A = T.a) : A = v + 1;
+    } else {
+      var S = R + l.length, g = a ? e2.length : t2, E = S < g ? e2.charCodeAt(S) : 62;
+      if (jn(E)) {
+        if (--u === 0) {
+          xe = R;
+          var m = oe(e2, S, g, 62);
+          return m === -1 ? g : m + 1;
+        }
+        a && (s || (s = [])).push(-1);
+      }
+      A = R + 1;
+    }
+  }
+  if (!a) return -1;
+  var b = Gn(e2);
+  b.X += t2 - r, b.D === null && b.X >= e2.length && (b.D = zi(e2));
+  var p = b.P[i] || (b.P[i] = { S: -1, I: [], ia: -1, ha: -1 });
+  c !== -1 && (p.ha = c, p.ia = t2);
+  var O = p.I;
+  if (p.S !== t2 && (O.length = 0, p.S = t2), O.length = $t(O, r), s === null) return -1;
+  for (var I = u, k = u, N = s.length - 1; N >= 0; N--) {
+    var P = s[N] !== -1;
+    I < k && (s[N] = -1), k < I && (I = k), k += P ? -1 : 1;
+  }
+  for (N = 0; N < s.length; N++) s[N] !== -1 && O.push(s[N]);
+  return -1;
+}
+function ea(e2, r, n) {
+  var t2 = Gn(e2), a = n ? t2.Z : t2.$, i = n ? t2.Y : t2._;
+  if (a !== -1 && r >= a && r <= i) return i;
+  for (var o = n ? "</" : "<", l = e2.length, u = e2.indexOf(o, r); u !== -1; u = e2.indexOf(o, u + 1)) if (qr(e2, u, n)) {
+    l = u;
+    break;
+  }
+  return n ? (t2.Z = r, t2.Y = l) : (t2.$ = r, t2._ = l), l;
+}
+function Qi(e2, r, n) {
+  for (var t2 = 0, a = r, i = e2.charCodeAt(a); J(i, 2); ) i === 10 && t2++, i = e2.charCodeAt(++a);
+  if (t2 < 2 || i !== 60) return false;
+  if (!Zn(e2, a, n)) return true;
+  var o = a + n.length;
+  return !jn(o < e2.length ? e2.charCodeAt(o) : 62);
+}
+function Dn(e2, r, n, t2) {
+  return e2.lastIndexOf("<", n - 1) === r ? e2.slice(r, n) : "</".concat(t2, ">");
+}
+var Be = null;
+function Oa(e2, r, n) {
+  var t2 = Be === null ? void 0 : Be[r];
+  if (t2 !== void 0 && n >= t2) return -1;
+  var a = e2.indexOf(r, n);
+  return a === -1 && ((Be || (Be = {}))[r] = n), a;
+}
+function ce(e2, r, n, t2, a, i, o, l, u, A) {
+  var f = { type: h.htmlBlock, tag: r, attrs: n };
+  e2 & 1 && (f.d = t2), f.children = a;
+  var d = (e2 & 64) !== 0;
+  return d && e2 & 4 && (f.i = l), e2 & 2 && (f.h = o), !d && e2 & 4 && (f.i = l), e2 & 8 && (f.q = u), f.O = A, f.text = i, f.l = (e2 & 32) !== 0, f.b = (e2 & 64) !== 0, e2 & 16 && (f.va = true), f;
+}
+var fr = "";
+var ur = 0;
+function qn(e2, r, n) {
+  var t2 = r + 1;
+  if (t2 >= n) return 0;
+  var a = e2.charCodeAt(t2);
+  if (a === 63) return fr = "?>", ur = 2, 3;
+  if (a === 33 && t2 + 1 < n) {
+    var i = e2.charCodeAt(t2 + 1);
+    if (i === 45 && t2 + 2 < n && e2.charCodeAt(t2 + 2) === 45) return fr = "-->", ur = 4, 2;
+    if (V(i)) return fr = ">", ur = 3, 4;
+    if (i === 91 && e2.slice(t2 + 1, t2 + 8) === "[CDATA[") return fr = "]]>", ur = 9, 5;
+  }
+  return 0;
+}
+function Na(e2, r, n, t2) {
+  var a = qn(e2, r, n);
+  if (!a) return null;
+  var i = fr;
+  if (!t2 && a === 2) {
+    var o = r + 4;
+    if (o < n && e2.charCodeAt(o) === 62) return F(o + 1, { type: h.htmlComment, text: "", J: true });
+    if (o + 1 < n && e2.charCodeAt(o) === 45 && e2.charCodeAt(o + 1) === 62) return F(o + 2, { type: h.htmlComment, text: "-", J: true });
+  }
+  var l = t2 ? e2.indexOf(i, r) : Oa(e2, i, r + ur);
+  if (!t2) {
+    if (l === -1 || l + i.length > n) return null;
+    var u = l + i.length, A = e2.slice(r, u), f = te(A);
+    return F(u, a === 2 && f === A ? { type: h.htmlComment, text: e2.slice(r + 4, l), J: false } : { type: h.htmlComment, text: f, J: false, raw: true });
+  }
+  var d = l >= 0 ? x(e2, l + i.length) : e2.length;
+  return F(d, { type: h.htmlComment, text: te(e2.slice(r, d)), J: false, raw: true });
+}
+var Qr = null;
+function rn(e2, r, n) {
+  if (Qr = null, e2.charCodeAt(r) !== 60) return 0;
+  var t2 = e2.length, a = qn(e2, r, t2);
+  if (a) return a;
+  var i = e2.charCodeAt(r + 1) === 47, o = r + (i ? 2 : 1), l = Rr(e2, o, t2);
+  if (l === o) return 0;
+  var u = e2.slice(o, l).toLowerCase(), A = l < t2 ? e2.charCodeAt(l) : -1, f = A === -1 || A === 62 || J(A, 2);
+  if (jr.has(u)) return !i && f ? 1 : 0;
+  var d = Ca.has(u);
+  if (!d && n) return 0;
+  var _ = d ? t2 : D(e2, r);
+  if (i) {
+    var s = y(e2, l, _, 1);
+    return s < _ && e2.charCodeAt(s) === 62 && (d || G(e2, s + 1, _)) ? d ? 6 : 7 : 0;
+  }
+  if (d) return f || A === 47 ? 6 : 0;
+  var c = de(e2, r);
+  return c && c.a <= _ && G(e2, c.a, _) ? (Qr = c, 7) : 0;
+}
+function Vi(e2) {
+  for (var r = e2.lastIndexOf(">"), n = e2.indexOf("<"); n !== -1 && n + 2 <= r; n = e2.indexOf("<", n + 1)) if (V(e2.charCodeAt(n + 1))) return true;
+  return false;
+}
+function Yi(e2) {
+  for (var r = e2.lastIndexOf(">"), n = 0; n < e2.length; ) {
+    if (e2.charCodeAt(n) === 60 && n + 1 < e2.length && V(e2.charCodeAt(n + 1))) {
+      for (var t2 = n + 2; t2 < e2.length && !J(e2.charCodeAt(t2), 16388) && e2.charCodeAt(t2) !== 13; ) t2++;
+      if (t2 < e2.length && e2.charCodeAt(t2) === 32 && t2++, r >= t2) return true;
+    }
+    var a = e2.indexOf("\n", n);
+    if (a === -1) break;
+    n = a + 1;
+  }
+  return false;
+}
+function ka(e2, r) {
+  for (var n = e2.length, t2 = 0; t2 < n; ) {
+    for (var a = t2, i = 0; a < n && i < 3 && J(e2.charCodeAt(a), 8) && e2.charCodeAt(a) !== 10; ) a++, i++;
+    if (a < n) {
+      var o = e2.charCodeAt(a), l = a + 1 < n ? e2.charCodeAt(a + 1) : 0;
+      if (o === 35 && a + 1 < n && (r || l === 35 || J(l, 8)) || (o === 45 || o === 42 || o === 43 || o === 62) && a + 1 < n && J(l, 8) || o === 96 && a + 2 < n && l === 96 && e2.charCodeAt(a + 2) === 96) return true;
+      if (o >= 48 && o <= 57) {
+        var u = y(e2, a + 1, n, 32);
+        if (u + 1 < n && e2.charCodeAt(u) === 46 && J(e2.charCodeAt(u + 1), 8)) return true;
+      }
+    }
+    var A = e2.indexOf("\n", t2);
+    if (A === -1) break;
+    t2 = A + 1;
+  }
+  return false;
+}
+var _r = false;
+function Fr(e2, r, n, t2, a) {
+  var i = e2.trim();
+  if (a === 2 ? !e2 : !i) return [];
+  var { inline: o, inHTML: l, j: u, inAnchor: A, n: f } = n, d, _ = t2.enforceAtxHeadings === false;
+  if (a === 2) {
+    r === "a" && (n.inAnchor = true), n.n = false;
+    var s = W(i, 0, i.length, 35), c = s >= 1 && s <= 6 && s < i.length && (_ ? i.charCodeAt(s) !== 35 : J(i.charCodeAt(s), 8));
+    i.indexOf("\n\n") !== -1 || c ? (_r = true, n.inline = false, d = Qe(i, n, t2)) : d = je(e2, 0, e2.length, n, t2);
+  } else if (n.inHTML = true, n.j = (u || 0) + 1, a === 3) n.inline = false, d = Qe(e2, n, t2);
+  else if (a === 0 && r === "p") n.inline = true, d = gr(i, false, n, t2);
+  else {
+    var v = e2.indexOf("\n\n") !== -1, R = ka(i, _), H = Yi(i);
+    a === 0 && e2.length >= 2 && e2.charCodeAt(0) === 10 && e2.charCodeAt(e2.length - 1) === 10 && !(v || R || H) ? d = [{ type: h.text, text: i }] : v || R || H ? (n.inline = false, d = Qe(e2, n, t2)) : (n.inline = true, d = gr(i, false, n, t2));
+  }
+  return n.inline = o, n.inHTML = l, n.j = u, n.inAnchor = A, n.n = f, d;
+}
+function ra(e2) {
+  var r = e2.charCodeAt(1) === 47 ? 2 : 1, n = Rr(e2, r, e2.length);
+  return n > r ? e2.slice(r, n) : "div";
+}
+function Zi(e2, r, n, t2) {
+  if (t2.ignoreHTMLBlocks || t2.disableParsingRawHTML) return null;
+  var a = D(e2, r);
+  if (K(e2, r, a), X > 3 && !n.inHTML) return null;
+  var i = r + U;
+  if (e2.charCodeAt(i) !== 60 || qe(e2, i, a) !== -1) return null;
+  var o = rn(e2, i);
+  if (o >= 2 && o <= 5) return Na(e2, i, e2.length, true);
+  var l = Qr || de(e2, i);
+  if (Qr = null, o === 1) {
+    var u = ea(e2, i, true), A = u < e2.length ? x(e2, e2.indexOf(">", u) + 1) : e2.length, f = e2.slice(i, A), d = l ? l.e : ra(f), _, s, c, v = "";
+    if (l) {
+      var R = l.a - i, H = zr(f, "</".concat(d.toLowerCase()), 0, f.length), C = f.charCodeAt(R) === 10 ? R + 1 : R;
+      if (H === -1) {
+        var T = Xr(f, 0);
+        c = te(T), v = T.slice(C);
+      } else {
+        var S = ge(f, C, H, true);
+        S > C && (_ = te(f.slice(C, S))), s = te(Xr(f, H)), v = f.slice(R, H).trim();
+      }
+    }
+    return F(A, ce(47, d, l ? Wr(l.E, d, t2) : {}, l ? l.r + l.d : void 0, [], v && te(v), _, s, c));
+  }
+  if (o >= 6 && (!l || l.m)) {
+    var g = Lr(e2, r), E = l ? true : e2.charCodeAt(i + 1) === 47, m = l ? l.e : ra(e2.slice(i, g)), b, p, O;
+    if (me = void 0, E) {
+      var I = l ? l.a : (() => {
+        var dt = oe(e2, i, g, 62);
+        return dt === -1 ? g : dt + 1;
+      })();
+      b = l ? Dn(e2, i, I, m) : e2.slice(i, I), I < g && (p = ir(e2.slice(I, g)));
+    } else O = ir(e2.slice(i, g));
+    return F(pn(e2, g), ce(6 | (l ? 0 : 8) | 32 | (E ? 64 : 0), m, {}, void 0, [], O || p || "", p, b, O, me));
+  }
+  if (!l) return null;
+  var k = l.e, N = k.toLowerCase(), P = k.charCodeAt(0) >= 65 && k.charCodeAt(0) <= 90;
+  if (o === 0 && !(P || Ca.has(N) || jr.has(N) || N.includes("-"))) return null;
+  if (l.m) return F(l.a, { type: h.htmlSelfClosing, tag: k, attrs: {}, i: Dn(e2, i, l.a, k), b: true });
+  var L = Wr(l.E, k, t2), B = l.r + l.d;
+  if (o >= 6 && (l.v || Se(k))) return F(l.a + (e2.charCodeAt(l.a) === 10 ? 1 : 0), ce(1, k, L, B, [], ""));
+  if (o === 0) {
+    var M = Dr(e2, l.a, k, e2.length);
+    if (M !== -1) {
+      var w = e2.slice(l.a, xe), z = G(e2, M, D(e2, M)) ? x(e2, M) : M, ee = ir(e2.slice(i, P ? M : z)), le = me;
+      return F(z, ce(41, k, L, B, Fr(w, N, n, t2, 1), te(w), void 0, void 0, ee, le));
+    }
+    var Fe = Lr(e2, l.a), _e = e2.slice(l.a, Fe), re = ir(_e), Sr = me;
+    return F(pn(e2, Fe), ce(35, k, L, B, Fr(_e, N, n, t2, 3), re, re, void 0, void 0, Sr));
+  }
+  var Y = Lr(e2, r), $e = pn(e2, Y), fe = e2.slice(i, Y), Ce = -1, Xe = -1, an = false;
+  if ((n.j || 0) < 10) {
+    var at = Dr(e2, l.a, N, Y, false);
+    if (at !== -1) Ce = xe - i, Xe = at - i;
+    else if ((o === 6 || l.da) && !Qi(e2, l.a, "</".concat(N))) {
+      var on = Dr(e2, l.a, N, ea(e2, l.a, false));
+      on !== -1 && xe > Lr(e2, l.a) && (Y = D(e2, on), $e = x(e2, Y), fe = e2.slice(i, Y), Ce = xe - i, Xe = on - i, an = true);
+    }
+  }
+  var it = B.indexOf("\n") !== -1, Hr = Ce !== -1 && fe.slice(Xe).trim().length === 0, ve = false, Er = Y, er = $e;
+  if (Ce !== -1) {
+    var mr = i + Xe, ye = D(e2, mr - 1), ln = y(e2, mr, ye, 1);
+    if (ln < ye && e2.charCodeAt(ln) === 60) {
+      var ot = de(e2, ln);
+      ot && !ot.m && (ve = Hr = true, Er = er = mr);
+    }
+    if (!ve) {
+      var fn = x(e2, ye), un = fn < Y ? y(e2, fn, Y, 1) : Y;
+      un < Y && e2.charCodeAt(un) === 60 && de(e2, un) ? (ve = Hr = true, Er = ye, er = fn) : n.inHTML && (ve = true, Er = ye, er = x(e2, ye), Hr = G(e2, mr, ye));
+    }
+  }
+  var br = l.a - i, Le = Ce === -1 ? "" : fe.slice(br, Ce), lt = Fr(Le, N, n, t2, 0), za = !an && (n.inHTML || o === 7 || it || !Hr || Vi(Le) && Le.indexOf("\n\n") === -1 && !ka(Le, t2.enforceAtxHeadings === false));
+  if (!za) {
+    var ft = te(Le);
+    return F(er, ce(3, k, L, B, lt, ft, an ? void 0 : ft));
+  }
+  var An = false, Re, ut = false;
+  if (Ce !== -1 && ve) {
+    var At = fe.indexOf("\n", Xe), dn = n.inHTML ? fe.slice(Xe, At < 0 ? fe.length : At).trim() : "";
+    Re = dn.length > 1 && dn.charCodeAt(0) === 60 && dn.charCodeAt(1) !== 47 ? fe.slice(br) : Le, ut = true;
+  } else ve || it ? (An = true, Re = ve ? e2.slice(i, Er) : fe) : (Re = fe.slice(br), Re.charCodeAt(0) === 10 && (Re = Re.slice(1)));
+  var _n = ir(Re), rr = Ce === -1 ? fe.slice(br) : Le;
+  return !(Ce !== -1 && ve) && rr.charCodeAt(0) === 10 && (rr = rr.slice(1)), F(er, ce(43 | (ut ? 16 : 0), k, L, B, lt, rr === Re ? _n : te(rr), An ? void 0 : _n, void 0, An ? _n : void 0, me));
+}
+var j = null;
+var ke = 0;
+function nn(e2, r, n) {
+  var t2 = W(e2, r, n, 96);
+  if (j !== null && r >= ke && !(j[t2] > r)) return -1;
+  for (var a = r + t2; a < n; ) {
+    var i = e2.indexOf("`", a);
+    if (i < 0 || i >= n) break;
+    var o = W(e2, i, n, 96);
+    if (o === t2) return i + o;
+    a = i + o;
+  }
+  for (j = [], ke = r, a = r + t2; a < n && (i = e2.indexOf("`", a), !(i < 0 || i >= n)); ) o = W(e2, i, n, 96), j[o] = i, a = i + o;
+  return -1;
+}
+function ji(e2) {
+  if (e2.indexOf("\\|") === -1) return e2;
+  for (var r = "", n = 0, t2 = 0; t2 < e2.length; ) e2.charCodeAt(t2) === 92 && t2 + 1 < e2.length ? e2.charCodeAt(t2 + 1) === 124 ? (r += "".concat(e2.slice(n, t2), "|"), n = t2 += 2) : t2 += 2 : t2++;
+  return n < e2.length ? r + e2.slice(n) : r;
+}
+function na(e2) {
+  for (var r = 0, n = ge(e2, 0, e2.length, true); r < n && (J(e2.charCodeAt(r), 1) || e2.charCodeAt(r) === 30); ) r++;
+  r < n && e2.charCodeAt(r) === 124 && r++, n > r && e2.charCodeAt(n - 1) === 124 && (n - 2 < r || e2.charCodeAt(n - 2) !== 92) && n--;
+  var t2 = [], a = r, i = "", o = j, l = ke;
+  j = null;
+  for (var u = r; u <= n; ) {
+    var A = u < n ? e2.charCodeAt(u) : 124;
+    if (A === 92 && u + 1 < n) {
+      e2.charCodeAt(u + 1) === 124 ? (i += "".concat(e2.slice(a, u), "|"), a = u += 2) : u += 2;
+      continue;
+    }
+    if (A === 96) {
+      var f = nn(e2, u, n);
+      u = f === -1 ? u + W(e2, u, n, 96) : f;
+      continue;
+    }
+    if (A === 124) {
+      t2.push(ji((i ? i + e2.slice(a, u) : e2.slice(a, u)).trim())), a = ++u, i = "";
+      continue;
+    }
+    u++;
+  }
+  return j = o, ke = l, t2;
+}
+function ta(e2, r, n) {
+  for (var t2 = [], a = 0; a < e2.length; a++) t2.push(e2[a] ? gr(e2[a], false, r, n) : []);
+  return t2;
+}
+function qi(e2, r, n, t2) {
+  var a = D(e2, r);
+  if (oe(e2, r, a, 124) < 0) return null;
+  var i = x(e2, a);
+  if (i >= e2.length) return null;
+  var o = D(e2, i), l = Yn(e2, i, o);
+  if (!l) return null;
+  var u = na(e2.slice(r, a));
+  if (l.length !== u.length) return null;
+  for (var A = ta(u, n, t2), f = [], d = x(e2, o); d < e2.length; ) {
+    var _ = D(e2, d);
+    if (G(e2, d, _) || (K(e2, d, _), X < 4 && De(e2, d, d + U, _, 3, t2))) break;
+    for (var s = na(e2.slice(d, _)); s.length < A.length; ) s.push("");
+    s.length = A.length, f.push(ta(s, n, t2)), d = x(e2, _);
+  }
+  return t2.optimizeForStreaming && f.length === 0 ? null : F(d, { type: h.table, header: A, cells: f, align: l });
+}
+function $i(e2, r, n) {
+  for (var t2 = e2.length, a = r + 2; a < t2 && e2.charCodeAt(a) !== 93; ) {
+    if (e2.charCodeAt(a) === 10) return null;
+    a++;
+  }
+  if (a + 1 >= t2 || e2.charCodeAt(a + 1) !== 58) return null;
+  var i = "^".concat(e2.slice(r + 2, a)).toLowerCase();
+  if (a = y(e2, a + 2, t2, 1), a < t2 && e2.charCodeAt(a) === 10) {
+    for (a++; e2.charCodeAt(a) === 30; ) a++;
+    a = y(e2, a, t2, 1);
+  }
+  for (var o = D(e2, a), l = e2.slice(a, o).trim(), u = o < t2 ? o + 1 : t2; u < t2; ) {
+    var A = D(e2, u);
+    if (G(e2, u, A)) {
+      var f = x(e2, A);
+      if (f < t2 && (K(e2, f, D(e2, f)), X >= 2)) {
+        l += "\n", u = f;
+        continue;
+      }
+      break;
+    }
+    if (K(e2, u, A), X < 2) break;
+    l += "\n".concat(e2.slice(u, A)), u = x(e2, A);
+  }
+  return n.refs && !n.refs[i] && (n.refs[i] = { target: l, title: void 0 }), F(u, { type: h.footnote });
+}
+function aa(e2, r, n) {
+  var t2 = D(e2, r), a = e2.charCodeAt(r) === 30;
+  K(e2, a ? r + 1 : r, t2);
+  var i = (a ? r + 1 : r) + U;
+  if (X > 3 || e2.charCodeAt(i) !== 91) return null;
+  if (i + 1 < e2.length && e2.charCodeAt(i + 1) === 94) return a ? null : $i(e2, i, n);
+  var o = n.refs || (n.refs = /* @__PURE__ */ Object.create(null)), l = Ea(e2, i, o);
+  return l === null ? null : F(l, { type: h.ref });
+}
+function eo(e2, r, n) {
+  if (r >= e2.length || e2.charCodeAt(r) === 30) return r < e2.length;
+  var t2 = D(e2, r);
+  return G(e2, r, t2) ? false : (K(e2, r, t2), X >= 4 || !De(e2, r, r + U, t2, 0, n));
+}
+function ro(e2, r, n, t2) {
+  for (var a = r, i = 0, o = 0, l = -1; a < e2.length; ) {
+    var u = l >= 0 ? l : D(e2, a);
+    if (l = -1, G(e2, a, u)) break;
+    if (K(e2, a, u), X < 4 && o > 0) {
+      var A = en(e2, a + U, u);
+      if (A) {
+        i = A, a = x(e2, u);
+        break;
+      }
+    }
+    o = u;
+    for (var f = x(e2, u); f < e2.length && e2.charCodeAt(f) === 30; ) u = o = D(e2, f), f = x(e2, u);
+    if (f < e2.length) {
+      var d = D(e2, f);
+      if (l = d, K(e2, f, d), X < 4 && De(e2, f, f + U, d, 0, t2)) {
+        a = f;
+        break;
+      }
+    }
+    a = x(e2, u);
+  }
+  var _ = ge(e2, r, i ? o : a, true), s = y(e2, r, _, 1);
+  if (s >= _) return null;
+  var c = Cr(e2.slice(s, _));
+  if (!c) return null;
+  var v = gr(c, true, n, t2);
+  return F(a, i ? { type: h.heading, level: i, children: v, id: "" } : { type: h.paragraph, children: v });
+}
+var ae = null;
+var Ke = null;
+function ya(e2, r) {
+  return (r ? 1 : 0) | (e2.inline ? 2 : 0) | (e2.inAnchor ? 4 : 0) | (e2.inHTML ? 8 : 0) | (e2.inList ? 16 : 0) | (e2.inBlockQuote ? 32 : 0) | (e2.g ? 128 : 0);
+}
+function ia(e2, r, n, t2) {
+  e2.n = (r & 1) !== 0, e2.inline = (r & 2) !== 0, e2.inAnchor = (r & 4) !== 0, e2.inHTML = (r & 8) !== 0, e2.inList = (r & 16) !== 0, e2.inBlockQuote = (r & 32) !== 0, e2.g = (r & 128) !== 0, e2.k = n, e2.j = t2;
+}
+function gr(e2, r, n, t2) {
+  if (!ae) {
+    var a = n.n;
+    n.n = r;
+    var i = je(e2, 0, e2.length, n, t2);
+    return n.n = a, i;
+  }
+  var o = [];
+  return ae.push({ k: n.k, R: o, ja: ya(n, r), j: n.j, s: e2 }), o;
+}
+function $n(e2, r, n) {
+  return F(e2, { type: h.link, target: r, title: void 0, children: [{ type: h.text, text: n }] });
+}
+function no(e2, r, n) {
+  var t2 = W(e2, r, n, 96), a = nn(e2, r, n);
+  if (a === -1) return null;
+  var i = e2.slice(r + t2, a - t2);
+  return i.indexOf("\n") !== -1 && (i = i.replace(/\n/g, " ")), i.length > 0 && i.charCodeAt(0) === 32 && i.charCodeAt(i.length - 1) === 32 && W(i, 0, i.length, 32) < i.length && (i = i.slice(1, -1)), F(a, { type: h.codeInline, text: i });
+}
+var La = 1048576;
+var Vr = La;
+function to(e2, r, n) {
+  if (e2.charCodeAt(r) !== 60 || Vr <= 0) return r;
+  if (qn(e2, r, n) === 2) {
+    var t2 = Oa(e2, "-->", r + 4);
+    return t2 < 0 ? r : t2 + 3;
+  }
+  var a = r + 1 < n ? e2.charCodeAt(r + 1) : 0;
+  if (a !== 47 && !J(a, 16)) return r;
+  var i = de(e2, r, true);
+  return i === null || i.a > n ? (Vr -= n - r, r) : i.a;
+}
+function Yr(e2, r, n) {
+  return e2 < 128 ? !!($r(e2) & nr) : kt.test(r[n]);
+}
+function Zr(e2, r, n) {
+  return e2 < 128 ? !!($r(e2) & Nr) : yt.test(r[n]);
+}
+var Fn = [];
+var He = [];
+var Ar = [];
+var Ge = [];
+function oa(e2, r, n, t2) {
+  var a = Ge.length;
+  return Ge.push(e2), Fn[a] = r, He[a] = t2, Ar[a] = n, a;
+}
+var be = 0;
+var pe = false;
+var Oe = false;
+function wa(e2, r, n) {
+  var t2 = e2.charCodeAt(r), a = W(e2, r, n, t2);
+  if (be = a, a !== 2 && (t2 === 126 || t2 === 61)) {
+    pe = Oe = false;
+    return;
+  }
+  var i = r > 0 ? e2.charCodeAt(r - 1) : 32, o = r + a < n ? e2.charCodeAt(r + a) : 32, l = Zr(i, e2, r - 1), u = Zr(o, e2, r + a), A = r > 0 && Yr(i, e2, r - 1), f = r + a < n && Yr(o, e2, r + a), d = !u && (!f || l || A), _ = !l && (!A || u || f);
+  t2 === 95 ? (pe = d && (!_ || A), Oe = _ && (!d || f)) : (pe = d, Oe = _);
+}
+function ao(e2, r, n) {
+  if (be !== 2 && e2.charCodeAt(r) === 126) return false;
+  var t2 = r + be, a = r > 0 ? e2.charCodeAt(r - 1) : 32, i = r === 0 || Zr(a, e2, r - 1);
+  if (!pe) return t2 === n && i;
+  var o = e2.charCodeAt(t2);
+  return i || Yr(a, e2, r - 1) || Zr(o, e2, t2) || Yr(o, e2, t2);
+}
+function io(e2, r, n) {
+  Ge.length = 0;
+  for (var t2 = e2.length - 1, a = 0; a <= t2; a++) oa(e2[a], 0, a - 1, a < t2 ? a + 1 : -1);
+  for (var i = 0, o = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1], l = xa - We, u = -1, A = 0; A < r.length; ) {
+    var f = r[A];
+    if (!(f.o && f.ka)) {
+      A++;
+      continue;
+    }
+    for (var d = f.p === 126 ? 12 : f.p === 61 ? 13 : (f.p === 42 ? 0 : 6) + f.c % 3 * 2 + (f.K ? 1 : 0), _ = -1, s = f.w; s > o[d] && s > u; ) {
+      var c = r[s];
+      if (c.o && c.p === f.p && c.K && !((f.K || c.ka) && (c.c + f.c) % 3 === 0 && c.c % 3 !== 0)) {
+        _ = s;
+        break;
+      }
+      s = c.w;
+    }
+    if (_ < 0) {
+      o[d] = A - 1, !f.K && (f.o = false), A++;
+      continue;
+    }
+    var v = r[_], R = v.c >= 2 && f.c >= 2 ? 2 : 1;
+    v.c -= R, f.c -= R;
+    var H = v.la, C = f.la, T = v.s, S = f.s;
+    T.text = T.text.slice(0, T.text.length - R), S.text = S.text.slice(R);
+    for (var g = [], E = 0, m = He[H]; m !== -1 && m !== C; m = He[m]) g.push(Ge[m]), Fn[m] > E && (E = Fn[m]);
+    E + 1 >= l && (u = _);
+    var b = oa({ type: h.textFormatted, tag: f.p === 126 ? "del" : f.p === 61 ? "mark" : R === 2 ? "strong" : "em", children: g }, E + 1, H, C);
+    He[H] = b, Ar[C] = b;
+    for (var p = f.w; p > _; p = r[p].w) r[p].o = false;
+    if (f.w = _, v.c === 0 && (v.o = false, !T.text)) {
+      var O = Ar[H];
+      Ar[b] = O, O === -1 ? i = b : He[O] = b;
+    }
+    if (f.c === 0) {
+      if (f.o = false, !S.text) {
+        var I = He[C];
+        He[b] = I, I !== -1 && (Ar[I] = b);
+      }
+      A++;
+    }
+  }
+  if (n) for (var k = 0; k < n.length; k++) {
+    var N = r[n[k]];
+    N.o && N.c > 0 && (N.s.text = "");
+  }
+  for (var P = 0, L = i; L !== -1; L = He[L]) {
+    var B = Ge[L];
+    if (B.type === h.text) {
+      var M = B;
+      if (!M.text) continue;
+      if (P > 0 && e2[P - 1].type === h.text) {
+        e2[P - 1].text += M.text;
+        continue;
+      }
+    }
+    e2[P++] = B;
+  }
+  e2.length = P, Ge.length = 0;
+}
+function la(e2, r, n) {
+  return e2 === null && r >= xi ? (ze = new Int32Array(n), ze) : e2;
+}
+function oo(e2, r, n, t2, a) {
+  var i = e2.charCodeAt(r) === 33, o = i ? r + 1 : r;
+  if (e2.charCodeAt(o) !== 91 || Mn === Ne && o >= zt) return null;
+  var l = ze, u = lr, A = l === null ? 0 : l[o + u];
+  if (A < 0) return null;
+  var f = A > 0 ? A - u : 0;
+  if (A === 0) {
+    var d = e2.indexOf("]", o + 1);
+    if (d < 0 || d >= n) return zt = o, Mn = Ne, null;
+    f = o + 1;
+    var _ = 0;
+    for (wr[_++] = o; f < n && _ > 0; ) {
+      var s = e2.charCodeAt(f);
+      if (s === 92 && f + 1 < n) {
+        f += 2;
+        continue;
+      }
+      if (s === 96) {
+        var c = nn(e2, f, n);
+        f = c === -1 ? f + W(e2, f, n, 96) : c;
+        continue;
+      }
+      if (s === 60) {
+        var v = qe(e2, f, n);
+        if (v !== -1) {
+          f = v;
+          continue;
+        }
+        var R = to(e2, f, n);
+        if (R > f) {
+          Vr -= R - f, f = R;
+          continue;
+        }
+      }
+      if (s === 91) wr[_++] = f;
+      else if (s === 93) {
+        var H = wr[--_];
+        l = la(l, f - o, n), l !== null && (l[H + u] = f + 1 + u);
+      }
+      f++;
+    }
+    if (_ > 0) {
+      if (l = la(l, f - o, n), l !== null) for (; _ > 0; ) l[wr[--_] + u] = -1;
+      return null;
+    }
+  }
+  var C = f - 1, T = e2.slice(o + 1, C), S = f < n ? e2.charCodeAt(f) : 0, g, E, m = f;
+  if (S === 40) {
+    var b = y(e2, f + 1, n, 4), p = Sa(e2, b, n, false, true);
+    if (p >= 0) {
+      var O = Kr;
+      b = y(e2, p, n, 4);
+      var I, k = true, N = b < n ? e2.charCodeAt(b) : 0;
+      if (N === 34 || N === 39 || N === 40) {
+        var P = Ha(e2, b, n, false);
+        P < 0 ? k = false : (I = zn, b = y(e2, P, n, 4));
+      }
+      k && b < n && e2.charCodeAt(b) === 41 && (g = ne(sr(O)), E = I === void 0 ? void 0 : ne(sr(I)), m = b + 1);
+    }
+  }
+  if (g === void 0) {
+    var L = -1, B = "";
+    if (S === 91) {
+      if (L = ha(e2, f + 1, n), L === -1) return null;
+      B = e2.slice(f + 1, L);
+    }
+    var M;
+    if (B.trim()) M = Ln(B);
+    else {
+      if (yi(T)) return null;
+      M = Ln(T);
+    }
+    m = (L >= 0 ? L : C) + 1;
+    var w = t2.refs?.[M];
+    if (!w || M.charCodeAt(0) === 94) return null;
+    g = w.target, E = w.title;
+  }
+  if (i) return F(m, { type: h.image, target: a.sanitizer(g, "img", "src") === null ? null : g, alt: et(je(T, 0, T.length, t2, a)), title: E });
+  var z = t2.inAnchor;
+  t2.inAnchor = true;
+  var ee = [{ type: h.text, text: T }];
+  return z || (xn = l === null ? -1 : u + o + 1, ee = je(T, 0, T.length, t2, a)), t2.inAnchor = z, !t2.inAnchor && Ia(ee) ? null : F(m, { type: h.link, target: a.sanitizer(g, "a", "href") === null ? null : g, title: E, children: ee });
+}
+function lo(e2, r, n) {
+  if (r >= n) return false;
+  for (var t2 = r, a = r; a < n; a++) {
+    var i = e2.charCodeAt(a);
+    if (i === 46) {
+      if (a === t2 || a - t2 > 63 || e2.charCodeAt(t2) === 45 || e2.charCodeAt(a - 1) === 45) return false;
+      t2 = a + 1;
+    } else if (!se(i) && i !== 45) return false;
+  }
+  return t2 < n && n - t2 <= 63 && e2.charCodeAt(t2) !== 45 && e2.charCodeAt(n - 1) !== 45;
+}
+var Xn = false;
+function qe(e2, r, n) {
+  if (e2.charCodeAt(r) !== 60) return -1;
+  var t2 = r + 1, a = Ue(e2, t2, n, 8192);
+  if (a >= n || e2.charCodeAt(a) !== 62 || a === t2) return -1;
+  if (V(e2.charCodeAt(t2))) for (var i = t2 + 1; i < a; i++) {
+    var o = e2.charCodeAt(i);
+    if (o === 58) {
+      if (i - t2 >= 2 && i - t2 <= 32) {
+        for (var l = true, u = i + 1; u < a; u++) if (e2.charCodeAt(u) <= 32) {
+          l = false;
+          break;
+        }
+        if (l) return Xn = false, a + 1;
+      }
+      break;
+    }
+    if (!se(o) && o !== 43 && o !== 46 && o !== 45) break;
+  }
+  var A = y(e2, t2, a, 512);
+  return A > t2 && A < a && e2.charCodeAt(A) === 64 && lo(e2, A + 1, a) ? (Xn = true, a + 1) : -1;
+}
+function fo(e2, r, n) {
+  var t2 = qe(e2, r, n);
+  if (t2 === -1) return null;
+  var a = e2.slice(r + 1, t2 - 1);
+  return $n(t2, Xn ? "mailto:".concat(a) : a, a);
+}
+function uo(e2, r, n, t2, a) {
+  for (var i = r + 2; i < n; ) {
+    var o = e2.charCodeAt(i);
+    if (o === 93 || o === 91 || o === 10) break;
+    i++;
+  }
+  if (i >= n || e2.charCodeAt(i) !== 93 || i === r + 2) return null;
+  var l = e2.slice(r + 2, i);
+  return a.optimizeForStreaming || t2.refs?.["^".concat(l).toLowerCase()] ? F(i + 1, { type: h.footnoteReference, target: "#".concat(ie(l)), text: l }) : null;
+}
+function Ao() {
+  return { x: null, y: 0, t: null, ma: -1, a: -1, na: false, T: 0, L: -1, M: -1, oa: -1, z: null, A: 0, u: null, N: -1, pa: false, B: -1 };
+}
+function fa(e2, r, n, t2, a) {
+  for (var i = -1, o = -1, l = -1, u = r; u < n; u++) {
+    u === t2 && (l = o);
+    var A = e2.charCodeAt(u);
+    A === 46 ? (o < i && (o = -1), i = u) : A === 95 ? o = u : A === 41 && u >= t2 ? (a.u || (a.u = [])).push(o) : A === 93 && u >= t2 && (a.t || (a.t = [])).push(o);
+  }
+  return t2 >= n ? o : l;
+}
+var _o = [104, 104, 102, 119];
+var Co = ["ttps://", "ttp://", "tp://", "ww."];
+function so(e2, r, n, t2) {
+  for (var a = 0, i = false, o = e2.charCodeAt(r), l = 0; l < 4; l++) {
+    var u = Co[l];
+    if (o === _o[l] && r + 1 + u.length <= n && e2.startsWith(u, r + 1)) {
+      a = 1 + u.length, i = l === 3;
+      break;
+    }
+  }
+  if (!a) return null;
+  var A = r + a;
+  if (r >= t2.a) {
+    for (var f = 0, d = 0, _ = -1, s = -1, c = -1, v = A; v < n; ) {
+      var R = e2.charCodeAt(v);
+      if (J(R, 8192)) break;
+      if (R === 40) f--;
+      else if (R === 41) f++;
+      else if (R === 91) d--;
+      else if (R === 93) d++;
+      else {
+        if (R === 92 && v + 1 < n && e2.charCodeAt(v + 1) === 93) break;
+        if (R === 61 ? t2.na : R === 126 && t2.pa) {
+          if (wa(e2, v, n), Oe) break;
+          v += be - 1;
+        } else R === 46 ? _ = v : R === 47 && (s < 0 && (s = v), c = v);
+      }
+      v++;
+    }
+    t2.y = d, t2.ma = _, t2.a = v, t2.T = r, t2.oa = c, t2.A = f, t2.N = s, t2.B = -1;
+  } else {
+    for (var H = t2.T; H < r; H++) {
+      var C = e2.charCodeAt(H);
+      C === 40 ? t2.A++ : C === 41 ? t2.A-- : C === 91 ? t2.y++ : C === 93 && t2.y--;
+    }
+    t2.T = r;
+  }
+  if (i && t2.ma < A) return null;
+  var T = -1;
+  if (t2.oa >= A && (t2.N < A && (t2.N = e2.indexOf("/", A)), T = t2.N, t2.L !== T && (t2.M = fa(e2, A, T, T, t2), t2.L = T), t2.M >= A)) return null;
+  if (t2.B < 0) {
+    t2.z !== null && (t2.z.length = 0), t2.x !== null && (t2.x.length = 0);
+    for (var S = t2.a; S > A; ) {
+      var g = e2.charCodeAt(S - 1);
+      if (J(g, 2048)) g === 41 ? (t2.z || (t2.z = [])).push(S - 1) : g === 93 && (t2.x || (t2.x = [])).push(S - 1), S--;
+      else if (g === 59) {
+        for (var E = S - 2; E > r && se(e2.charCodeAt(E)); ) E--;
+        S = E >= r && e2.charCodeAt(E) === 38 ? E : S - 1;
+      } else break;
+    }
+    t2.B = S;
+  }
+  var m = t2.A > 0 ? t2.A : 0, b = t2.y > 0 ? t2.y : 0, { z: p, x: O } = t2, I = p !== null && m < p.length ? p[m] : -1, k = O !== null && b < O.length ? O[b] : -1, N = I > k ? I : k, P = N >= 0 ? N + 1 : t2.B;
+  if (T < 0) {
+    if (t2.L !== t2.a && (t2.u !== null && (t2.u.length = 0), t2.t !== null && (t2.t.length = 0), t2.M = fa(e2, A, t2.a, t2.B, t2), t2.L = t2.a), P <= A) return null;
+    var L = t2.M;
+    if (I > k && p !== null && t2.u ? L = t2.u[p.length - 1 - m] : k >= 0 && O !== null && t2.t && (L = t2.t[O.length - 1 - b]), L >= A) return null;
+  }
+  var B = e2.slice(r, P);
+  return $n(P, i ? "http://".concat(B) : B, B);
+}
+function co(e2, r, n) {
+  var t2 = y(e2, r, n, 512);
+  if (t2 === r || t2 >= n || e2.charCodeAt(t2) !== 64) return null;
+  for (var a = ++t2, i = -1, o = t2; t2 < n; ) {
+    var l = e2.charCodeAt(t2);
+    if (se(l) || (l === 45 || l === 95) && t2 > a) t2++;
+    else if (l === 46) {
+      var u = t2 > a ? e2.charCodeAt(t2 - 1) : 45;
+      if (t2 - o > 63 || u === 45 || u === 95 || t2 + 1 >= n || !se(e2.charCodeAt(t2 + 1))) break;
+      i = t2, o = ++t2;
+    } else break;
+  }
+  if (t2 - o > 63 || i < 0 || t2 <= i + 1 || !se(e2.charCodeAt(t2 - 1))) return null;
+  var A = e2.slice(r, t2);
+  return $n(t2, "mailto:".concat(A), A);
+}
+function Ia(e2) {
+  for (var r = 0; r < e2.length; r++) {
+    var n = e2[r];
+    if (n.type === h.link || "children" in n && Array.isArray(n.children) && Ia(n.children)) return true;
+  }
+  return false;
+}
+function et(e2, r) {
+  for (var n = "", t2 = 0; t2 < e2.length; t2++) {
+    var a = e2[t2];
+    a.type === h.text || a.type === h.codeInline || a.type === h.footnoteReference ? n += a.text : a.type === h.breakLine ? n += " " : "children" in a && Array.isArray(a.children) ? n += et(a.children, r) : !r && a.type === h.image && (n += a.alt || "");
+  }
+  return n;
+}
+function Jn(e2, r, n) {
+  for (var t2 = 0; t2 < e2.length; t2++) {
+    var a = e2[t2], i = a.type;
+    if (i === h.heading) {
+      var o = a;
+      o.id = Xi(n(et(o.children, true)), r);
+    } else if (i === h.blockQuote || i === h.htmlBlock || _r && (i === h.paragraph || i === h.link || i === h.textFormatted)) Jn(a.children, r, n);
+    else if (i === h.orderedList || i === h.unorderedList) for (var l = a.items, u = 0; u < l.length; u++) Jn(l[u], r, n);
+  }
+}
+function go(e2, r, n) {
+  var t2 = r + 1;
+  if (t2 >= n) return -1;
+  if (e2.charCodeAt(t2) === 35) {
+    t2++;
+    var a = t2 < n && (e2.charCodeAt(t2) === 120 || e2.charCodeAt(t2) === 88);
+    a && t2++;
+    var i = a ? 6 : 7, o = y(e2, t2, Math.min(n, t2 + i + 1), a ? 64 : 32);
+    return o > t2 && o - t2 <= i && o < n && e2.charCodeAt(o) === 59 ? o + 1 : -1;
+  }
+  var l = y(e2, t2, Math.min(n, t2 + 48), 48);
+  return l > t2 && l < n && e2.charCodeAt(l) === 59 ? l + 1 : -1;
+}
+function vo(e2, r, n, t2, a) {
+  var i = r + 1;
+  if (i >= n) return null;
+  var o = e2.charCodeAt(i);
+  if (o === 33 || o === 63) return Na(e2, r, n, false);
+  if (o === 47) {
+    var l = Rr(e2, i + 1, n), u = l > i + 1 ? y(e2, l, n, 2) : n;
+    return u < n && e2.charCodeAt(u) === 62 ? F(u + 1, { type: h.htmlSelfClosing, tag: e2.slice(i + 1, l), attrs: {}, i: e2.slice(r, u + 1), b: true }) : null;
+  }
+  if (!V(o)) return null;
+  var A = de(e2, r);
+  if (!A) return null;
+  var f = A.e, d = f.toLowerCase(), _ = Wr(A.E, f, a), s = A.v || Se(f) ? -1 : Dr(e2, A.a, f, n);
+  if (s === -1) return F(A.a, { type: h.htmlSelfClosing, tag: f, attrs: _, U: A.Q ? Mr(A) : e2.slice(r, A.a), b: false });
+  var c = xe, v = e2.slice(A.a, c);
+  if (jr.has(d)) {
+    var R = te(v);
+    return F(s, ce(39, f, _, A.r + A.d, [], R, R || void 0, Dn(e2, c, s, f)));
+  }
+  return F(s, ce(1, f, _, A.d, Fr(v, d, t2, a, 2), te(v)));
+}
+function Ro(e2) {
+  if (e2.indexOf("[") === -1) return e2;
+  for (var r = e2.length, n = new Int32Array(r).fill(-1), t2 = [], a = 0; a < r; a++) {
+    var i = e2.charCodeAt(a);
+    if ((i === 91 || i === 93) && (a === 0 || e2.charCodeAt(a - 1) !== 92)) if (i === 91) t2.push(a);
+    else {
+      var o = t2.pop();
+      o !== void 0 && (n[o] = a);
+    }
+  }
+  var l = [], u = r;
+  for (a = 0; a < u; a++) if (!(e2.charCodeAt(a) !== 91 || a > 0 && e2.charCodeAt(a - 1) === 92)) {
+    var A = a > 0 && e2.charCodeAt(a - 1) === 33, f = n[a];
+    if (f >= 0 && f + 1 < u) {
+      var d = e2.charCodeAt(f + 1);
+      if (d !== 40 && d !== 91) {
+        l.push(a), a = f;
+        continue;
+      }
+      var _ = d === 40 ? 41 : 93, s = oe(e2, f + 2, u, _);
+      if (s !== -1) {
+        a = s;
+        continue;
+      }
+    }
+    if (A) {
+      u = a - 1;
+      var c = l.pop();
+      if (c !== void 0 && n[c] === u - 1) {
+        a = c - 1;
+        continue;
+      }
+      break;
+    }
+    n[a] = -2, f >= 0 && (u = f);
+  }
+  var v = "", R = 0;
+  for (a = 0; a < u; a++) n[a] === -2 && (v += e2.slice(R, a), R = a + 1);
+  return v + e2.slice(R, u);
+}
+function Pa(e2, r) {
+  var n = -1, t2 = j, a = ke;
+  j = null;
+  for (var i = e2.indexOf("`"); i !== -1 && i < r; i = e2.indexOf("`", i)) {
+    for (var o = 0; i - o > 0 && e2.charCodeAt(i - o - 1) === 92; ) o++;
+    if (o % 2 === 1) {
+      i++;
+      continue;
+    }
+    var l = nn(e2, i, r);
+    if (l === -1) {
+      n = i;
+      break;
+    }
+    i = l;
+  }
+  return j = t2, ke = a, n;
+}
+function ua(e2, r, n) {
+  for (var t2 = false, a = r; a < n; a++) {
+    var i = e2.charCodeAt(a);
+    if (i === 45) t2 = true;
+    else if (i !== 32 && i !== 9 && i !== 124 && i !== 58) return 0;
+  }
+  return t2 ? 2 : 1;
+}
+function Ma(e2, r) {
+  var n = e2.lastIndexOf("<");
+  if (n === -1) return e2;
+  var t2 = n + 1 < e2.length ? e2.charCodeAt(n + 1) : 0, a = r ? V(t2) : t2 >= 65 && t2 <= 90, i = r && t2 === 47 && n + 2 < e2.length && V(e2.charCodeAt(n + 2));
+  if (!(a || r && (i || t2 === 33 || t2 === 63 || n + 1 >= ge(e2, n + 1, e2.length, false))) || r && a && qe(e2, n, e2.length) !== -1 || Pa(e2, n) !== -1) return e2;
+  var o = a || i ? y(e2, n + (i ? 2 : 1), e2.length, 48) : n + 2, l = e2.indexOf(">", o);
+  return l === -1 ? r ? e2.slice(0, n) : e2 : a && (r || o === l || J(e2.charCodeAt(o), 8)) && e2.charCodeAt(l - 1) !== 47 && !(r && Se(e2.slice(n + 1, o))) && zr(e2, "</".concat(e2.slice(n + 1, o)), 0, e2.length) === -1 ? e2.slice(0, n) + e2.slice(l + 1) : e2;
+}
+function To(e2) {
+  var r = Pa(e2, e2.length);
+  return r !== -1 && (e2 = e2.slice(0, r)), Ma(Ro(e2), false);
+}
+function ho(e2) {
+  var r = ge(e2, 0, e2.length, false), n = ar(e2, r);
+  if (r > n && e2.charCodeAt(n) === 124) {
+    for (var t2 = ua(e2, n + 1, r) === 0, a = false, i = 0, o = n, l = n - 1; l > 0; ) {
+      var u = ar(e2, l);
+      if (e2.charCodeAt(u) !== 124) break;
+      o = u, ua(e2, u, l) === 2 ? a = true : a || i++, l = u - 1;
+    }
+    t2 ? a || (e2 = e2.slice(0, n).trimEnd()) : e2 = e2.slice(0, a && i > 0 ? n : o).trimEnd();
+  }
+  e2 = Ma(e2, true);
+  var A = ge(e2, 0, e2.length, false);
+  if (A > 0) {
+    var f = ar(e2, A), d = f + Math.min(3, W(e2, f, A, 32));
+    f > 0 && d < A && en(e2, d, A) && !G(e2, ar(e2, f - 1), f - 1) && (e2 = e2.slice(0, f).trimEnd());
+  }
+  if (e2.length > 0) {
+    var _ = ar(e2, e2.length);
+    Ze(e2, _, e2.length)?.f && (e2 = e2.slice(0, _).trimEnd());
+  }
+  return e2;
+}
+var xa = 200;
+var We = 0;
+function or(e2, r, n, t2, a) {
+  return (r || a > t2) && e2.push({ type: h.text, text: r + n.slice(t2, a) }), "";
+}
+function je(e2, r, n, t2, a) {
+  var i = xn;
+  if (xn = -1, ++We > xa) return We--, [{ type: h.text, text: e2.slice(r, n) }];
+  var o = Ne;
+  Ne = Bi();
+  var l = ze, u = lr;
+  i < 0 ? (ze = null, lr = 0) : lr = i;
+  var A = Be;
+  Be = null;
+  var f = j, d = ke;
+  j = null;
+  var _ = Q, s = a.optimizeForStreaming === true && We === 1 && !t2.g;
+  if (s) {
+    var c = e2.slice(r, n), v = To(c);
+    v !== c && (e2 = e2.slice(0, r) + v, n = r + v.length);
+  }
+  var R = [], H = [], C = null, T = r, S = "", g = a.disableAutoLink || t2.inAnchor ? -1 : e2.indexOf("@", r);
+  g >= n && (g = -1);
+  for (var E = null, m = 0, b = 0; r < n; ) {
+    var p = e2.charCodeAt(r), O = null;
+    if (p === 96) O = no(e2, r, n), !O && (r += W(e2, r, n, 96) - 1);
+    else if (p === 42 || p === 95 || p === 126 || p === 61) {
+      wa(e2, r, n);
+      var I = s && p !== 61 && ao(e2, r, n);
+      if (I && (C || (C = [])).push(H.length), pe || Oe || I) {
+        S = or(R, S, e2, T, r), p === 61 ? m += Oe && m > 0 ? -1 : pe ? 1 : 0 : p === 126 && (b += Oe && b > 0 ? -1 : pe ? 1 : 0);
+        var k = { type: h.text, text: e2.slice(r, r + be) };
+        H.push({ o: true, ka: Oe, K: pe, p, la: R.length, c: be, w: H.length - 1, s: k }), R.push(k), r = T = r + be;
+        continue;
+      }
+      r += be - 1;
+    } else if (p === 91 || p === 33 && r + 1 < n && e2.charCodeAt(r + 1) === 91) p === 91 && r + 1 < n && e2.charCodeAt(r + 1) === 94 && (O = uo(e2, r, n, t2, a)), O || (O = oo(e2, r, n, t2, a));
+    else if (p === 60) O = fo(e2, r, n), !(O || a.disableParsingRawHTML || a.ignoreHTMLBlocks) && (O = vo(e2, r, n, t2, a));
+    else if (p === 92) {
+      if (r + 1 < n && $r(e2.charCodeAt(r + 1)) & nr) {
+        S = or(R, S, e2, T, r), R.push({ type: h.text, text: e2[r + 1] }), r = T = r + 2;
+        continue;
+      }
+    } else if (p === 38) {
+      var N = go(e2, r, n);
+      if (N !== -1) {
+        var P = e2.slice(r, N), L = ne(P);
+        if (L !== P) {
+          S += e2.slice(T, r) + L, r = T = N;
+          continue;
+        }
+      }
+    } else if (p === 10) {
+      if (t2.n) {
+        for (var B = r; B > T && e2.charCodeAt(B - 1) === 32; ) B--;
+        var M = r - B, w = r > T && e2.charCodeAt(r - 1) === 92 ? 1 : M >= 2 ? M : 0;
+        if (w > 0 || M > 0 || r + 1 < n && e2.charCodeAt(r + 1) === 32) {
+          for (w > 0 ? (S = or(R, S, e2, T, r - w), R.push({ type: h.breakLine })) : S += "".concat(e2.slice(T, B), "\n"), r++; r < n && e2.charCodeAt(r) === 32; ) r++;
+          T = r;
+          continue;
+        }
+      }
+    } else if ((p === 104 || p === 119 || p === 102) && !t2.inAnchor && !a.disableAutoLink && (r === 0 || e2.charCodeAt(r - 1) !== 60)) {
+      var z = r + 1 < n ? e2.charCodeAt(r + 1) : 0;
+      (p === 119 && z === 119 || (p === 104 || p === 102) && z === 116) && (E === null && (E = Ao()), E.na = m > 0, E.pa = b > 0, O = so(e2, r, n, E));
+    }
+    if (!O && g >= 0 && g - r <= 64 && se(p) && (O = co(e2, r, n), !O && r >= g && (g = e2.indexOf("@", r + 1), g >= n && (g = -1))), O) S = or(R, S, e2, T, r), R.push(O), r = T = Un;
+    else if (r++, g < 0 || g - r > 64) for (var ee = g >= 0 ? Math.min(n, g - 64) : n; r < ee; ) {
+      var le = e2.charCodeAt(r);
+      if (le >= 128 || !(Ee[le] & 1024) || (le === 119 ? e2.charCodeAt(r + 1) !== 119 : (le === 104 || le === 102) && e2.charCodeAt(r + 1) !== 116)) r++;
+      else break;
+    }
+  }
+  return or(R, S, e2, T, n), H.length > 0 && io(R, H, C), Ne = o, Be = A, j = f, ke = d, ze = l, lr = u, _ !== null && _ !== Q && (Q = _), We--, R;
+}
+function Aa(e2, r, n) {
+  for (var t2 = false; r < n; r++) {
+    var a = e2.charCodeAt(r);
+    if (a === 10) {
+      if (t2) return true;
+      t2 = true;
+    } else a !== 32 && a !== 9 && (t2 = false);
+  }
+  return false;
+}
+function Qe(e2, r, n) {
+  var t2 = r.k || 0;
+  if (t2 > 500) return Br = false, [{ type: h.text, text: e2 }];
+  r.k = t2 + 1;
+  var a = Q;
+  if (n.optimizeForStreaming && !(r.g || r.ta) && (e2 = ho(e2)), r.inline) {
+    var i = je(e2, 0, e2.length, r, n);
+    return r.k = t2, Br = false, i;
+  }
+  var o = [], l = 0, u = false, A = 0, f = 0, d = e2.length, _ = -2, s = -2, c = false;
+  if (!n.disableFrontmatter && e2.startsWith("---")) {
+    var v = Ht(e2);
+    v?.hasValidYaml && (n.preserveFrontmatter !== false && o.push({ type: h.frontmatter, text: e2.slice(0, v.endPos).trimEnd() }), f = v.endPos);
+  }
+  for (; f < d; ) {
+    for (var R = D(e2, f); f < d && G(e2, f, R); ) f = R < d ? R + 1 : R, f < d && (R = D(e2, f));
+    if (f >= d) break;
+    var H = e2.charCodeAt(f) === 30;
+    K(e2, f, R);
+    var C = null, T = ae ? ae.length : 0;
+    if (!H && X >= 4 && !r.inHTML) C = Gi(e2, f);
+    else if (H) c && (C = aa(e2, f, r));
+    else {
+      var S = f + U, g = e2.charCodeAt(S);
+      g === 35 ? C = Ji(e2, f, r, n) : g === 62 ? C = Wi(e2, f, r, n) : g === 96 || g === 126 ? C = Ki(e2, f, r, n) : g === 45 || g === 42 || g === 95 ? C = Ye(e2, S, R) ? F(x(e2, R), { type: h.breakThematic }) : g === 95 ? null : qt(e2, f, r, n) : g === 43 || g >= 48 && g <= 57 ? C = qt(e2, f, r, n) : g === 60 ? (r.inList && (_ === -2 && (_ = e2.lastIndexOf(Ve)), _ > f && !n.ignoreHTMLBlocks && !n.disableParsingRawHTML && (rn(e2, S) !== 0 || de(e2, S)?.da) && (e2 = e2.slice(0, f) + Cr(e2.slice(f)), d = e2.length, _ = -1, s = -2)), C = Zi(e2, f, r, n)) : g === 91 && (C = aa(e2, f, r));
+    }
+    if (C || ((s === -2 || s !== -1 && s < f) && (s = e2.indexOf("|", f)), s >= f && s < R && (C = qi(e2, f, r, n))), C || (C = ro(e2, f, r, n)), C) {
+      var E = Un, m = ge(e2, f, E, true);
+      if (!u && (l > 0 && Aa(e2, A, f) || r.inList && C.type === h.htmlBlock && Aa(e2, f, m)) && (u = true), A = m, l++, c = C.type === h.ref, !c && o.push(C), n.optimizeForStreaming && ae && ae.length > T && Wn(e2, E, d)) for (var b = T; b < ae.length; b++) ae[b].ja |= 128;
+      f = E;
+    } else {
+      c = false;
+      var p = e2.indexOf("\n", f);
+      f = p < 0 ? d : p + 1;
+    }
+  }
+  return Q = a, r.k = t2, Br = u, o;
+}
+function Da(e2, r, n, t2) {
+  var a = de(e2, r);
+  return a ? { attrs: a.d, endPos: a.a, hasNewline: a.r.includes("\n") || a.d.includes("\n"), hasSpaceBeforeSlash: a.aa, isClosing: a.m, isSelfClosing: a.v, tagLower: a.e.toLowerCase(), tagName: a.e, whitespaceBeforeAttrs: a.r } : null;
+}
+function Tr(e2, r, n) {
+  We = 0;
+  var t2 = Pr;
+  Pr = n, e2 = Lt(e2), Vr = e2.length * 16 + La, !r.refs && (r.refs = /* @__PURE__ */ Object.create(null)), (n.optimizeForStreaming || r.inline) && (r.ta = Di(e2, r.refs, n));
+  var a = ae, i = Ke, o = _r;
+  _r = false;
+  var l = null, u = null;
+  n.optimizeForStreaming || e2.indexOf("]:") !== -1 ? (ae = l = [], Ke = u = []) : ae = Ke = null;
+  var A = Qe(e2, r, n);
+  if (l && u) {
+    for (var f = ya(r, false), { k: d, j: _ } = r, s = 0; s < l.length; s++) {
+      var c = l[s];
+      ia(r, c.ja, c.k, c.j);
+      for (var v = je(c.s, 0, c.s.length, r, n), R = 0; R < v.length; R++) c.R.push(v[R]);
+    }
+    ia(r, f, d, _);
+    for (var H = 0; H < u.length; H++) pa(u[H].ra, u[H].R, u[H].sa);
+  }
+  return ae = a, Ke = i, Q = null, Jn(A, r, n.slugify), _r = o, Pr = t2, kr(r.refs) ? [{ type: h.refCollection, refs: r.refs }, ...A] : A;
+}
+function Fa(e2) {
+  return typeof e2 == "object" && e2 !== null && "$$typeof" in e2 && typeof e2.$$typeof == "symbol" && !Object.hasOwn(e2, "constructor");
+}
+var rt = null;
+try {
+  tn = Z.createElement("div"), Fa(tn) && (rt = tn.$$typeof);
+} catch {
+}
+var tn;
+function nt(e2, r, n) {
+  return rt !== null ? { $$typeof: rt, type: e2, key: n == null ? null : String(n), ref: null, props: r, _owner: null, _store: {}, _debugStack: null, _debugTask: null } : (n != null && (r.key = n), Z.createElement(e2, r));
+}
+function q(e2, r) {
+  var n = { key: e2 };
+  if (r) {
+    var t2 = Cn(r);
+    for (var a in t2) n[a] = t2[a];
+  }
+  return n;
+}
+var Ua = typeof Z.createContext > "u" ? void 0 : Z.createContext(void 0);
+function Ka(e2, r, n, t2, a, i, o, l, u) {
+  switch (e2.type) {
+    case h.blockQuote: {
+      let C = { key: n.key };
+      return e2.alert && (C.className = "markdown-alert-".concat(i(e2.alert.toLowerCase(), ie)), e2.children.unshift(It(e2.alert))), t2("blockquote", C, r(e2.children, n));
+    }
+    case h.breakLine:
+      return t2("br", { key: n.key });
+    case h.breakThematic:
+      return t2("hr", { key: n.key });
+    case h.frontmatter:
+      return l.preserveFrontmatter ? t2("pre", { key: n.key }, e2.text) : null;
+    case h.codeBlock: {
+      let C = e2.lang ? ne(e2.lang) : "";
+      var A = e2.attrs ? Cn(yr("code", e2.attrs, l.overrides)) : {};
+      return A.className = C ? "language-".concat(C, " lang-").concat(C) : "", t2("pre", { key: n.key }, t2("code", A, e2.text));
+    }
+    case h.codeInline:
+      return t2("code", { key: n.key }, e2.text);
+    case h.footnoteReference:
+      return t2("a", { key: n.key, href: a(e2.target, "a", "href") || void 0 }, t2("sup", null, e2.text));
+    case h.gfmTask:
+      return t2("input", { checked: e2.completed, key: n.key, readOnly: true, type: "checkbox" });
+    case h.heading:
+      return t2("h".concat(e2.level), { id: pt(e2.id), key: n.key }, r(e2.children, n));
+    case h.htmlBlock: {
+      let C = e2;
+      if (Je(l) && Sn(C.tag)) {
+        var f = Rn(C);
+        return f.kind === "literal" ? t2("span", { key: n.key }, f.literal) : t2("span", { key: n.key }, ...Bt(f.open, C.children ? r(C.children, n) : null, f.close));
+      }
+      let T = C.q, S = T !== void 0, g = S ? T : C.b ? C.h || "" : (C.h || "") + (C.i || "");
+      if (g && C.l) {
+        let E = C.tag.toLowerCase(), m = ca(E), b = C.children, p = b != null && b.length > 0;
+        if (m) {
+          let w = (S ? C.text : C.h) || "", z = Je(l) ? En(w) : w;
+          if (E === "textarea") {
+            var d = q(n.key, yr(e2.tag, e2.attrs, l.overrides));
+            return d.defaultValue = Hn(E, z), t2(E, d);
+          }
+          if (/<[a-z][^>]{0,100}>/i.test(w)) {
+            var _ = q(n.key, e2.attrs);
+            return _.dangerouslySetInnerHTML = { __html: z }, u(e2.tag, _);
+          }
+          return u(e2.tag, q(n.key, e2.attrs), Hn(e2.tag, z));
+        }
+        let O = new RegExp("^<".concat(C.tag, "(\\s|>)"), "i");
+        if (p && !O.test(g) && Je(l) && Xt(g)) return u(e2.tag, q(n.key, e2.attrs), r(b, n));
+        if (ga(g)) {
+          let w = Je(l) ? En(g) : g;
+          var s = q(n.key, e2.attrs);
+          return s.dangerouslySetInnerHTML = { __html: w }, u(e2.tag, s);
+        }
+        let k = vr({ overrides: l.overrides, slugify: l.slugify, sanitizer: a, tagfilter: true }), N = wt(C.O || g);
+        if (new RegExp("^<".concat(C.tag, "(\\s[^>]*)?>(\\s*</").concat(C.tag, ">)?$"), "i").test(N)) return C.children && C.children.length > 0 ? u(e2.tag, q(n.key, e2.attrs), r(C.children, n)) : u(e2.tag, q(n.key, e2.attrs));
+        let L = Tr(N, { inline: false, refs: o, inHTML: false }, k);
+        if (vn(L), Mt(L, N)) return N;
+        let B = C.tag.toLowerCase(), M = S;
+        if (M && p) return u(e2.tag, q(n.key, e2.attrs), r(b, n));
+        if (M) return r(L.flatMap(Pe), n);
+        var c = xt(L, B);
+        if (c.found && c.afterClose.length > 0) {
+          var v = c.beforeClose.flatMap(Pe), R = c.afterClose.flatMap(Pe);
+          return nt(Z.Fragment, { children: [u(e2.tag, q(n.key, e2.attrs), r(v, n)), r(R, n)] }, n.key);
+        }
+        return u(e2.tag, q(n.key, e2.attrs), r(L.flatMap(Pe), n));
+      }
+      return Se(e2.tag) ? u(e2.tag, q(n.key, e2.attrs)) : u(e2.tag, q(n.key, e2.attrs), e2.children ? r(e2.children, n) : "");
+    }
+    case h.htmlSelfClosing: {
+      let C = e2;
+      if (Je(l) && Sn(C.tag)) {
+        var H = Rn(C);
+        return t2("span", { key: n.key }, H.kind === "literal" ? H.literal : H.open + (H.close || ""));
+      }
+      return u(e2.tag, q(n.key, e2.attrs));
+    }
+    case h.image: {
+      let C = e2.target === null ? null : Tn(e2.target, a, "img", "src");
+      return t2("img", { key: n.key, alt: e2.alt && e2.alt.length > 0 ? e2.alt : void 0, title: e2.title || void 0, src: C || void 0 });
+    }
+    case h.link: {
+      let C = { key: n.key };
+      if (e2.target != null) {
+        let T = Tn(e2.target, a, "a", "href");
+        T != null && (C.href = T);
+      }
+      return e2.title && (C.title = e2.title), t2("a", C, r(e2.children, n));
+    }
+    case h.table: {
+      let C = e2;
+      return t2("table", { key: n.key }, t2("thead", { key: "thead" }, t2("tr", null, C.header.map(function(S, g) {
+        return t2("th", { key: g, style: C.align[g] === null ? {} : { textAlign: C.align[g] } }, r(S, n));
+      }))), C.cells.length > 0 && t2("tbody", { key: "tbody" }, C.cells.map(function(S, g) {
+        return t2("tr", { key: g }, S.map(function(m, b) {
+          return t2("td", { key: b, style: C.align[b] === null ? {} : { textAlign: C.align[b] } }, r(m, n));
+        }));
+      })));
+    }
+    case h.text:
+      return e2.text;
+    case h.textFormatted:
+      return t2(e2.tag, { key: n.key }, r(e2.children, n));
+    case h.orderedList:
+    case h.unorderedList: {
+      let C = e2.type === h.orderedList ? "ol" : "ul";
+      return t2(C, { key: n.key, start: e2.type === h.orderedList ? e2.start : void 0 }, e2.items.map(function(S, g) {
+        return t2("li", { key: g }, r(S, n));
+      }));
+    }
+    case h.paragraph:
+      return t2("p", { key: n.key }, r(e2.children, n));
+    case h.ref:
+      return null;
+    default:
+      return null;
+  }
+}
+var Ho = (e2, r, n, t2, a, i, o) => {
+  var l = (A) => A.map((f) => "text" in f ? f.text : ""), u = (A, f = {}) => {
+    var d = Array.isArray(A) ? A : [A], _ = (f.renderDepth || 0) + 1;
+    if (_ > 2500) return l(d);
+    f.renderDepth = _;
+    for (var s = f.key, c = [], v = false, R = e2 ? (m, b) => u(m, b || f) : u, H = 0; H < d.length; H++) {
+      f.key = H;
+      var C;
+      if (e2) {
+        var T = Ka.bind(null, d[H], u, f, r, n, t2, a, i, o);
+        C = e2(T, d[H], R, f);
+      } else C = Ka(d[H], u, f, r, n, t2, a, i, o);
+      var S = typeof C == "string";
+      if (v && typeof C == "string") {
+        var g = c.at(-1);
+        c[c.length - 1] = (typeof g == "string" ? g : "") + C;
+      } else if (C != null) if (Array.isArray(C)) for (var E = 0; E < C.length; E++) c.push(C[E]);
+      else c.push(C);
+      v = S;
+    }
+    return f.key = s, f.renderDepth = _ - 1, c;
+  };
+  return u;
+};
+var Ga = (e2, r) => {
+  let n = Me(r, e2, void 0);
+  return n ? typeof n == "function" || typeof n == "object" && "render" in n ? n : Me(r, "".concat(e2, ".component"), e2) : e2;
+};
+function Eo(e2, r) {
+  let n = { ...r || {} };
+  n.overrides = n.overrides || {};
+  let t2 = n.slugify || ie, a = n.sanitizer || he, i = n.createElement, o = kr(n.overrides), l = (T) => hr(T, { ...n, wrapper: null });
+  function u(T) {
+    for (var S in T) {
+      var g = T[S];
+      if (typeof g == "string" && g.length > 0 && g.charCodeAt(0) === 60 && (da.test(g) || _a.test(g) || Da(g, 0))) {
+        var E = l(g.trim());
+        T[S] = S === "innerHTML" && Array.isArray(E) ? E[0] : E;
+      }
+    }
+  }
+  function A(T, S, ...g) {
+    var E = S || {}, m = T;
+    if (o) {
+      var b = Me(n.overrides, "".concat(T, ".props"), {});
+      m = Ga(T, n.overrides), E = { ...E, ...b, className: Ft(E.className, b.className) || void 0 }, typeof m == "string" && Se(m) && (delete E.children, g.length = 0);
+    }
+    if (!i) {
+      var p = E.key;
+      if (p != null) {
+        var O = {};
+        for (var I in E) I !== "key" && (O[I] = E[I]);
+        E = O;
+      }
+      return g.length === 1 ? E.children = g[0] : g.length > 1 && (E.children = g), nt(m, E, p);
+    }
+    return i(m, E, ...g);
+  }
+  function f(T, S, ...g) {
+    var E = S && yr(T, S, n.overrides, Ga);
+    if (E) {
+      if (typeof E.children == "string") {
+        var m = E.dangerouslySetInnerHTML === void 0 ? mt(E.children, g) : void 0;
+        delete E.children, m !== void 0 && (g = [m]);
+      }
+      u(E);
+    }
+    return A(T, E, ...g);
+  }
+  let d = vr(n), _ = e2[0] && e2[0].type === h.refCollection ? e2[0].refs : /* @__PURE__ */ Object.create(null), s = Ho(n.renderRule, A, a, t2, _, n, f), c = s(e2, { inline: n.forceInline, refs: _ }), v = Dt(_);
+  if (v.length > 0 && c.push(A("footer", { key: "footer" }, v.map(function(S) {
+    let g = S.identifier.charCodeAt(0) === 94 ? S.identifier.slice(1) : S.identifier, E = Tr(S.footnote, { inline: true, refs: _ }, d);
+    return A("div", { id: t2(g, ie), key: S.identifier }, "".concat(g, ": "), s(E, { inline: true, refs: _ }));
+  }))), n.wrapper === null) return c;
+  let R = n.wrapper || (n.forceInline ? "span" : "div"), H;
+  if (c.length > 1 || n.forceWrapper) H = c;
+  else return c.length === 1 ? c[0] : null;
+  var C = n.wrapperProps ? { ...n.wrapperProps } : {};
+  return C.children = H, nt(R, C, "outer");
+}
+function hr(e2 = "", r = {}) {
+  let n = { ...r || {} };
+  n.overrides = n.overrides || {};
+  let t2 = n.slugify || ie, a = n.sanitizer || he;
+  function i(l) {
+    let u = n.forceInline || !(n.forceBlock || bt.test(l)), A = vr(n), f = u ? l : Pt(l), d = Tr(f, { inline: u, refs: o }, A);
+    return Eo(d, { ...n, forceInline: u });
+  }
+  let o = /* @__PURE__ */ Object.create(null);
+  return i(e2);
+}
+var Wo = hr;
+
+// src/client.js
+function factory(require2) {
+  const React = require2("react");
+  const h2 = React.createElement;
+  const { useState, useEffect, useRef: useRef2, useSyncExternalStore } = React;
+  const baseCss = "\n.dpm button,.dpm input{font:inherit;color:inherit}.dpm button{cursor:pointer;border:1px solid var(--dsw-alias-border-l3,#555);background:transparent;border-radius:9px;padding:7px 11px}.dpm button:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm button:disabled{opacity:.45;cursor:default}.dpm input{box-sizing:border-box;background:transparent;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:9px;padding:10px;width:100%}.dpm-backdrop{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:1000;padding:20px}.dpm-dialog{box-sizing:border-box;width:min(660px,100%);max-height:85vh;overflow:auto;padding:24px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:20px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);box-shadow:0 24px 90px #0006}.dpm-head,.dpm-row,.dpm-foot{display:flex;align-items:center;gap:10px}.dpm-head{justify-content:space-between;margin-bottom:18px}.dpm h2{font-size:20px;margin:0}.dpm p{opacity:.7;font-size:13px;line-height:1.6}.dpm-list{display:grid;gap:10px;margin:16px 0}.dpm-card{padding:13px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px}.dpm-path{font-size:12px;opacity:.65;word-break:break-all;margin:6px 0 10px}.dpm-row{flex-wrap:wrap}.dpm-row .dpm-grow{flex:1;min-width:100px}.dpm-source{padding:12px 0;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-source input[type=radio]{width:auto}.dpm-source label{display:flex;gap:9px;align-items:center;word-break:break-all;font-size:13px}.dpm-source button{font-size:12px}.dpm-foot{justify-content:flex-end;margin-top:22px}.dpm .dpm-save{background:var(--dsw-alias-label-primary,#eee);color:var(--dsw-alias-bg-base,#292929)}.dpm .dpm-danger{color:#ef8880}.dpm-error{color:#ef8880;font-size:13px;margin-top:12px;white-space:pre-wrap}.dpm-badge{font-size:11px;color:#8bb6ed;margin-left:8px}.dpm-launch{width:100%;text-align:left}.dpm label.dpm-label{display:block;margin:16px 0 8px;font-size:13px}.dpm-dock{font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpm-mini{font-size:12px!important;padding:4px 8px!important}\n.dpm-menu{position:fixed;z-index:1100;width:228px;box-sizing:border-box;max-height:calc(100vh - 16px);overflow:auto;padding:6px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px;box-shadow:0 12px 42px #0005}.dpm-menu button{display:block;text-align:left;width:100%;border:0;border-radius:7px;padding:9px 12px}.dpm-menu button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-2px}.dpm-menu-title{padding:7px 12px;font-size:12px;opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpm-menu-separator{height:1px;margin:5px 8px;background:var(--dsw-alias-border-l3,#555)}\n.dpm-edit{width:min(520px,100%);padding:22px;border-radius:18px}.dpm-edit .dpm-head{margin-bottom:14px}.dpm-edit h2{font-size:20px}.dpm-edit .dpm-head button{border:0;padding:2px 6px;opacity:.65;font-size:19px}.dpm-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.dpm-name-field{display:flex;align-items:center;gap:12px;border:1px solid var(--dsw-alias-border-l3,#4c4c4c);border-radius:12px;padding-left:14px}.dpm-name-field:focus-within{border-color:var(--dsw-alias-state-business-primary,#81abc7);box-shadow:0 0 0 1px var(--dsw-alias-state-business-primary,#81abc7)}.dpm .dpm-name-field input{border:0;padding:12px 10px 12px 0;outline:0;min-width:0;font-size:13px}.dpm-folder-icon{width:18px;height:18px;flex:none;opacity:.55}.dpm-folder-box{border:1px solid var(--dsw-alias-border-l3,#424242);border-radius:12px;overflow:hidden}.dpm .dpm-source{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-bottom:1px solid var(--dsw-alias-border-l3,#424242)}.dpm-source label{flex:1;min-width:0;cursor:pointer;gap:12px}.dpm-source input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}.dpm-source label:focus-within{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:4px;border-radius:4px}.dpm-folder-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:13px}.dpm-source[data-primary=true] .dpm-folder-icon{color:var(--dsw-alias-state-business-primary,#8bb6ed);opacity:1}.dpm-source .dpm-badge{margin:0;white-space:nowrap;font-size:11px}.dpm .dpm-source .dpm-folder-remove{border:0;padding:4px 6px;opacity:.55;font-size:16px}.dpm .dpm-folder-add{display:flex;align-items:center;gap:12px;border:0;border-radius:0;text-align:left;width:100%;min-height:48px;padding:0 14px;opacity:.7;font-size:13px}.dpm-edit .dpm-foot{margin-top:20px;gap:12px}.dpm-edit .dpm-foot .dpm-danger{margin-right:auto;background:#b04c3a20;border:0;font-size:13px}.dpm-edit .dpm-foot .dpm-cancel{border:0;opacity:.6}.dpm-edit .dpm-foot .dpm-save{padding:7px 15px;border:0;font-size:13px}.dpm-edit .dpm-edit-note{font-size:11px;opacity:.5;margin:6px 0 0}.dpm-primary-tooltip{position:fixed;z-index:900;box-sizing:border-box;width:300px;max-width:calc(100vw - 16px);padding:12px 15px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);box-shadow:0 8px 32px #0004;pointer-events:none}.dpm-primary-tooltip strong{font-size:13px}.dpm-primary-tooltip .dpm-path{margin:7px 0 0;opacity:.8}.dpm-primary-tooltip small{display:block;margin-top:7px;opacity:.5;font-size:11px}\n";
+  const folderCss = "\n.dpm-menu{width:214px;padding:5px;border-radius:10px}.dpm-menu button{padding:6px 10px;font-size:13px;line-height:20px;border-radius:6px}.dpm-menu-title{padding:5px 10px;font-size:11px}.dpm-menu-separator{margin:4px 7px}\n.dpm-folder-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0}.dpm .dpm-source{cursor:default}.dpm-source:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-3px}.dpm .dpm-set-primary{flex:none;visibility:hidden;opacity:0;pointer-events:none;border:0;padding:5px 8px;font-size:11px;color:var(--dsw-alias-state-business-primary,#8bb6ed);white-space:nowrap;transition:opacity .12s}.dpm-source:hover .dpm-set-primary,.dpm-source:focus-within .dpm-set-primary{visibility:visible;opacity:1;pointer-events:auto}@media(hover:none){.dpm .dpm-set-primary{visibility:visible;opacity:1;pointer-events:auto}}\n.dpm .dpm-source{flex-wrap:wrap;padding-top:8px;padding-bottom:8px}.dpm-folder-main{min-width:90px}.dpm-error{overflow-wrap:anywhere}.dpm select{font:inherit;color:inherit;background:var(--dsw-alias-bg-base,#292929);border:1px solid var(--dsw-alias-border-l3,#555);border-radius:9px;padding:7px}@media(prefers-reduced-motion:reduce){.dpm .dpm-set-primary{transition:none}}\n";
+  const compactCss = "\n.dpm-dialog{padding:16px;border-radius:14px}\n.dpm-edit{width:min(470px,100%);padding:16px;border-radius:14px}\n.dpm-head{margin-bottom:12px;gap:8px}\n.dpm h2,.dpm-edit h2{font-size:16px;line-height:1.35}\n.dpm-edit .dpm-head{margin-bottom:10px}\n.dpm-edit .dpm-head button{font-size:16px;padding:0 5px;line-height:20px}\n.dpm button{border-radius:8px;padding:4px 9px;font-size:13px;line-height:18px}\n.dpm .dpm-mini{padding:4px 8px;font-size:12px;line-height:16px}\n.dpm .dpm-dock{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;width:24px;height:24px;padding:3px;border:0;border-radius:5px;color:var(--dsw-alias-label-secondary,#aaa);vertical-align:middle}.dpm-dock svg{width:16px;height:16px;pointer-events:none}.dpm .dpm-dock:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}\n.dpm input{border-radius:8px;padding:7px 9px;font-size:13px}\n.dpm select{padding:6px 8px;border-radius:8px;font-size:13px}\n.dpm label.dpm-label{display:block;margin:10px 0 6px;font-size:12px;opacity:.72}\n.dpm-name-field{gap:10px;border-radius:10px;padding-left:11px}\n.dpm .dpm-name-field input{padding:7px 8px 7px 0;font-size:13px}\n.dpm-folder-icon{width:16px;height:16px}\n.dpm-folder-box{border-radius:10px}\n.dpm .dpm-source{box-sizing:border-box;gap:7px;min-height:36px;padding:4px 10px}\n.dpm-source label{gap:9px}\n.dpm-folder-name{font-size:13px}\n.dpm-source .dpm-badge{font-size:10px;padding:1px 0}\n.dpm .dpm-source .dpm-folder-remove{font-size:15px;padding:2px 5px;line-height:1}\n.dpm .dpm-set-primary{padding:3px 7px;font-size:11px;line-height:16px}\n.dpm .dpm-source .dpm-mini{flex:none;border:0;padding:3px 7px;font-size:11px;line-height:16px;opacity:.55}\n.dpm .dpm-source .dpm-mini:hover{opacity:.9}\n.dpm .dpm-source .dpm-mini:focus-visible{opacity:1}\n.dpm .dpm-folder-add{min-height:36px;padding:0 11px;font-size:13px;gap:9px}\n.dpm-folder-main{gap:9px}\n.dpm-edit .dpm-foot{margin-top:12px;gap:8px}\n.dpm-edit .dpm-foot .dpm-danger{font-size:12px;padding:5px 10px}\n.dpm p{font-size:12px;line-height:1.5;margin:6px 0}\n.dpm-edit-note{font-size:11px;line-height:1.45;margin:8px 0 0;opacity:.6}\n.dpm-removed-folder{font-size:11px;line-height:1.45;margin-top:6px;color:var(--dsw-alias-label-secondary,#aaa);overflow-wrap:anywhere}.dpm .dpm-removed-folder .dpm-undo{font-size:11px;line-height:16px;padding:2px 6px}\n.dpm-list{gap:8px;margin:12px 0}\n.dpm-card{padding:10px;border-radius:10px}\n.dpm-path{font-size:12px;margin:4px 0 8px}\n.dpm-row{gap:6px}\n.dpm-searchbar{margin-top:7px}\n.dpm-row .dpm-grow{min-width:90px}\n.dpm-badge{font-size:11px;margin-left:6px}\n.dpm-error{font-size:12px;margin-top:8px}\n.dpm-menu{width:206px;padding:4px;border-radius:10px}\n.dpm-menu button{padding:5px 9px;font-size:13px;line-height:18px;border-radius:6px}\n.dpm-menu-title{padding:4px 9px;font-size:11px}\n.dpm-menu-separator{margin:3px 6px}\n.dpm-primary-tooltip{width:280px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.45}\n.dpm-primary-tooltip strong{font-size:13px;font-weight:600}\n.dpm-primary-tooltip .dpm-path{font-size:11px;margin:3px 0}\n.dpm-global{position:fixed;right:16px;bottom:52px;z-index:1200;max-width:min(420px,calc(100vw - 32px));padding:9px 11px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:10px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5}\n.dpm-global p{margin:3px 0}\n.dpm .dpm-global .dpm-mini{padding:3px 7px;font-size:11px}\n.dpm-browse{position:fixed;right:16px;bottom:16px;z-index:950;padding:5px 10px;font-size:12px;background:var(--dsw-alias-bg-base,#292929)!important}\n.dpm-backdrop{padding:16px}\n.dpm-dialog{max-height:88vh}\n.dpm-edit-note{max-height:3.2em;overflow:auto}\n";
+  const pageCss = "\n.dpm-page{box-sizing:border-box;display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;height:100%;padding:calc(24px + var(--dsh-frame-top-clearance,0px)) 28px 24px max(28px,var(--dsh-frame-leading-clearance,0px));color:var(--dsw-alias-label-primary,#eee);background:var(--dsw-alias-bg-base,#292929)}\n.dpm-page-content{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0}.dpm-table tr.dpm-card{border-radius:0;padding:0;border:0}.dpm-page-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}.dpm-page h1{font-weight:600;font-size:22px;line-height:1.3;margin:0}.dpm-page-header p{margin:5px 0 0}.dpm-page-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.dpm-page-toolbar input{flex:1;min-width:160px;max-width:540px}.dpm-page-toolbar label{display:flex;align-items:center;gap:8px;font-size:12px}.dpm-page-toolbar .dpm-save{margin-left:auto}\n.dpm-table-scroll{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--dsw-alias-border-l3,#555);border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}.dpm-table th{position:sticky;top:0;z-index:1;background:var(--dsw-alias-bg-base,#292929);font-weight:500;font-size:12px;color:var(--dsw-alias-label-secondary,#aaa);padding:11px 12px;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table td{padding:13px 12px;vertical-align:top;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table tr:last-child td{border-bottom:0}.dpm-table tbody tr:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff09)}.dpm-table td:first-child{min-width:140px;max-width:240px;overflow-wrap:anywhere}.dpm-table strong{font-weight:600}.dpm-table .dpm-path{min-width:180px;max-width:460px;opacity:.8;margin:0;line-height:1.6}.dpm-table .dpm-count{white-space:nowrap}.dpm-table .dpm-actions{width:1%;white-space:nowrap}.dpm-table .dpm-row{gap:4px}.dpm-table .dpm-actions .dpm-row{flex-wrap:nowrap}.dpm-table .dpm-row button{font-size:12px;padding:3px 7px}.dpm-table .dpm-actions button{flex-shrink:0;white-space:nowrap}.dpm-table .dpm-badge{display:inline-block}.dpm-table-empty{text-align:center;padding:48px 16px!important}\n.dpm-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:14px;font-size:12px}.dpm-pagination label,.dpm-pagination nav{display:flex;align-items:center;gap:8px}.dpm-page :is(button,input,select):focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-page .dpm-error{margin:6px 0}.dpm-page-nav{display:flex;align-items:center;gap:8px;width:100%;text-align:left}\n@media(max-width:700px){.dpm-page{padding:16px 12px}.dpm-page-header{align-items:flex-start;margin-bottom:14px}.dpm-page h1{font-size:18px}.dpm-page-toolbar input{max-width:none}.dpm-page-toolbar .dpm-save{margin-left:0}.dpm-pagination{gap:10px}.dpm-table td,.dpm-table th{padding:10px 8px}}\n";
+  const palette = { red: "#e27676", orange: "#df994f", yellow: "#c2ad44", green: "#64ae85", blue: "#6d9fe0", purple: "#ae8bda" };
+  const isHexColor = (color) => typeof color === "string" && color.length === 7 && /^#[0-9a-f]{6}$/i.test(color);
+  const colorValue = (color) => palette[color] || (isHexColor(color) ? color : void 0);
+  const colorCss = '\n[data-dpm-label-color] > span[class*="_title"],[data-dpm-label-color] > span[class*="_projectText"] > span[class*="_title"]{color:var(--dpm-label-color)!important}\n.dpm-color-dot{display:inline-block;width:9px;height:9px;flex:none;border-radius:50%;background:var(--dpm-color,transparent);border:1px solid currentColor;box-sizing:border-box;vertical-align:middle;margin-right:7px}.dpm-sidebar-color{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:0;background:transparent;color:var(--dsw-alias-label-secondary,#aaa);border-radius:5px;cursor:pointer}.dpm-sidebar-color .dpm-color-dot{margin:0}.dpm-sidebar-color:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-sidebar-color:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-2px}.dpm-color-menu button[aria-checked=true]{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}\n.dpm-color-custom{display:grid;gap:7px;margin:4px 6px;padding:9px 0 2px;border-top:1px solid var(--dsw-alias-border-l3,#555);font-size:12px}.dpm-color-inputs{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:7px}.dpm-color-custom input{height:30px;padding:4px 7px;border-radius:5px;min-width:0;font-size:12px}.dpm-color-custom input[type=color]{padding:2px;cursor:pointer}.dpm-color-custom input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:1px}.dpm-color-custom input[aria-invalid=true]{border-color:#ef8880}.dpm-color-hint{font-size:11px;color:var(--dsw-alias-label-secondary,#aaa)}.dpm-color-custom button{border:1px solid var(--dsw-alias-border-l3,#555);padding:3px 8px;text-align:center}\n';
+  const turnCss = "\n.dpm-turn-hidden{display:block!important}.dpm-turn-hidden:not(.dpm-turn-placeholder){height:0!important;min-height:0!important;margin-block:0!important;padding-block:0!important;border-block-width:0!important;overflow:hidden!important}.dpm-turn-hidden > :not(.dpm-turn-restore){display:none!important}\n.dpm-turn-placeholder{margin-block:0!important;padding-block:0!important}.dpm-turn-restore{display:flex;align-items:center;gap:8px;min-height:22px;padding:0;margin:0;color:var(--dsw-alias-label-secondary,#aaa);font-size:12px;line-height:22px}.dpm-turn-restore button,.dpm-turn-action{font:inherit;color:var(--dsw-alias-label-secondary,#aaa);background:transparent;border:0;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px}.dpm-turn-restore button:hover,.dpm-turn-action:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-turn-restore button:focus-visible,.dpm-turn-action:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}\n.dpm-turn-restore button{padding:0 4px;line-height:22px}.dpm-turn-action-seat{display:inline-flex;align-items:center;flex:none}.dpm-turn-hide-button{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:4px;flex:none}.dpm-turn-hide-button:disabled{opacity:.4;cursor:default}.dpm-turn-restore-all{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;padding:4px;flex:none;vertical-align:middle}\n";
+  const directoryCss = "\n.dpm-directory-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;padding:3px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary,#aaa);cursor:pointer;vertical-align:middle;flex:none}.dpm-directory-button .dpm-folder-icon{width:16px;height:16px;opacity:1}.dpm-directory-button[data-override=true]{color:var(--dsw-alias-state-business-primary,#8bb6ed)}.dpm-directory-button:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-directory-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-directory-button:disabled{opacity:.4;cursor:default}.dpm-directory-mode{display:flex;align-items:center;gap:9px;margin:12px 0;cursor:pointer}.dpm .dpm-directory-mode input{width:auto;margin:0;accent-color:var(--dsw-alias-state-business-primary,#8bb6ed)}.dpm-directory-summary{padding:10px 0;border-bottom:1px solid var(--dsw-alias-border-l3,#444);font-size:12px}.dpm-directory-path{display:block;overflow-wrap:anywhere;margin:6px 0;line-height:1.5}.dpm .dpm-directory-folders{width:100%;max-width:100%;margin:0 0 8px}.dpm-directory-selected{font-size:12px;overflow-wrap:anywhere;line-height:1.6}.dpm .dpm-directory-note{margin:12px 0 0;line-height:1.6}.dpm .dpm-directory-restore{margin-right:auto}.dpm .dpm-directory-policy{display:grid;gap:8px;margin-top:14px;font-size:12px}.dpm-directory-policy select{max-width:100%}\n";
+  const favoriteCss = "\n.dpm-favorite-content article p{opacity:1;font:inherit}.dpm-favorite-content a{color:var(--dsw-alias-state-business-primary);text-decoration:underline}\n.dpm-favorite-content :is(th,td){border:1px solid var(--dsw-alias-border-l3);padding:4px 8px}\n.dpm-code{background:var(--dsw-alias-interactive-bg-hover);padding:10px;border-radius:8px}.dpm-code .dpm-row{justify-content:flex-end}.dpm-code .dpm-row span{margin-right:auto}.dpm-code pre{margin-bottom:0}\n.dpm-tabs{display:flex;gap:8px;margin-bottom:16px}.dpm-tabs button[aria-pressed=true]{border-color:var(--dsw-alias-state-business-primary,#8bb6ed);background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-favorites{display:flex;flex-direction:column;flex:1;min-height:0}.dpm-favorite-columns{display:grid;grid-template-columns:minmax(220px,32%) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--dsw-alias-border-l3,#555)}.dpm-favorite-list{overflow:auto;padding:8px 12px 8px 0;border-right:1px solid var(--dsw-alias-border-l3,#555)}.dpm .dpm-favorite-item{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:12px;margin-bottom:4px}.dpm-favorite-item[aria-current=true]{background:var(--dsw-alias-interactive-bg-hover,#ffffff15);box-shadow:inset 3px 0 #c2ad44}.dpm-favorite-item strong{display:block;overflow-wrap:anywhere}.dpm-favorite-meta{display:block;font-size:12px;opacity:.65;line-height:1.6;overflow-wrap:anywhere}.dpm-favorite-snippet{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;margin-top:6px}.dpm-favorite-detail{overflow:auto;padding:16px 24px;min-width:0}.dpm-favorite-content{margin:20px 0;overflow-wrap:anywhere;font-size:14px;line-height:1.7}.dpm-favorite-content pre{overflow:auto;white-space:pre-wrap}.dpm-favorite-content table{display:block;overflow:auto}.dpm-favorite-content img{max-width:100%}.dpm-favorite-detail textarea{box-sizing:border-box;width:100%;min-height:88px;resize:vertical;font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:8px;padding:8px}.dpm-favorite-highlight{outline:2px solid #c2ad44;outline-offset:4px}.dpm-favorite-button{font:inherit;color:var(--dsw-alias-label-secondary,#aaa);background:transparent;border:0;border-radius:6px;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px}.dpm-favorite-button[aria-pressed=true]{color:#c2ad44}.dpm-favorite-button:disabled{opacity:.4;cursor:default}.dpm-favorite-button:focus-visible,.dpm-favorite-detail textarea:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}@media(max-width:700px){.dpm-favorite-columns{display:flex;flex-direction:column;overflow:auto}.dpm-favorite-list{max-height:35vh;flex:none;border-right:0;border-bottom:1px solid var(--dsw-alias-border-l3,#555);padding:4px 0}.dpm-favorite-detail{overflow:visible;padding:16px 4px}}";
+  const css = baseCss + folderCss + compactCss + pageCss + colorCss + turnCss + directoryCss + favoriteCss;
+  const zh = { title: "\u9879\u76EE\u7BA1\u7406", edit: "\u7F16\u8F91\u9879\u76EE", add: "\u6DFB\u52A0\u9879\u76EE", name: "\u9879\u76EE\u540D\u79F0", folders: "\u6E90\u6587\u4EF6\u5939", primary: "\u4E3B\u8981\u76EE\u5F55", addFolder: "\u6DFB\u52A0\u6587\u4EF6\u5939", path: "\u8F93\u5165\u7EDD\u5BF9\u76EE\u5F55\u8DEF\u5F84", save: "\u4FDD\u5B58", cancel: "\u53D6\u6D88", close: "\u5173\u95ED", remove: "\u79FB\u9664\u672C\u5730\u9879\u76EE", removeFolder: "\u79FB\u9664", bind: "\u7528\u4E8E\u5F53\u524D\u804A\u5929", active: "\u5F53\u524D\u9879\u76EE", pin: "\u7F6E\u9876", unpin: "\u53D6\u6D88\u7F6E\u9876", newChat: "\u65B0\u5EFA\u4F1A\u8BDD", empty: "\u6682\u65E0\u9879\u76EE\uFF0C\u6DFB\u52A0\u9879\u76EE\u540E\u53EF\u8BBE\u7F6E\u591A\u4E2A\u6E90\u76EE\u5F55\u3002", needSession: "\u8BF7\u5148\u6253\u5F00\u6216\u521B\u5EFA\u4E00\u4E2A\u804A\u5929\uFF0C\u518D\u7BA1\u7406\u9879\u76EE\u3002", note: "\u4FDD\u5B58\u540E\u7ACB\u5373\u7528\u4E8E\u5F53\u524D\u804A\u5929\u3002\u540E\u7EED\u4FEE\u6539\u4E0E\u65B0\u547D\u4EE4\u9ED8\u8BA4\u4F7F\u7528\u4E3B\u8981\u76EE\u5F55\uFF1B\u5176\u4ED6\u6E90\u76EE\u5F55\u4F5C\u4E3A\u53EA\u8BFB\u53C2\u8003\u3002\u5DF2\u8FD0\u884C\u7684\u7EC8\u7AEF\u8FDB\u7A0B\u4FDD\u7559\u539F\u76EE\u5F55\u3002", removeConfirm: "\u4EC5\u79FB\u9664\u9879\u76EE\u914D\u7F6E\uFF0C\u4E0D\u5220\u9664\u78C1\u76D8\u6587\u4EF6\u3002\u786E\u8BA4\u79FB\u9664\uFF1F", reload: "\u5237\u65B0", conflict: "\u64CD\u4F5C\u5931\u8D25", browse: "\u9009\u62E9\u76EE\u5F55" };
+  const en2 = { title: "Projects", edit: "Edit project", add: "Add project", name: "Project name", folders: "Source folders", primary: "Primary", addFolder: "Add folder", path: "Absolute directory path", save: "Save", cancel: "Cancel", close: "Close", remove: "Remove project", removeFolder: "Remove", bind: "Use in this chat", active: "Current project", pin: "Pin", unpin: "Unpin", newChat: "New session", empty: "No projects. Add one to configure its source folders.", needSession: "Open or create a chat before managing projects.", note: "Subsequent edits and new commands use the primary directory. Other folders are read-only references. Existing terminal processes keep their cwd.", removeConfirm: "Remove project settings? Files on disk will be kept.", reload: "Refresh", conflict: "Operation failed", browse: "Choose directory" };
+  Object.assign(zh, { more: "\u66F4\u591A\u2026", treeOrderUnavailable: "\u5F53\u524D\u5BBF\u4E3B\u4E0D\u652F\u6301\u9879\u76EE\u6392\u5E8F\uFF0C\u8BF7\u5347\u7EA7 Harness\u3002", treeProjectUnavailable: "\u9879\u76EE\u5DF2\u4E0D\u5B58\u5728\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", nativeUnavailable: "\u5BBF\u4E3B\u9879\u76EE\u83DC\u5355\u4E0D\u53EF\u7528\uFF0C\u8BF7\u4F7F\u7528\u9879\u76EE\u884C\u4E0A\u7684\u66F4\u591A\u6309\u94AE\u3002", removeTreeConfirm: "\u4ECE\u5DE6\u4FA7\u9879\u76EE\u6811\u79FB\u9664\u6B64\u9879\u76EE\u53CA\u76EE\u5F55\u914D\u7F6E\uFF1F\u78C1\u76D8\u6587\u4EF6\u548C\u804A\u5929\u8BB0\u5F55\u4F1A\u4FDD\u7559\u3002" });
+  Object.assign(en2, { more: "More\u2026", treeOrderUnavailable: "This host does not support workspace ordering. Update Harness.", treeProjectUnavailable: "This project no longer exists. Refresh and try again.", nativeUnavailable: "The host project menu is unavailable. Use the project row menu button.", removeTreeConfirm: "Remove this project and its directory settings from the sidebar? Files and chat history will be kept." });
+  Object.assign(zh, { manage: "\u9879\u76EE\u7BA1\u7406", openFolder: "\u5728\u8D44\u6E90\u7BA1\u7406\u5668\u4E2D\u6253\u5F00", rename: "\u91CD\u547D\u540D", deleteWorkspace: "\u5220\u9664\u5DE5\u4F5C\u533A" });
+  Object.assign(en2, { manage: "Project management", openFolder: "Open folder in file manager", rename: "Rename", deleteWorkspace: "Delete workspace" });
+  Object.assign(zh, { setPrimaryButton: "\u8BBE\u4E3A\u4E3B\u8981\u76EE\u5F55", saveNote: "\u4FDD\u5B58\u540E\u5173\u8054\u5F53\u524D\u804A\u5929\uFF1B\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55\u4F18\u5148\u4E8E\u9879\u76EE\u4E3B\u8981\u76EE\u5F55\u3002" });
+  Object.assign(en2, { setPrimaryButton: "Set as primary", saveNote: "Saving associates this chat with the project. A session directory takes priority over the project primary." });
+  Object.assign(en2, { discard: "Discard unsaved changes?", search: "Search projects", noResults: "No matching projects.", sort: "Sort projects", orderName: "Name", orderRecent: "Recently used", copy: "Copy primary path", copied: "Path copied", clipboardUnavailable: "Clipboard is unavailable.", undo: "Undo", removedFolder: "Folder removed", bound: "Project applied", syncWarning: "Sidebar sync needs attention", retrySync: "Retry sidebar sync" });
+  Object.assign(zh, { discard: "\u653E\u5F03\u672A\u4FDD\u5B58\u7684\u4FEE\u6539\uFF1F", search: "\u641C\u7D22\u9879\u76EE", noResults: "\u6CA1\u6709\u5339\u914D\u7684\u9879\u76EE\u3002", sort: "\u9879\u76EE\u6392\u5E8F", orderName: "\u540D\u79F0", orderRecent: "\u6700\u8FD1\u4F7F\u7528", copy: "\u590D\u5236\u4E3B\u8981\u76EE\u5F55\u8DEF\u5F84", copied: "\u5DF2\u590D\u5236\u8DEF\u5F84", clipboardUnavailable: "\u526A\u8D34\u677F\u4E0D\u53EF\u7528\u3002", undo: "\u64A4\u9500", removedFolder: "\u5DF2\u79FB\u9664\u76EE\u5F55", bound: "\u5DF2\u5E94\u7528\u9879\u76EE", syncWarning: "\u4FA7\u8FB9\u680F\u540C\u6B65\u9700\u8981\u91CD\u8BD5", retrySync: "\u91CD\u8BD5\u4FA7\u8FB9\u680F\u540C\u6B65" });
+  Object.assign(zh, { needSession: "\u8BF7\u5148\u6253\u5F00\u6216\u521B\u5EFA\u4E00\u4E2A\u804A\u5929\uFF0C\u518D\u6DFB\u52A0\u3001\u7F16\u8F91\u6216\u5207\u6362\u9879\u76EE\u3002" });
+  Object.assign(en2, { needSession: "Open or create a chat to add, edit or apply a project." });
+  Object.assign(zh, { backToChat: "\u8FD4\u56DE\u804A\u5929", pageHint: "\u96C6\u4E2D\u7BA1\u7406\u9879\u76EE\u4E0E\u5DE5\u4F5C\u76EE\u5F55", projectCount: "\u9879\u76EE\u603B\u6570", folderCount: "\u6E90\u76EE\u5F55\u6570", actions: "\u64CD\u4F5C", pageSize: "\u6BCF\u9875", previousPage: "\u4E0A\u4E00\u9875", nextPage: "\u4E0B\u4E00\u9875", pageStatus: "\u7B2C {page} / {pages} \u9875\uFF0C\u5171 {count} \u4E2A\u9879\u76EE", loading: "\u6B63\u5728\u52A0\u8F7D\u9879\u76EE\u2026" });
+  Object.assign(en2, { backToChat: "Back to chat", pageHint: "Manage projects and working directories", projectCount: "Total projects", folderCount: "Folders", actions: "Actions", pageSize: "Per page", previousPage: "Previous page", nextPage: "Next page", pageStatus: "Page {page} / {pages}, {count} projects", loading: "Loading projects\u2026" });
+  Object.assign(zh, { colorLabel: "\u989C\u8272\u6807\u8BB0", colorNone: "\u65E0\u989C\u8272", colorSaved: "\u989C\u8272\u6807\u8BB0\u5DF2\u66F4\u65B0", colorCustom: "\u81EA\u5B9A\u4E49\u989C\u8272", colorPicker: "\u9009\u62E9\u81EA\u5B9A\u4E49\u989C\u8272", colorHex: "HEX \u8272\u503C", colorHexHint: "\u683C\u5F0F\uFF1A#RRGGBB\uFF0C\u5982 #FF8800", colorApply: "\u5E94\u7528", red: "\u7EA2\u8272", orange: "\u6A59\u8272", yellow: "\u9EC4\u8272", green: "\u7EFF\u8272", blue: "\u84DD\u8272", purple: "\u7D2B\u8272" });
+  Object.assign(en2, { colorLabel: "Color label", colorNone: "No color", colorSaved: "Color label updated", colorCustom: "Custom color", colorPicker: "Choose custom color", colorHex: "HEX color", colorHexHint: "Format: #RRGGBB, e.g. #FF8800", colorApply: "Apply", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", blue: "Blue", purple: "Purple" });
+  Object.assign(zh, { hideTurn: "\u9690\u85CF\u672C\u8F6E", hiddenTurn: "\u672C\u8F6E\u5BF9\u8BDD\u5DF2\u9690\u85CF", restoreTurn: "\u6062\u590D\u663E\u793A", restoreTurns: "\u6062\u590D\u5168\u90E8\u9690\u85CF\u8F6E\u6B21", hideTurnNote: "\u4EC5\u5728\u5F53\u524D\u6D4F\u89C8\u5668\u9690\u85CF\uFF1B\u539F\u59CB\u5386\u53F2\u548C\u6A21\u578B\u4E0A\u4E0B\u6587\u4E0D\u53D8\uFF0C\u4E0D\u51CF\u5C11\u4E0A\u4E0B\u6587\u7528\u91CF\u3002", hideStorageError: "\u65E0\u6CD5\u4FDD\u5B58\u9690\u85CF\u72B6\u6001\uFF0C\u8BF7\u68C0\u67E5\u6D4F\u89C8\u5668\u672C\u5730\u5B58\u50A8\u6743\u9650\u3002" });
+  Object.assign(en2, { hideTurn: "Hide turn", hiddenTurn: "This turn is hidden", restoreTurn: "Show turn", restoreTurns: "Show all hidden turns", hideTurnNote: "Hidden only in this browser. History and model context are unchanged; context usage is not reduced.", hideStorageError: "Cannot save hidden turns. Check browser local storage permissions." });
+  Object.assign(zh, { sessionDirectory: "\u4F1A\u8BDD\u5DE5\u4F5C\u76EE\u5F55", setSessionDirectory: "\u8BBE\u7F6E\u5DE5\u4F5C\u76EE\u5F55\u2026", directoryFollow: "\u8DDF\u968F\u9879\u76EE\u76EE\u5F55", directoryCustom: "\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55", directoryInitial: "\u4F1A\u8BDD\u521D\u59CB\u76EE\u5F55", directoryCurrent: "\u5F53\u524D\u751F\u6548\u76EE\u5F55", directoryChoose: "\u9009\u62E9\u5176\u4ED6\u76EE\u5F55\u2026", directoryPick: "\u9009\u62E9\u4F1A\u8BDD\u5DE5\u4F5C\u76EE\u5F55", directorySaved: "\u4F1A\u8BDD\u5DE5\u4F5C\u76EE\u5F55\u5DF2\u66F4\u65B0\uFF0C\u5BF9\u540E\u7EED\u64CD\u4F5C\u751F\u6548", directoryNote: "\u4EC5\u5F71\u54CD\u5F53\u524D\u4F1A\u8BDD\u540E\u7EED\u64CD\u4F5C\uFF1B\u5176\u4ED6\u4F1A\u8BDD\u3001\u9879\u76EE\u4E3B\u8981\u76EE\u5F55\u53CA\u5DF2\u8FD0\u884C\u8FDB\u7A0B\u4E0D\u53D8\u3002\u9009\u62E9\u5176\u4ED6\u76EE\u5F55\u4E0D\u4F1A\u81EA\u52A8\u83B7\u5F97\u989D\u5916\u8BBF\u95EE\u6743\u9650\u3002", directoryOutside: "\u8BE5\u76EE\u5F55\u4E0D\u5728\u9879\u76EE\u6E90\u76EE\u5F55\u4E2D\uFF1B\u5B9E\u9645\u8BBF\u95EE\u4ECD\u53D7 Harness \u6743\u9650\u548C\u6C99\u7BB1\u7B56\u7565\u9650\u5236\u3002", directoryLoading: "\u6B63\u5728\u8BFB\u53D6\u5DE5\u4F5C\u76EE\u5F55\u2026", directoryRestore: "\u6062\u590D\u8DDF\u968F\u9879\u76EE", directorySwitch: "\u5207\u6362\u9879\u76EE\u65F6\u5982\u4F55\u5904\u7406\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55\uFF1F", directoryKeep: "\u4FDD\u7559\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55", directoryPolicy: "\u8BF7\u9009\u62E9\u5904\u7406\u65B9\u5F0F", directoryRetry: "\u91CD\u65B0\u8BFB\u53D6\u76EE\u5F55", directorySource: "\u6765\u6E90" });
+  Object.assign(en2, { sessionDirectory: "Session working directory", setSessionDirectory: "Set working directory\u2026", directoryFollow: "Follow project directory", directoryCustom: "Session-specific directory", directoryInitial: "Initial session directory", directoryCurrent: "Effective directory", directoryChoose: "Choose another directory\u2026", directoryPick: "Choose session working directory", directorySaved: "Session working directory updated for subsequent work", directoryNote: "Only subsequent work in this session changes. Other sessions, the project primary and running processes are unchanged. Choosing a directory does not grant additional access.", directoryOutside: "This directory is outside the project folders. Harness permissions and sandbox rules still apply.", directoryLoading: "Loading working directory\u2026", directoryRestore: "Follow project again", directorySwitch: "How should the session directory change with this project?", directoryKeep: "Keep session-specific directory", directoryPolicy: "Choose how to proceed", directoryRetry: "Reload directory", directorySource: "Source" });
+  Object.assign(zh, { favorites: "\u6536\u85CF\u56DE\u590D", favorite: "\u6536\u85CF\u56DE\u590D", unfavorite: "\u53D6\u6D88\u6536\u85CF", favoriteSaved: "\u5DF2\u6536\u85CF\uFF0C\u53EF\u5728\u9879\u76EE\u7BA1\u7406\u7684\u300C\u6536\u85CF\u56DE\u590D\u300D\u4E2D\u67E5\u627E", favoriteRemoved: "\u5DF2\u53D6\u6D88\u6536\u85CF", favoriteSearch: "\u641C\u7D22\u6B63\u6587\u3001\u6807\u9898\u3001\u5907\u6CE8\u6216\u4F1A\u8BDD", favoriteAll: "\u5168\u90E8\u9879\u76EE", favoriteUnassigned: "\u672A\u5173\u8054\u9879\u76EE", favoriteProject: "\u6240\u5C5E\u9879\u76EE", favoriteEmpty: "\u6682\u65E0\u6536\u85CF\u3002\u5728\u56DE\u590D\u64CD\u4F5C\u680F\u70B9\u51FB\u661F\u6807\uFF0C\u5373\u53EF\u5728\u8FD9\u91CC\u67E5\u627E\u3002", favoriteNoResults: "\u6CA1\u6709\u5339\u914D\u7684\u6536\u85CF\uFF0C\u8BD5\u8BD5\u5176\u4ED6\u5173\u952E\u8BCD\u6216\u5168\u90E8\u9879\u76EE\u3002", favoriteSelect: "\u9009\u62E9\u4E00\u6761\u6536\u85CF\u67E5\u770B\u5B8C\u6574\u56DE\u590D\u3002", favoriteTitle: "\u6536\u85CF\u6807\u9898", favoriteNote: "\u6211\u7684\u5907\u6CE8", favoriteUpdated: "\u6536\u85CF\u5DF2\u66F4\u65B0", favoriteSource: "\u56DE\u5230\u539F\u5BF9\u8BDD", favoriteMissing: "\u6765\u6E90\u4E0D\u53EF\u7528\u6216\u5DF2\u5220\u9664\uFF0C\u6536\u85CF\u5FEB\u7167\u4ECD\u4FDD\u7559\u3002", favoriteCopy: "\u590D\u5236\u56DE\u590D", favoriteCode: "\u4EE3\u7801", favoriteWrap: "\u81EA\u52A8\u6362\u884C", favoriteUnwrap: "\u53D6\u6D88\u6362\u884C", favoriteFootnotes: "\u811A\u6CE8", favoriteCopied: "\u56DE\u590D\u5DF2\u590D\u5236", favoriteLoading: "\u6B63\u5728\u8BFB\u53D6\u6536\u85CF\u2026", favoriteSnapshot: "\u6536\u85CF\u65F6\u7684\u56DE\u590D\u5FEB\u7167\uFF1B\u9644\u4EF6\u6587\u4EF6\u4E0D\u53E6\u884C\u5907\u4EFD\u3002", favoriteDiscard: "\u653E\u5F03\u6536\u85CF\u6807\u9898\u6216\u5907\u6CE8\u7684\u672A\u4FDD\u5B58\u4FEE\u6539\uFF1F", favoritePending: "\u751F\u6210\u5B8C\u6210\u540E\u53EF\u6536\u85CF", favoriteReload: "\u91CD\u65B0\u8BFB\u53D6\u6536\u85CF" });
+  Object.assign(en2, { favorites: "Saved replies", favorite: "Save reply", unfavorite: "Unsave reply", favoriteSaved: "Reply saved. Find it in Projects > Saved replies.", favoriteRemoved: "Reply unsaved", favoriteSearch: "Search content, title, notes or session", favoriteAll: "All projects", favoriteUnassigned: "No project", favoriteProject: "Project", favoriteEmpty: "No saved replies. Use the star in a reply action bar to save one.", favoriteNoResults: "No matching replies. Try other keywords or all projects.", favoriteSelect: "Select a saved reply to read it in full.", favoriteTitle: "Saved title", favoriteNote: "My notes", favoriteUpdated: "Saved reply updated", favoriteSource: "Back to original chat", favoriteMissing: "The source is unavailable or deleted. The saved snapshot is kept.", favoriteCopy: "Copy reply", favoriteCode: "Code", favoriteWrap: "Wrap lines", favoriteUnwrap: "Unwrap lines", favoriteFootnotes: "Footnotes", favoriteCopied: "Reply copied", favoriteLoading: "Loading saved replies\u2026", favoriteSnapshot: "Snapshot at save time. Attachment files are not backed up.", favoriteDiscard: "Discard unsaved title or notes?", favoritePending: "Save after generation completes", favoriteReload: "Reload saved replies" });
+  Object.assign(zh, { copyCode: "\u590D\u5236\u4EE3\u7801", codeCopied: "\u4EE3\u7801\u5DF2\u590D\u5236" });
+  Object.assign(en2, { copyCode: "Copy code", codeCopied: "Code copied" });
+  function folderLabel(path, folders) {
+    const parts = path.replace(/[\\/]+$/, "").split(/[\\/]/);
+    for (let n = 1; n <= parts.length; n++) {
+      const suffix = parts.slice(-n).join("/");
+      if (folders.filter((other) => other.replace(/[\\/]+$/, "").split(/[\\/]/).slice(-n).join("/").toLowerCase() === suffix.toLowerCase()).length === 1) return suffix;
+    }
+    return path;
+  }
+  const folderName = (path) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
+  function FolderIcon({ add = false }) {
+    return h2(
+      "svg",
+      { className: "dpm-folder-icon", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, "aria-hidden": true },
+      h2("path", { d: add ? "M14 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v4" : "M3 8h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2" }),
+      add && h2("path", { d: "M18 15v7m-3.5-3.5h7" })
+    );
+  }
+  return {
+    inject: ["slots", "layout", "remote", "remote.directoryPicker", "sessions", "workspaces", "uiWorkspace", "locale", "contextMenus"],
+    apply(ctx) {
+      ctx.effect(() => ctx.locale.register("dsh-workdock", { zh, en: en2 }));
+      const t2 = ctx.locale.bind("dsh-workdock");
+      let notice = null, syncWarnings = [];
+      const noticeListeners = /* @__PURE__ */ new Set();
+      let noticeVersion = 0, noticeTimer = null;
+      const NOTICE_LIFETIME = 3e3;
+      const noticeSource = { subscribe(fn) {
+        noticeListeners.add(fn);
+        return () => noticeListeners.delete(fn);
+      }, getSnapshot: () => noticeVersion };
+      function publishNotice() {
+        noticeVersion++;
+        for (const fn of noticeListeners) fn();
+      }
+      function clearNoticeTimer() {
+        if (noticeTimer !== null) {
+          clearTimeout(noticeTimer);
+          noticeTimer = null;
+        }
+      }
+      function dismissNotice() {
+        clearNoticeTimer();
+        notice = null;
+        publishNotice();
+      }
+      function announce(text, error = false) {
+        clearNoticeTimer();
+        notice = { text, error };
+        if (!error && NOTICE_LIFETIME > 0) noticeTimer = setTimeout(dismissNotice, NOTICE_LIFETIME);
+        publishNotice();
+      }
+      function updateWarnings(warnings) {
+        syncWarnings = warnings;
+        publishNotice();
+      }
+      ctx.effect(() => () => clearNoticeTimer());
+      async function copyPath(path) {
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error(t2("clipboardUnavailable"));
+          await navigator.clipboard.writeText(path);
+          announce(t2("copied") + ": " + path);
+        } catch (e2) {
+          announce(e2.message, true);
+        }
+      }
+      const HIDDEN_TURNS_KEY = "dsh-workdock-hidden-turns:v1:";
+      const validTurn = (value) => typeof value === "string" && /^(0|[1-9]\d*)$/.test(value) && Number.isSafeInteger(Number(value));
+      const hiddenTurns = /* @__PURE__ */ new Map(), hiddenListeners = /* @__PURE__ */ new Set();
+      let hiddenVersion = 0, refreshHiddenTurns = () => {
+      };
+      const hiddenSource = { subscribe(fn) {
+        hiddenListeners.add(fn);
+        return () => hiddenListeners.delete(fn);
+      }, getSnapshot: () => hiddenVersion };
+      const hiddenKey = (sessionId) => HIDDEN_TURNS_KEY + encodeURIComponent(sessionId);
+      function readHiddenTurns(sessionId) {
+        try {
+          const value = JSON.parse(localStorage.getItem(hiddenKey(sessionId)) || "[]");
+          return new Set(Array.isArray(value) ? value.filter(validTurn) : []);
+        } catch {
+          return /* @__PURE__ */ new Set();
+        }
+      }
+      function turnsFor(sessionId) {
+        if (!hiddenTurns.has(sessionId)) hiddenTurns.set(sessionId, readHiddenTurns(sessionId));
+        return hiddenTurns.get(sessionId);
+      }
+      function publishHiddenTurns() {
+        hiddenVersion++;
+        refreshHiddenTurns();
+        for (const fn of hiddenListeners) fn();
+      }
+      function changeHiddenTurns(sessionId, turn, hidden) {
+        if (!sessionId || turn !== null && !validTurn(String(turn))) return;
+        const next = readHiddenTurns(sessionId);
+        if (turn === null) next.clear();
+        else if (hidden) next.add(String(turn));
+        else next.delete(String(turn));
+        try {
+          if (next.size) localStorage.setItem(hiddenKey(sessionId), JSON.stringify([...next]));
+          else localStorage.removeItem(hiddenKey(sessionId));
+        } catch {
+          announce(t2("hideStorageError"), true);
+          return;
+        }
+        hiddenTurns.set(sessionId, next);
+        publishHiddenTurns();
+        return true;
+      }
+      function HideTurn({ turn }) {
+        const { createPortal } = require2("react-dom");
+        const turnId = turn !== null && typeof turn === "object" ? turn.turn : turn;
+        const origin = useRef2(null), [target, setTarget] = useState(null);
+        useEffect(() => {
+          const tail = origin.current?.closest("[data-turn-tail]");
+          if (!tail) return;
+          const mount = document.createElement("span");
+          mount.className = "dpm-turn-action-seat";
+          const sync = () => {
+            const row = [...tail.querySelectorAll('[data-clock="end"]')].find((node) => node.closest("[data-turn-tail]") === tail);
+            const endInfo = row?.lastElementChild, clock = endInfo?.lastElementChild;
+            if (endInfo?.tagName === "SPAN" && [...endInfo.classList].some((name) => name.endsWith("_endInfo")) && clock?.tagName === "SPAN" && [...clock.classList].some((name) => name.endsWith("_timeEnd"))) {
+              if (mount.parentNode !== endInfo || mount.nextSibling !== clock) endInfo.insertBefore(mount, clock);
+              setTarget((current) => current === mount ? current : mount);
+            } else {
+              mount.remove();
+              setTarget((current) => current === null ? current : null);
             }
-          }},h('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},h('path',{d:'m3 3 18 18M10.58 10.58a2 2 0 0 0 2.84 2.84M9.88 5.09A10.94 10.94 0 0 1 12 5c5.5 0 9 7 9 7a17 17 0 0 1-3.42 4.42M6.53 6.53A18.35 18.35 0 0 0 3 12s3.5 7 9 7a10.94 10.94 0 0 0 5.47-1.53'})));
-          return h(React.Fragment,null,h('span',{ref:origin,hidden:true,'data-dpm-turn-origin':''}),target?createPortal(button,target):null);
-        }
-        function RestoreHiddenTurns({sessionId}){
-          useSyncExternalStore(hiddenSource.subscribe,hiddenSource.getSnapshot);
-          const count=sessionId?turnsFor(sessionId).size:0;
-          const label=`${t('restoreTurns')} (${count})`;
-          return count?h('button',{type:'button',className:'dpm-turn-action dpm-turn-restore-all',title:label,'aria-label':label,onClick:()=>changeHiddenTurns(sessionId,null,false)},h('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},h('path',{d:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z'}),h('circle',{cx:12,cy:12,r:3}))):null;
-        }
-        ctx.effect(()=>{
-          const marked=new Set(),restores=new Map(),hiddenChildren=new Map();
-          const style=document.createElement('style');style.textContent=turnCss;document.head.append(style);
-          const clean=node=>{
-            node.classList.remove('dpm-turn-hidden','dpm-turn-placeholder');restores.get(node)?.remove();restores.delete(node);
-            for(const child of hiddenChildren.get(node)??[])child.removeAttribute('hidden');hiddenChildren.delete(node);
           };
-          const options={childList:true,subtree:true,attributes:true,attributeFilter:['data-chat-turn','data-conversation-session','class']};
-          const observer=new MutationObserver(sync);
-          function sync(){
+          const observer = new MutationObserver(sync);
+          observer.observe(tail, { childList: true, subtree: true });
+          sync();
+          return () => {
             observer.disconnect();
-            try{
-              const current=new Set();
-              for(const occurrence of document.querySelectorAll('[data-conversation-session][data-conversation-region="chat"]')){
-                const sessionId=occurrence.getAttribute('data-conversation-session');if(!sessionId)continue;
-                const hidden=turnsFor(sessionId),groups=new Map();
-                for(const node of occurrence.querySelectorAll('[data-chat-turn][data-chat-flow-key]')){
-                  // Embedded conversations and nested process members own separate
-                  // seats. Only hide outer seats within this exact occurrence.
-                  if(node.closest('[data-conversation-session]')!==occurrence||node.closest('[data-conversation-region]')!==occurrence)continue;
-                  const turn=node.getAttribute('data-chat-turn');if(!validTurn(turn))continue;
-                  const parent=node.parentElement?.closest('[data-chat-turn]');
-                  if(parent&&occurrence.contains(parent)&&parent.getAttribute('data-chat-turn')===turn)continue;
-                  if(!groups.has(turn))groups.set(turn,[]);groups.get(turn).push(node);
-                }
-                for(const [turn,nodes] of groups){
-                  for(const [index,node] of nodes.entries()){
-                    if(!hidden.has(turn)){if(marked.has(node))clean(node);continue;}
-                    current.add(node);if(!node.classList.contains('dpm-turn-hidden'))node.classList.add('dpm-turn-hidden');
-                    const first=index===0;if(node.classList.contains('dpm-turn-placeholder')!==first)node.classList.toggle('dpm-turn-placeholder',first);
-                    // Keep outer seats in flow with zero-height boxes so native
-                    // binary-search scrolling still sees monotonic positions.
-                    // Native anchor queries exclude [hidden] descendants.
-                    let children=hiddenChildren.get(node);if(!children){children=new Set();hiddenChildren.set(node,children);}
-                    for(const child of children)if(child.parentElement!==node){child.removeAttribute('hidden');children.delete(child);}
-                    for(const child of node.children)if(child!==restores.get(node)&&!child.hasAttribute('hidden')){child.setAttribute('hidden','');children.add(child);}
-                    if(!first){restores.get(node)?.remove();restores.delete(node);continue;}
-                    let control=restores.get(node);
-                    if(!control){control=document.createElement('div');control.className='dpm-turn-restore';const label=document.createElement('span'),button=document.createElement('button');button.type='button';control.append(label,button);restores.set(node,control);}
-                    if(control.firstChild.textContent!==t('hiddenTurn'))control.firstChild.textContent=t('hiddenTurn');
-                    const button=control.lastChild;if(button.textContent!==t('restoreTurn'))button.textContent=t('restoreTurn');button.title=t('hideTurnNote');button.onclick=()=>{
-                      if(changeHiddenTurns(sessionId,turn,false))occurrence.querySelector(`[data-dpm-hide-turn="${turn}"]`)?.focus();
-                    };
-                    if(control.parentElement!==node)node.append(control);
-                  }
-                }
-              }
-              for(const node of marked)if(!current.has(node))clean(node);
-              marked.clear();for(const node of current)marked.add(node);
-            }finally{observer.observe(document.body,options);}
+            mount.remove();
+          };
+        }, []);
+        const button = h2("button", { type: "button", className: "dpm-turn-action dpm-turn-hide-button", "data-dpm-hide-turn": turnId, disabled: !validTurn(String(turnId)), "aria-label": t2("hideTurn"), title: "".concat(t2("hideTurn"), " \u2014 ").concat(t2("hideTurnNote")), onClick: (event) => {
+          const occurrence = event.currentTarget.closest("[data-conversation-session]");
+          const sessionId = occurrence?.getAttribute("data-conversation-session");
+          if (changeHiddenTurns(sessionId, turnId, true)) {
+            const first = [...occurrence.querySelectorAll(".dpm-turn-placeholder")].find((node) => node.getAttribute("data-chat-turn") === String(turnId) && node.closest("[data-conversation-session]") === occurrence);
+            first?.querySelector(".dpm-turn-restore button")?.focus();
           }
-          function storage(event){if(event.key===null||event.key.startsWith(HIDDEN_TURNS_KEY)){hiddenTurns.clear();publishHiddenTurns();}}
-          refreshHiddenTurns=sync;window.addEventListener('storage',storage);sync();
-          return()=>{refreshHiddenTurns=()=>{};observer.disconnect();window.removeEventListener('storage',storage);for(const node of marked)clean(node);marked.clear();style.remove();};
-        });
-        let projectCache = [];
-        let projectVersion = 0;
-        const projectListeners = new Set();
-        const projectSource = {subscribe(fn){projectListeners.add(fn);return()=>projectListeners.delete(fn);},getSnapshot:()=>projectVersion};
-        let colorCache = {}, colorRequest = null, colorVersion = 0;
-        const colorListeners = new Set();
-        const colorSource = {subscribe(fn){colorListeners.add(fn);return()=>colorListeners.delete(fn);},getSnapshot:()=>colorVersion};
-        function publishColor(request){colorRequest=request;colorVersion++;for(const fn of colorListeners)fn();}
-        const workspaceColorTarget = workspace => {const project=matchingProject(workspace);return project?{target:'project',id:project.id}:{target:'workspace',id:workspace.workspaceId};};
-        const colorFor = target => colorCache[`${target.target}:${target.id}`] ?? null;
-        function openColor(target,trigger,position){
-          const rect=position?null:trigger.getBoundingClientRect();
-          publishColor({...target,trigger,x:position?.left??rect.left,y:position?.top??rect.bottom});
-        }
-        function ColorDot({color}){return h('span',{className:'dpm-color-dot',style:{'--dpm-color':colorValue(color)},'aria-hidden':true});}
-        let refreshNativeCards = () => {};
-        let hover = null;
-        const hoverListeners = new Set();
-        const hoverSource = {subscribe(listener){hoverListeners.add(listener);return()=>hoverListeners.delete(listener);},getSnapshot:()=>hover};
-        const matchingProject = workspace => projectCache.find(p=>p.primary===workspace.path) ?? projectCache.find(p=>p.sessionRoots.includes(workspace.path));
-        function publishHover(value){hover=value;for(const listener of hoverListeners)listener();}
-        let treeRequest = null;
-        let requestSequence = 0;
-        const treeListeners = new Set();
-        const treeSource = {
-          subscribe(listener) { treeListeners.add(listener); return () => treeListeners.delete(listener); },
-          getSnapshot: () => treeRequest,
+        } }, h2("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true }, h2("path", { d: "m3 3 18 18M10.58 10.58a2 2 0 0 0 2.84 2.84M9.88 5.09A10.94 10.94 0 0 1 12 5c5.5 0 9 7 9 7a17 17 0 0 1-3.42 4.42M6.53 6.53A18.35 18.35 0 0 0 3 12s3.5 7 9 7a10.94 10.94 0 0 0 5.47-1.53" })));
+        return h2(React.Fragment, null, h2("span", { ref: origin, hidden: true, "data-dpm-turn-origin": "" }), target ? createPortal(button, target) : null);
+      }
+      function RestoreHiddenTurns({ sessionId }) {
+        useSyncExternalStore(hiddenSource.subscribe, hiddenSource.getSnapshot);
+        const count = sessionId ? turnsFor(sessionId).size : 0;
+        const label = "".concat(t2("restoreTurns"), " (").concat(count, ")");
+        return count ? h2("button", { type: "button", className: "dpm-turn-action dpm-turn-restore-all", title: label, "aria-label": label, onClick: () => changeHiddenTurns(sessionId, null, false) }, h2("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true }, h2("path", { d: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" }), h2("circle", { cx: 12, cy: 12, r: 3 }))) : null;
+      }
+      ctx.effect(() => {
+        const marked = /* @__PURE__ */ new Set(), restores = /* @__PURE__ */ new Map(), hiddenChildren = /* @__PURE__ */ new Map();
+        const style = document.createElement("style");
+        style.textContent = turnCss;
+        document.head.append(style);
+        const clean = (node) => {
+          node.classList.remove("dpm-turn-hidden", "dpm-turn-placeholder");
+          restores.get(node)?.remove();
+          restores.delete(node);
+          for (const child of hiddenChildren.get(node) ?? []) child.removeAttribute("hidden");
+          hiddenChildren.delete(node);
         };
-        function publishTree(value) { publishHover(null);treeRequest = value; for (const listener of treeListeners) listener(); }
-        async function openNewSession(workspaceId,beforeOpen) {
-          // startSession is fire-and-forget and may reuse a blank session. Closing
-          // the main panel immediately after it also aborts its pending navigation.
-          const sessionId=await ctx.sessions.create({workspaceId});
-          beforeOpen();
-          ctx.layout.selectPanel(null);
-          ctx.uiWorkspace.openSession(sessionId);
-        }
-        // Reorder the host model, not its virtualized DOM: this moves each native
-        // workspace together with its sessions, expansion and keyboard state.
-        const TREE_PINS_KEY='dsh-workdock-pinned-workspaces',TREE_ORDER_KEY='dsh-workdock-workspace-unpinned-order';
-        function readWorkspaceIds(key){try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?[...new Set(value.filter(id=>typeof id==='string'&&id.length>0&&id.length<=500))]:[];}catch{return [];}}
-        let treePins=readWorkspaceIds(TREE_PINS_KEY),treeOrderBusy=false,treeOrderDisposed=false,reconcileTreePins=()=>{};
-        const treePinListeners=new Set();
-        const treePinSource={subscribe(fn){treePinListeners.add(fn);return()=>treePinListeners.delete(fn);},getSnapshot:()=>treePins};
-        const workspaceIds=()=>ctx.workspaces.list.getSnapshot().items.map(w=>w.workspaceId);
-        function pinnedOrder(ids,pins){const valid=pins.filter(id=>ids.includes(id));return [...valid,...ids.filter(id=>!valid.includes(id))];}
-        async function applyWorkspaceOrder(order){
-          if(typeof ctx.workspaces.insertBefore!=='function')throw new Error(t('treeOrderUnavailable'));
-          for(let i=0;i<order.length;i++){
-            if(treeOrderDisposed)return;
-            const current=workspaceIds();
-            if(!current.includes(order[i])||current[i]===order[i])continue;
-            await ctx.workspaces.insertBefore(order[i],current[i]);
-          }
-        }
-        async function setTreePin(id,pinned){
-          if(treeOrderBusy||treeOrderDisposed)return;
-          if(typeof ctx.workspaces.insertBefore!=='function')throw new Error(t('treeOrderUnavailable'));
-          const original=workspaceIds();if(!original.includes(id))throw new Error(t('treeProjectUnavailable'));
-          const next=pinned?[id,...treePins.filter(value=>value!==id)]:treePins.filter(value=>value!==id);
-          const previousPins=localStorage.getItem(TREE_PINS_KEY),previousOrder=localStorage.getItem(TREE_ORDER_KEY);
-          const baseline=treePins.length?readWorkspaceIds(TREE_ORDER_KEY):original;
-          const desired=pinnedOrder(original,next);
-          if(!pinned){
-            desired.splice(desired.indexOf(id),1);
-            const anchor=baseline.slice(baseline.indexOf(id)+1).find(value=>desired.includes(value)&&!next.includes(value));
-            desired.splice(anchor?desired.indexOf(anchor):desired.length,0,id);
-          }
-          treeOrderBusy=true;
-          try{
-            // Validate storage before any remote write; publish the new state only
-            // after the authoritative native reorder has succeeded.
-            localStorage.setItem(TREE_ORDER_KEY,JSON.stringify(baseline));
-            localStorage.setItem(TREE_PINS_KEY,JSON.stringify(next));
-            await applyWorkspaceOrder(desired);
-            if(!treeOrderDisposed){treePins=next;for(const fn of treePinListeners)fn();}
-          }catch(error){
-            try{if(previousOrder===null)localStorage.removeItem(TREE_ORDER_KEY);else localStorage.setItem(TREE_ORDER_KEY,previousOrder);if(previousPins===null)localStorage.removeItem(TREE_PINS_KEY);else localStorage.setItem(TREE_PINS_KEY,previousPins);}catch{/* Preserve the original failure when storage itself is unavailable. */}
-            try{if(original.join('\0')!==workspaceIds().join('\0'))await applyWorkspaceOrder(original);}catch{/* Host reports rollback failure through its own state; never publish a successful pin. */}
-            throw error;
-          }finally{treeOrderBusy=false;reconcileTreePins();}
-        }
-        ctx.effect(() => {
-          // Native HoverCard owns an outer span and renders its card in a portal.
-          // Capture both the span and the row; a delayed card that was already
-          // armed is hidden only when its copy-path and project title match.
-          function projectRow(target) {
-            if(!(target instanceof Element)||target.closest('[data-row-key^="session:"]'))return null;
-            return target.closest('[data-row-key^="workspace:"]')
-              ?? target.querySelector(':scope > [data-row-key^="workspace:"]');
-          }
-          const hiddenNativeCards=new Map();
-          const nativeSelector='[style*="--dsh-hover-preview-fade"][aria-label]';
-          function suppressNativeCards() {
-            const workspaces=ctx.workspaces.list.getSnapshot().items;
-            for(const node of document.querySelectorAll(nativeSelector)) {
-              const label=node.getAttribute('aria-label')||'';
-              const workspace=workspaces.find(item=>matchingProject(item)&&label.endsWith(': '+item.path)&&node.textContent.startsWith(item.title));
-              if(workspace) {
-                if(!hiddenNativeCards.has(node))hiddenNativeCards.set(node,{display:node.style.getPropertyValue('display'),priority:node.style.getPropertyPriority('display')});
-                node.style.setProperty('display','none','important');
-              } else if(hiddenNativeCards.has(node)) {
-                const previous=hiddenNativeCards.get(node);node.style.setProperty('display',previous.display,previous.priority);hiddenNativeCards.delete(node);
+        const options = { childList: true, subtree: true, attributes: true, attributeFilter: ["data-chat-turn", "data-conversation-session", "class"] };
+        const observer = new MutationObserver(sync);
+        function sync() {
+          observer.disconnect();
+          try {
+            const current = /* @__PURE__ */ new Set();
+            for (const occurrence of document.querySelectorAll('[data-conversation-session][data-conversation-region="chat"]')) {
+              const sessionId = occurrence.getAttribute("data-conversation-session");
+              if (!sessionId) continue;
+              const hidden = turnsFor(sessionId), groups = /* @__PURE__ */ new Map();
+              for (const node of occurrence.querySelectorAll("[data-chat-turn][data-chat-flow-key]")) {
+                if (node.closest("[data-conversation-session]") !== occurrence || node.closest("[data-conversation-region]") !== occurrence) continue;
+                const turn = node.getAttribute("data-chat-turn");
+                if (!validTurn(turn)) continue;
+                const parent = node.parentElement?.closest("[data-chat-turn]");
+                if (parent && occurrence.contains(parent) && parent.getAttribute("data-chat-turn") === turn) continue;
+                if (!groups.has(turn)) groups.set(turn, []);
+                groups.get(turn).push(node);
+              }
+              for (const [turn, nodes] of groups) {
+                for (const [index, node] of nodes.entries()) {
+                  if (!hidden.has(turn)) {
+                    if (marked.has(node)) clean(node);
+                    continue;
+                  }
+                  current.add(node);
+                  if (!node.classList.contains("dpm-turn-hidden")) node.classList.add("dpm-turn-hidden");
+                  const first = index === 0;
+                  if (node.classList.contains("dpm-turn-placeholder") !== first) node.classList.toggle("dpm-turn-placeholder", first);
+                  let children = hiddenChildren.get(node);
+                  if (!children) {
+                    children = /* @__PURE__ */ new Set();
+                    hiddenChildren.set(node, children);
+                  }
+                  for (const child of children) if (child.parentElement !== node) {
+                    child.removeAttribute("hidden");
+                    children.delete(child);
+                  }
+                  for (const child of node.children) if (child !== restores.get(node) && !child.hasAttribute("hidden")) {
+                    child.setAttribute("hidden", "");
+                    children.add(child);
+                  }
+                  if (!first) {
+                    restores.get(node)?.remove();
+                    restores.delete(node);
+                    continue;
+                  }
+                  let control = restores.get(node);
+                  if (!control) {
+                    control = document.createElement("div");
+                    control.className = "dpm-turn-restore";
+                    const label = document.createElement("span"), button2 = document.createElement("button");
+                    button2.type = "button";
+                    control.append(label, button2);
+                    restores.set(node, control);
+                  }
+                  if (control.firstChild.textContent !== t2("hiddenTurn")) control.firstChild.textContent = t2("hiddenTurn");
+                  const button = control.lastChild;
+                  if (button.textContent !== t2("restoreTurn")) button.textContent = t2("restoreTurn");
+                  button.title = t2("hideTurnNote");
+                  button.onclick = () => {
+                    if (changeHiddenTurns(sessionId, turn, false)) occurrence.querySelector('[data-dpm-hide-turn="'.concat(turn, '"]'))?.focus();
+                  };
+                  if (control.parentElement !== node) node.append(control);
+                }
               }
             }
-            for(const node of hiddenNativeCards.keys())if(!node.isConnected)hiddenNativeCards.delete(node);
+            for (const node of marked) if (!current.has(node)) clean(node);
+            marked.clear();
+            for (const node of current) marked.add(node);
+          } finally {
+            observer.observe(document.body, options);
           }
-          refreshNativeCards=suppressNativeCards;
-          const observer=new MutationObserver(records=>{
-            if(records.some(record=>[...record.addedNodes].some(node=>node instanceof Element && (node.matches(nativeSelector)||node.querySelector(nativeSelector)))))suppressNativeCards();
-          });
-          observer.observe(document.body,{childList:true,subtree:true});
-          function onProjectOver(event) {
-            if (!(event.target instanceof Element) || treeRequest) return;
-            const row=projectRow(event.target);
-            if(!row || event.target.closest('[data-row-key^="session:"]')) {publishHover(null);return;}
-            const workspace=ctx.workspaces.list.getSnapshot().items.find(item=>item.workspaceId===row.getAttribute('data-row-key').slice(10));
-            const project=workspace&&matchingProject(workspace);
-            if(!project)return;
-            // The native HoverCard uses immutable Workspace.path; suppress its
-            // enter event only for managed projects and render the effective cwd.
+        }
+        function storage(event) {
+          if (event.key === null || event.key.startsWith(HIDDEN_TURNS_KEY)) {
+            hiddenTurns.clear();
+            publishHiddenTurns();
+          }
+        }
+        refreshHiddenTurns = sync;
+        window.addEventListener("storage", storage);
+        sync();
+        return () => {
+          refreshHiddenTurns = () => {
+          };
+          observer.disconnect();
+          window.removeEventListener("storage", storage);
+          for (const node of marked) clean(node);
+          marked.clear();
+          style.remove();
+        };
+      });
+      let projectCache = [];
+      let projectVersion = 0;
+      const projectListeners = /* @__PURE__ */ new Set();
+      const projectSource = { subscribe(fn) {
+        projectListeners.add(fn);
+        return () => projectListeners.delete(fn);
+      }, getSnapshot: () => projectVersion };
+      let colorCache = {}, colorRequest = null, colorVersion = 0;
+      const colorListeners = /* @__PURE__ */ new Set();
+      const colorSource = { subscribe(fn) {
+        colorListeners.add(fn);
+        return () => colorListeners.delete(fn);
+      }, getSnapshot: () => colorVersion };
+      function publishColor(request) {
+        colorRequest = request;
+        colorVersion++;
+        for (const fn of colorListeners) fn();
+      }
+      const workspaceColorTarget = (workspace) => {
+        const project = matchingProject(workspace);
+        return project ? { target: "project", id: project.id } : { target: "workspace", id: workspace.workspaceId };
+      };
+      const colorFor = (target) => colorCache["".concat(target.target, ":").concat(target.id)] ?? null;
+      function openColor(target, trigger, position) {
+        const rect = position ? null : trigger.getBoundingClientRect();
+        publishColor({ ...target, trigger, x: position?.left ?? rect.left, y: position?.top ?? rect.bottom });
+      }
+      function ColorDot({ color }) {
+        return h2("span", { className: "dpm-color-dot", style: { "--dpm-color": colorValue(color) }, "aria-hidden": true });
+      }
+      let refreshNativeCards = () => {
+      };
+      let hover = null;
+      const hoverListeners = /* @__PURE__ */ new Set();
+      const hoverSource = { subscribe(listener) {
+        hoverListeners.add(listener);
+        return () => hoverListeners.delete(listener);
+      }, getSnapshot: () => hover };
+      const matchingProject = (workspace) => projectCache.find((p) => p.primary === workspace.path) ?? projectCache.find((p) => p.sessionRoots.includes(workspace.path));
+      function publishHover(value) {
+        hover = value;
+        for (const listener of hoverListeners) listener();
+      }
+      let treeRequest = null;
+      let requestSequence = 0;
+      const treeListeners = /* @__PURE__ */ new Set();
+      const treeSource = {
+        subscribe(listener) {
+          treeListeners.add(listener);
+          return () => treeListeners.delete(listener);
+        },
+        getSnapshot: () => treeRequest
+      };
+      function publishTree(value) {
+        publishHover(null);
+        treeRequest = value;
+        for (const listener of treeListeners) listener();
+      }
+      async function openNewSession(workspaceId, beforeOpen) {
+        const sessionId = await ctx.sessions.create({ workspaceId });
+        beforeOpen();
+        ctx.layout.selectPanel(null);
+        ctx.uiWorkspace.openSession(sessionId);
+      }
+      const TREE_PINS_KEY = "dsh-workdock-pinned-workspaces", TREE_ORDER_KEY = "dsh-workdock-workspace-unpinned-order";
+      function readWorkspaceIds(key) {
+        try {
+          const value = JSON.parse(localStorage.getItem(key) || "[]");
+          return Array.isArray(value) ? [...new Set(value.filter((id) => typeof id === "string" && id.length > 0 && id.length <= 500))] : [];
+        } catch {
+          return [];
+        }
+      }
+      let treePins = readWorkspaceIds(TREE_PINS_KEY), treeOrderBusy = false, treeOrderDisposed = false, reconcileTreePins = () => {
+      };
+      const treePinListeners = /* @__PURE__ */ new Set();
+      const treePinSource = { subscribe(fn) {
+        treePinListeners.add(fn);
+        return () => treePinListeners.delete(fn);
+      }, getSnapshot: () => treePins };
+      const workspaceIds = () => ctx.workspaces.list.getSnapshot().items.map((w) => w.workspaceId);
+      function pinnedOrder(ids, pins) {
+        const valid = pins.filter((id) => ids.includes(id));
+        return [...valid, ...ids.filter((id) => !valid.includes(id))];
+      }
+      async function applyWorkspaceOrder(order) {
+        if (typeof ctx.workspaces.insertBefore !== "function") throw new Error(t2("treeOrderUnavailable"));
+        for (let i = 0; i < order.length; i++) {
+          if (treeOrderDisposed) return;
+          const current = workspaceIds();
+          if (!current.includes(order[i]) || current[i] === order[i]) continue;
+          await ctx.workspaces.insertBefore(order[i], current[i]);
+        }
+      }
+      async function setTreePin(id, pinned) {
+        if (treeOrderBusy || treeOrderDisposed) return;
+        if (typeof ctx.workspaces.insertBefore !== "function") throw new Error(t2("treeOrderUnavailable"));
+        const original = workspaceIds();
+        if (!original.includes(id)) throw new Error(t2("treeProjectUnavailable"));
+        const next = pinned ? [id, ...treePins.filter((value) => value !== id)] : treePins.filter((value) => value !== id);
+        const previousPins = localStorage.getItem(TREE_PINS_KEY), previousOrder = localStorage.getItem(TREE_ORDER_KEY);
+        const baseline = treePins.length ? readWorkspaceIds(TREE_ORDER_KEY) : original;
+        const desired = pinnedOrder(original, next);
+        if (!pinned) {
+          desired.splice(desired.indexOf(id), 1);
+          const anchor = baseline.slice(baseline.indexOf(id) + 1).find((value) => desired.includes(value) && !next.includes(value));
+          desired.splice(anchor ? desired.indexOf(anchor) : desired.length, 0, id);
+        }
+        treeOrderBusy = true;
+        try {
+          localStorage.setItem(TREE_ORDER_KEY, JSON.stringify(baseline));
+          localStorage.setItem(TREE_PINS_KEY, JSON.stringify(next));
+          await applyWorkspaceOrder(desired);
+          if (!treeOrderDisposed) {
+            treePins = next;
+            for (const fn of treePinListeners) fn();
+          }
+        } catch (error) {
+          try {
+            if (previousOrder === null) localStorage.removeItem(TREE_ORDER_KEY);
+            else localStorage.setItem(TREE_ORDER_KEY, previousOrder);
+            if (previousPins === null) localStorage.removeItem(TREE_PINS_KEY);
+            else localStorage.setItem(TREE_PINS_KEY, previousPins);
+          } catch {
+          }
+          try {
+            if (original.join("\0") !== workspaceIds().join("\0")) await applyWorkspaceOrder(original);
+          } catch {
+          }
+          throw error;
+        } finally {
+          treeOrderBusy = false;
+          reconcileTreePins();
+        }
+      }
+      ctx.effect(() => {
+        function projectRow(target) {
+          if (!(target instanceof Element) || target.closest('[data-row-key^="session:"]')) return null;
+          return target.closest('[data-row-key^="workspace:"]') ?? target.querySelector(':scope > [data-row-key^="workspace:"]');
+        }
+        const hiddenNativeCards = /* @__PURE__ */ new Map();
+        const nativeSelector = '[style*="--dsh-hover-preview-fade"][aria-label]';
+        function suppressNativeCards() {
+          const workspaces = ctx.workspaces.list.getSnapshot().items;
+          for (const node of document.querySelectorAll(nativeSelector)) {
+            const label = node.getAttribute("aria-label") || "";
+            const workspace = workspaces.find((item) => matchingProject(item) && label.endsWith(": " + item.path) && node.textContent.startsWith(item.title));
+            if (workspace) {
+              if (!hiddenNativeCards.has(node)) hiddenNativeCards.set(node, { display: node.style.getPropertyValue("display"), priority: node.style.getPropertyPriority("display") });
+              node.style.setProperty("display", "none", "important");
+            } else if (hiddenNativeCards.has(node)) {
+              const previous = hiddenNativeCards.get(node);
+              node.style.setProperty("display", previous.display, previous.priority);
+              hiddenNativeCards.delete(node);
+            }
+          }
+          for (const node of hiddenNativeCards.keys()) if (!node.isConnected) hiddenNativeCards.delete(node);
+        }
+        refreshNativeCards = suppressNativeCards;
+        const observer = new MutationObserver((records) => {
+          if (records.some((record) => [...record.addedNodes].some((node) => node instanceof Element && (node.matches(nativeSelector) || node.querySelector(nativeSelector))))) suppressNativeCards();
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        function onProjectOver(event) {
+          if (!(event.target instanceof Element) || treeRequest) return;
+          const row = projectRow(event.target);
+          if (!row || event.target.closest('[data-row-key^="session:"]')) {
+            publishHover(null);
+            return;
+          }
+          const workspace = ctx.workspaces.list.getSnapshot().items.find((item) => item.workspaceId === row.getAttribute("data-row-key").slice(10));
+          const project = workspace && matchingProject(workspace);
+          if (!project) return;
+          event.stopPropagation();
+          suppressNativeCards();
+          if (event.target.closest("button")) {
+            publishHover(null);
+            return;
+          }
+          if (hover?.row !== row) publishHover({ row, workspace, project });
+        }
+        function onProjectOut(event) {
+          if (hover && !hover.row.contains(event.relatedTarget)) {
             event.stopPropagation();
-            suppressNativeCards();
-            if(event.target.closest('button')){publishHover(null);return;}
-            if(hover?.row!==row)publishHover({row,workspace,project});
+            publishHover(null);
           }
-          function onProjectOut(event) {
-            if(hover && !hover.row.contains(event.relatedTarget)) {event.stopPropagation();publishHover(null);}
+        }
+        const clearHover = () => publishHover(null);
+        document.addEventListener("pointerover", onProjectOver, true);
+        document.addEventListener("pointerenter", onProjectOver, true);
+        document.addEventListener("mouseenter", onProjectOver, true);
+        document.addEventListener("mouseover", onProjectOver, true);
+        document.addEventListener("pointerout", onProjectOut, true);
+        document.addEventListener("mouseout", onProjectOut, true);
+        document.addEventListener("focusin", onProjectOver, true);
+        document.addEventListener("focusout", onProjectOut, true);
+        document.addEventListener("scroll", clearHover, true);
+        window.addEventListener("resize", clearHover);
+        function addWorkspaceButton(target) {
+          if (!(target instanceof Element)) return null;
+          return target.closest('button[aria-label="\u6DFB\u52A0\u5DE5\u4F5C\u533A"],button[aria-label="Add workspace"]');
+        }
+        function workspaceMenuButton(row) {
+          return [...row.querySelectorAll("button[data-context-menu-trigger]")].find((button) => button.closest("[data-row-key]") === row);
+        }
+        function menuButtonRow(target) {
+          if (!(target instanceof Element) || target.closest('[data-row-key^="session:"]')) return null;
+          const button = target.closest("button");
+          const row = button?.closest('[data-row-key^="workspace:"]');
+          return row && workspaceMenuButton(row) === button ? row : null;
+        }
+        function onMenuPointer(event) {
+          if (event.button === 0 && addWorkspaceButton(event.target)) {
+            event.stopPropagation();
+            return;
           }
-          const clearHover=()=>publishHover(null);
-          document.addEventListener('pointerover',onProjectOver,true);
-          document.addEventListener('pointerenter',onProjectOver,true);
-          document.addEventListener('mouseenter',onProjectOver,true);
-          document.addEventListener('mouseover',onProjectOver,true);
-          document.addEventListener('pointerout',onProjectOut,true);
-          document.addEventListener('mouseout',onProjectOut,true);
-          document.addEventListener('focusin',onProjectOver,true);
-          document.addEventListener('focusout',onProjectOut,true);
-          document.addEventListener('scroll',clearHover,true);
-          window.addEventListener('resize',clearHover);
-          // Match the host toolbar action, not project-row or dialog buttons.
-          function addWorkspaceButton(target) {
-            if (!(target instanceof Element)) return null;
-            return target.closest('button[aria-label="添加工作区"],button[aria-label="Add workspace"]');
+          if (event.button === 0 && menuButtonRow(event.target)) event.stopPropagation();
+        }
+        function onMenuClick(event) {
+          if (addWorkspaceButton(event.target)) {
+            event.preventDefault();
+            event.stopPropagation();
+            publishTree({ manage: true, add: true, sequence: ++requestSequence });
+            return;
           }
-          function menuButtonRow(target) {
-            if (!(target instanceof Element) || target.closest('[data-row-key^="session:"]')) return null;
-            const button = target.closest('button');
-            const row = button?.closest('[data-row-key^="workspace:"]');
-            return row && row.querySelector('button:not(.dpm-sidebar-color)') === button ? row : null;
+          const row = menuButtonRow(event.target);
+          if (!row) return;
+          showTreeMenu(event, row, true);
+        }
+        function showTreeMenu(event, row, ellipsis = false) {
+          const id = row.getAttribute("data-row-key").slice("workspace:".length);
+          const workspace = ctx.workspaces.list.getSnapshot().items.find((item) => item.workspaceId === id);
+          if (!workspace) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const nativeMenu = workspaceMenuButton(row);
+          const rect = (ellipsis ? nativeMenu : row).getBoundingClientRect();
+          const displayTitle = row.querySelector('[class*="_projectText"] [class*="_title"]')?.textContent?.trim() || workspace.title;
+          publishTree({
+            workspace,
+            displayTitle,
+            sequence: ++requestSequence,
+            trigger: row,
+            ellipsis,
+            nativeMenu,
+            x: ellipsis ? rect.left : event.clientX || rect.left + 20,
+            y: ellipsis ? rect.bottom : event.clientY || rect.bottom
+          });
+        }
+        function onContextMenu(event) {
+          if (!(event.target instanceof Element)) return;
+          if (event.target.closest('[data-row-key^="session:"]')) return;
+          const row = event.target.closest('[data-row-key^="workspace:"]');
+          if (!row) return;
+          showTreeMenu(event, row);
+        }
+        function onKeyboard(event) {
+          if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
+          onContextMenu(event);
+        }
+        document.addEventListener("contextmenu", onContextMenu, true);
+        document.addEventListener("keydown", onKeyboard, true);
+        document.addEventListener("pointerdown", onMenuPointer, true);
+        document.addEventListener("click", onMenuClick, true);
+        return () => {
+          observer.disconnect();
+          refreshNativeCards = () => {
+          };
+          for (const [node, previous] of hiddenNativeCards) node.style.setProperty("display", previous.display, previous.priority);
+          hiddenNativeCards.clear();
+          document.removeEventListener("pointerover", onProjectOver, true);
+          document.removeEventListener("pointerenter", onProjectOver, true);
+          document.removeEventListener("mouseenter", onProjectOver, true);
+          document.removeEventListener("mouseover", onProjectOver, true);
+          document.removeEventListener("pointerout", onProjectOut, true);
+          document.removeEventListener("mouseout", onProjectOut, true);
+          document.removeEventListener("focusin", onProjectOver, true);
+          document.removeEventListener("focusout", onProjectOut, true);
+          document.removeEventListener("scroll", clearHover, true);
+          window.removeEventListener("resize", clearHover);
+          document.removeEventListener("contextmenu", onContextMenu, true);
+          document.removeEventListener("keydown", onKeyboard, true);
+          document.removeEventListener("pointerdown", onMenuPointer, true);
+          document.removeEventListener("click", onMenuClick, true);
+          publishTree(null);
+        };
+      });
+      const directoryCache = /* @__PURE__ */ new Map(), directoryEpochs = /* @__PURE__ */ new Map(), directoryListeners = /* @__PURE__ */ new Set();
+      let directoryVersion = 0, directoryRequest = null;
+      const directorySource = { subscribe(fn) {
+        directoryListeners.add(fn);
+        return () => directoryListeners.delete(fn);
+      }, getSnapshot: () => directoryVersion };
+      function publishDirectory() {
+        directoryVersion++;
+        for (const fn of directoryListeners) fn();
+      }
+      function openSessionDirectory(sessionId, trigger) {
+        if (!sessionId) return;
+        const sessions = ctx.sessions.list.getSnapshot().byId;
+        if (!(sessions[sessionId]?.retainedBy?.mainView > 0)) ctx.uiWorkspace.openSession(sessionId);
+        directoryRequest = { sessionId, trigger };
+        publishDirectory();
+      }
+      async function call(sessionId, args) {
+        const directoryRead = sessionId && ["list", "get_session_directory", "set_session_directory"].includes(args.action);
+        const directoryEpoch = directoryRead ? (directoryEpochs.get(sessionId) || 0) + 1 : 0;
+        if (directoryRead) directoryEpochs.set(sessionId, directoryEpoch);
+        const base = new URL(document.baseURI);
+        base.search = "";
+        base.hash = "";
+        if (!base.pathname.endsWith("/")) base.pathname += "/";
+        const response = await fetch(new URL("api/dsh-workdock", base), {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sessionId, args })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.ok) throw new Error(result.error || t2("conflict"));
+        const value = result.value;
+        if (sessionId && value.sessionDirectory && (directoryEpochs.get(sessionId) === directoryEpoch || args.action === "set_session_directory")) {
+          if (args.action === "set_session_directory") directoryEpochs.set(sessionId, (directoryEpochs.get(sessionId) || 0) + 1);
+          directoryCache.set(sessionId, value.sessionDirectory);
+          publishDirectory();
+        }
+        if (["list", "save", "bind"].includes(args.action)) updateWarnings(value.syncWarnings || []);
+        if (args.action === "list") projectCache = value.projects;
+        if (args.action === "list" || args.action === "set_color") {
+          colorCache = value.colors || {};
+          colorVersion++;
+          for (const fn of colorListeners) fn();
+        } else if (args.action === "save" && value.project) projectCache = [...projectCache.filter((p) => p.id !== value.project.id), value.project];
+        else if (args.action === "remove") projectCache = projectCache.filter((p) => p.id !== args.id);
+        if (args.action === "remove") {
+          delete colorCache["project:".concat(args.id)];
+          colorVersion++;
+          for (const fn of colorListeners) fn();
+        }
+        if (["save", "bind", "remove"].includes(args.action)) {
+          projectVersion++;
+          for (const fn of projectListeners) fn();
+        }
+        refreshNativeCards();
+        if (hover) {
+          const project = matchingProject(hover.workspace);
+          publishHover(project ? { ...hover, project } : null);
+        }
+        return value;
+      }
+      let favorites = [], favoriteVersion = 0, favoriteLoad = null, favoriteLoaded = false;
+      const favoriteListeners = /* @__PURE__ */ new Set();
+      const favoriteSource = { subscribe(fn) {
+        favoriteListeners.add(fn);
+        return () => favoriteListeners.delete(fn);
+      }, getSnapshot: () => favoriteVersion };
+      function publishFavorites() {
+        favoriteVersion++;
+        for (const fn of favoriteListeners) fn();
+      }
+      async function loadFavorites(force = false) {
+        if (favoriteLoad) return favoriteLoad;
+        if (favoriteLoaded && !force) return favorites;
+        favoriteLoad = call(void 0, { action: "favorite_list" }).then((value) => {
+          favorites = value.favorites;
+          favoriteLoaded = true;
+          publishFavorites();
+          return favorites;
+        }).finally(() => {
+          favoriteLoad = null;
+        });
+        return favoriteLoad;
+      }
+      function adoptFavorite(value) {
+        favorites = [value, ...favorites.filter((item) => item.id !== value.id)];
+        publishFavorites();
+      }
+      function forgetFavorite(id) {
+        favorites = favorites.filter((item) => item.id !== id);
+        publishFavorites();
+      }
+      function Star({ filled }) {
+        return h2("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: filled ? "currentColor" : "none", stroke: "currentColor", strokeWidth: 1.6, "aria-hidden": true }, h2("path", { d: "m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9Z" }));
+      }
+      function SaveReply({ sessionId, messageId, useChat }) {
+        const tail = useChat((snapshot) => snapshot.nodes.values().find((node) => node.kind === "turn-tail" && node.data.closing?.finalNode.messageId === messageId));
+        const user = useChat((snapshot) => {
+          if (!tail) return;
+          for (const key of snapshot.locations.getTurn(tail.data.turn)) {
+            const node = snapshot.nodes.get(key);
+            if (node?.kind === "user") return node;
           }
-          function onMenuPointer(event) {
-            if (event.button === 0 && addWorkspaceButton(event.target)) { event.stopPropagation(); return; }
-            if (event.button === 0 && menuButtonRow(event.target)) event.stopPropagation();
-          }
-          function onMenuClick(event) {
-            if (addWorkspaceButton(event.target)) {
-              event.preventDefault(); event.stopPropagation();
-              publishTree({ manage: true, add: true, sequence: ++requestSequence });
+        });
+        useSyncExternalStore(favoriteSource.subscribe, favoriteSource.getSnapshot);
+        const [busy, setBusy] = useState(false), [loaded, setLoaded] = useState(false), [error, setError] = useState("");
+        const lock = useRef2(false);
+        useEffect(() => {
+          let live = true;
+          loadFavorites(true).then(() => {
+            if (live) setLoaded(true);
+          }).catch((e2) => {
+            if (live) setError(e2.message);
+          });
+          return () => {
+            live = false;
+          };
+        }, [sessionId]);
+        const closing = tail?.data.closing, content = (closing?.blocks ?? []).filter((block) => block.kind === "text").map((block) => block.text).join("");
+        const sourceKey = "message:" + messageId, saved = favorites.find((item) => item.sessionId === sessionId && item.sourceKey === sourceKey);
+        const label = t2(saved ? "unfavorite" : "favorite");
+        async function toggle() {
+          if (lock.current) return;
+          lock.current = true;
+          setBusy(true);
+          setError("");
+          try {
+            if (!loaded) {
+              await loadFavorites(true);
+              setLoaded(true);
+              setError("");
               return;
             }
-            const row = menuButtonRow(event.target);
-            if (!row) return;
-            showTreeMenu(event, row, true);
-          }
-          function showTreeMenu(event, row, ellipsis = false) {
-            const id = row.getAttribute('data-row-key').slice('workspace:'.length);
-            const workspace = ctx.workspaces.list.getSnapshot().items.find(item => item.workspaceId === id);
-            if (!workspace) return;
-            event.preventDefault(); event.stopPropagation();
-            const rect = (ellipsis ? row.querySelector('button') : row).getBoundingClientRect();
-            const displayTitle=row.querySelector('[class*="_projectText"] [class*="_title"]')?.textContent?.trim()||workspace.title;
-            publishTree({ workspace, displayTitle, sequence: ++requestSequence, trigger: row, ellipsis,
-              nativeMenu: row.querySelector('button:not(.dpm-sidebar-color)'),
-              x: ellipsis ? rect.left : event.clientX || rect.left + 20,
-              y: ellipsis ? rect.bottom : event.clientY || rect.bottom });
-          }
-          function onContextMenu(event) {
-            if (!(event.target instanceof Element)) return;
-            if (event.target.closest('[data-row-key^="session:"]')) return;
-            const row = event.target.closest('[data-row-key^="workspace:"]');
-            if (!row) return;
-            showTreeMenu(event, row);
-          }
-          function onKeyboard(event) {
-            if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
-            onContextMenu(event);
-          }
-          document.addEventListener('contextmenu', onContextMenu, true);
-          document.addEventListener('keydown', onKeyboard, true);
-          document.addEventListener('pointerdown', onMenuPointer, true);
-          document.addEventListener('click', onMenuClick, true);
-          return () => {
-            observer.disconnect();refreshNativeCards=()=>{};
-            for(const [node,previous]of hiddenNativeCards)node.style.setProperty('display',previous.display,previous.priority);
-            hiddenNativeCards.clear();
-            document.removeEventListener('pointerover',onProjectOver,true);
-            document.removeEventListener('pointerenter',onProjectOver,true);
-            document.removeEventListener('mouseenter',onProjectOver,true);
-            document.removeEventListener('mouseover',onProjectOver,true);
-            document.removeEventListener('pointerout',onProjectOut,true);
-            document.removeEventListener('mouseout',onProjectOut,true);
-            document.removeEventListener('focusin',onProjectOver,true);
-            document.removeEventListener('focusout',onProjectOut,true);
-            document.removeEventListener('scroll',clearHover,true);
-            window.removeEventListener('resize',clearHover);
-            document.removeEventListener('contextmenu', onContextMenu, true);
-            document.removeEventListener('keydown', onKeyboard, true);
-            document.removeEventListener('pointerdown', onMenuPointer, true);
-            document.removeEventListener('click', onMenuClick, true);
-            publishTree(null);
-          };
-        });
-        const directoryCache=new Map(),directoryEpochs=new Map(),directoryListeners=new Set();
-        let directoryVersion=0,directoryRequest=null;
-        const directorySource={subscribe(fn){directoryListeners.add(fn);return()=>directoryListeners.delete(fn);},getSnapshot:()=>directoryVersion};
-        function publishDirectory(){directoryVersion++;for(const fn of directoryListeners)fn();}
-        function openSessionDirectory(sessionId,trigger){
-          if(!sessionId)return;
-          const sessions=ctx.sessions.list.getSnapshot().byId;
-          if(!(sessions[sessionId]?.retainedBy?.mainView>0))ctx.uiWorkspace.openSession(sessionId);
-          directoryRequest={sessionId,trigger};publishDirectory();
-        }
-        async function call(sessionId, args) {
-          const directoryRead=sessionId&&['list','get_session_directory','set_session_directory'].includes(args.action);
-          const directoryEpoch=directoryRead?(directoryEpochs.get(sessionId)||0)+1:0;
-          if(directoryRead)directoryEpochs.set(sessionId,directoryEpoch);
-          // Resolve relative to the page so Desktop's dsh-app protocol forwarding
-          // and web deployments under a reverse-proxy directory both work.
-          const base=new URL(document.baseURI);base.search='';base.hash='';
-          if(!base.pathname.endsWith('/'))base.pathname+='/';
-          const response=await fetch(new URL('api/dsh-workdock',base),{
-            method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},
-            body:JSON.stringify({sessionId,args}),
-          });
-          const result=await response.json();
-          if(!response.ok||!result.ok)throw new Error(result.error||t('conflict'));
-          const value=result.value;
-          if(sessionId&&value.sessionDirectory&&(directoryEpochs.get(sessionId)===directoryEpoch||args.action==='set_session_directory')){
-            if(args.action==='set_session_directory')directoryEpochs.set(sessionId,(directoryEpochs.get(sessionId)||0)+1);
-            directoryCache.set(sessionId,value.sessionDirectory);publishDirectory();
-          }
-          if(['list','save','bind'].includes(args.action))updateWarnings(value.syncWarnings||[]);
-          if(args.action==='list')projectCache=value.projects;
-          if(args.action==='list'||args.action==='set_color') {colorCache=value.colors||{};colorVersion++;for(const fn of colorListeners)fn();}
-          else if(args.action==='save'&&value.project)projectCache=[...projectCache.filter(p=>p.id!==value.project.id),value.project];
-          else if(args.action==='remove')projectCache=projectCache.filter(p=>p.id!==args.id);
-          if(args.action==='remove'){delete colorCache[`project:${args.id}`];colorVersion++;for(const fn of colorListeners)fn();}
-          if(['save','bind','remove'].includes(args.action)){projectVersion++;for(const fn of projectListeners)fn();}
-          refreshNativeCards();
-          if(hover){const project=matchingProject(hover.workspace);publishHover(project?{...hover,project}:null);}
-          return value;
-        }
-        // Durable snapshots live on the owner-authenticated Host, never in localStorage.
-        let favorites=[],favoriteVersion=0,favoriteLoad=null,favoriteLoaded=false;
-        const favoriteListeners=new Set();
-        const favoriteSource={subscribe(fn){favoriteListeners.add(fn);return()=>favoriteListeners.delete(fn);},getSnapshot:()=>favoriteVersion};
-        function publishFavorites(){favoriteVersion++;for(const fn of favoriteListeners)fn();}
-        async function loadFavorites(force=false){
-          if(favoriteLoad)return favoriteLoad;
-          if(favoriteLoaded&&!force)return favorites;
-          favoriteLoad=call(undefined,{action:'favorite_list'}).then(value=>{favorites=value.favorites;favoriteLoaded=true;publishFavorites();return favorites;}).finally(()=>{favoriteLoad=null;});
-          return favoriteLoad;
-        }
-        function adoptFavorite(value){favorites=[value,...favorites.filter(item=>item.id!==value.id)];publishFavorites();}
-        function forgetFavorite(id){favorites=favorites.filter(item=>item.id!==id);publishFavorites();}
-        const emptyChatSource={subscribe:()=>()=>{},getSnapshot:()=>null};
-        function replySource(sessionId){try{return ctx.uiConversation?.binding(sessionId).target('chat')??emptyChatSource;}catch{return emptyChatSource;}}
-        function Star({filled}){return h('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:filled?'currentColor':'none',stroke:'currentColor',strokeWidth:1.6,'aria-hidden':true},h('path',{d:'m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9Z'}));}
-        function SaveReply({sessionId,messageId,chatSource=emptyChatSource}){
-          const snapshot=useSyncExternalStore(chatSource.subscribe,chatSource.getSnapshot);
-          useSyncExternalStore(favoriteSource.subscribe,favoriteSource.getSnapshot);
-          const [busy,setBusy]=useState(false),[loaded,setLoaded]=useState(false),[error,setError]=useState('');const lock=useRef(false);
-          useEffect(()=>{let live=true;loadFavorites(true).then(()=>{if(live)setLoaded(true);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[sessionId]);
-          const nodes=snapshot?.nodes?[...snapshot.nodes.values()]:[];
-          const tail=nodes.find(node=>node.kind==='turn-tail'&&String(node.data.closing?.finalNode.messageId)===String(messageId));
-          const closing=tail?.data.closing,content=(closing?.blocks??[]).filter(block=>block.kind==='text').map(block=>block.text).join('');
-          const sourceKey='message:'+messageId,saved=favorites.find(item=>item.sessionId===sessionId&&item.sourceKey===sourceKey);
-          const label=t(saved?'unfavorite':'favorite');
-          async function toggle(){
-            if(lock.current)return;lock.current=true;setBusy(true);setError('');
-            try{
-              if(!loaded){await loadFavorites(true);setLoaded(true);setError('');return;}
-              if(saved){await call(undefined,{action:'favorite_remove',id:saved.id,revision:saved.revision});forgetFavorite(saved.id);announce(t('favoriteRemoved'));}
-              else{
-                const user=nodes.find(node=>node.kind==='user'&&(node.location?.turn?.turn===tail.data.turn));
-                const question=(user?.data.content??[]).filter(block=>block.type==='text').map(block=>block.text).join('');
-                const title=(question.trim().split('\n')[0]||content.trim().split('\n')[0]).slice(0,500);
-                const sessionTitle=ctx.sessions.list.getSnapshot().byId[sessionId]?.displayTitle??'';
-                const value=await call(sessionId,{action:'favorite_save',sourceKey,turn:tail.data.turn,seq:tail.data.seq,content,title,sessionTitle});adoptFavorite(value.favorite);announce(t('favoriteSaved'));
-              }
-            }catch(e){setError(e.message);announce(e.message,true);}finally{lock.current=false;setBusy(false);}
-          }
-          // assistant-actions is only created by the Host for a closed reply. No
-          // DOM text scraping: retain the authored Markdown, not copy-button labels.
-          return h(React.Fragment,null,h('style',null,favoriteCss),h('button',{type:'button',className:'dpm-favorite-button','aria-label':!loaded&&error?t('favoriteReload'):label,'aria-pressed':Boolean(saved),title:error||(!closing?t('favoritePending'):label),disabled:busy||(!error&&(!loaded||!content.trim())),onClick:toggle},h(Star,{filled:Boolean(saved)})));
-        }
-        let stopFavoriteJump=()=>{},favoriteJumpEpoch=0;
-        ctx.effect(()=>()=>{favoriteJumpEpoch++;stopFavoriteJump();});
-        async function goToFavorite(item){
-          const token=++favoriteJumpEpoch;stopFavoriteJump();
-          let reference;
-          try{
-            reference=ctx.sessions.retain(item.sessionId,{source:'mainView'});await reference.ready;
-            if(token!==favoriteJumpEpoch)return;
-            if(item.seq!==undefined)await ctx.sessions.binding(item.sessionId).session.loadThrough(item.seq);
-            if(token!==favoriteJumpEpoch)return;
-            changeHiddenTurns(item.sessionId,item.turn,false);
-            ctx.layout.selectPanel(null);ctx.uiWorkspace.openSession(item.sessionId);
-            let timer,highlightTimer,highlight,stopped=false;
-            const observer=new MutationObserver(find);
-            function cleanup(){stopped=true;observer.disconnect();clearTimeout(timer);clearTimeout(highlightTimer);highlight?.classList.remove('dpm-favorite-highlight');}
-            function find(){
-              if(stopped)return;
-              const occurrence=[...document.querySelectorAll('[data-conversation-session][data-conversation-region="chat"]')].find(node=>node.getAttribute('data-conversation-session')===item.sessionId);
-              const node=occurrence&&[...occurrence.querySelectorAll('[data-chat-turn][data-chat-flow-key]')].find(node=>node.getAttribute('data-chat-turn')===String(item.turn)&&node.closest('[data-conversation-session]')===occurrence);
-              if(!node)return;
-              observer.disconnect();clearTimeout(timer);highlight=node;node.scrollIntoView?.({block:'center',behavior:'instant'});node.classList.add('dpm-favorite-highlight');highlightTimer=setTimeout(cleanup,2400);
+            if (saved) {
+              await call(void 0, { action: "favorite_remove", id: saved.id, revision: saved.revision });
+              forgetFavorite(saved.id);
+              announce(t2("favoriteRemoved"));
+            } else {
+              const question = (user?.data.content ?? []).filter((block) => block.type === "text").map((block) => block.text).join("");
+              const title = (question.trim().split("\n")[0] || content.trim().split("\n")[0]).slice(0, 500);
+              const sessionTitle = ctx.sessions.list.getSnapshot().byId[sessionId]?.displayTitle ?? "";
+              const value = await call(sessionId, { action: "favorite_save", sourceKey, turn: tail.data.turn, seq: tail.data.seq, content, title, sessionTitle });
+              adoptFavorite(value.favorite);
+              announce(t2("favoriteSaved"));
             }
-            observer.observe(document.body,{childList:true,subtree:true});timer=setTimeout(()=>{cleanup();announce(t('favoriteMissing'),true);},6000);stopFavoriteJump=cleanup;find();
-          }catch(e){if(token===favoriteJumpEpoch)announce(t('favoriteMissing')+' '+e.message,true);}finally{reference?.release();}
+          } catch (e2) {
+            setError(e2.message);
+            announce(e2.message, true);
+          } finally {
+            lock.current = false;
+            setBusy(false);
+          }
         }
-        function FavoritesPanel({projects,activeProjectId,onGuard}){
-          useSyncExternalStore(favoriteSource.subscribe,favoriteSource.getSnapshot);
-          const [filter,setFilter]=useState(activeProjectId||'*'),[search,setSearch]=useState(''),[selected,setSelected]=useState(null),[draft,setDraft]=useState(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
-          const lock=useRef(false),epoch=useRef(0);
-          const item=favorites.find(value=>value.id===selected),dirty=Boolean(item&&draft&&(draft.title!==item.title||draft.note!==item.note));
-          const dirtyRef=useRef(false);dirtyRef.current=dirty;
-          useEffect(()=>{onGuard(()=>!lock.current&&(!dirtyRef.current||window.confirm(t('favoriteDiscard'))));return()=>onGuard(null);},[]);
-          useEffect(()=>{if(!dirty)return;const unload=e=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',unload);return()=>window.removeEventListener('beforeunload',unload);},[dirty]);
-          async function reload(){const token=++epoch.current;setLoading(true);setError('');try{await loadFavorites(true);}catch(e){if(token===epoch.current)setError(e.message);}finally{if(token===epoch.current)setLoading(false);}}
-          useEffect(()=>{reload();return()=>{epoch.current++;};},[]);
-          const query=search.trim().toLowerCase();
-          const visible=favorites.filter(value=>(filter==='*'||(value.projectId??'')===filter)&&[value.title,value.note,value.content,value.sessionTitle].some(text=>text.toLowerCase().includes(query))).sort((a,b)=>b.createdAt-a.createdAt||a.id.localeCompare(b.id));
-          function choose(next){if(lock.current||dirty&&!window.confirm(t('favoriteDiscard')))return;setSelected(next?.id??null);setDraft(next?{title:next.title,note:next.note}:null);setError('');}
-          const known=new Map(projects.map(project=>[project.id,project.title]));for(const value of favorites)if(value.projectId&&!known.has(value.projectId))known.set(value.projectId,value.projectTitle);
-          function snippet(value){const at=query?value.content.toLowerCase().indexOf(query):-1;return (at>30?'…':'')+value.content.slice(Math.max(0,at-30),Math.max(0,at-30)+160);}
-          async function mutate(remove=false){
-            if(lock.current||!item)return;lock.current=true;setBusy(true);setError('');
-            try{if(remove){await call(undefined,{action:'favorite_remove',id:item.id,revision:item.revision});forgetFavorite(item.id);setSelected(null);setDraft(null);announce(t('favoriteRemoved'));}
-              else{const value=await call(undefined,{action:'favorite_update',id:item.id,revision:item.revision,...draft});adoptFavorite(value.favorite);setDraft({title:value.favorite.title,note:value.favorite.note});announce(t('favoriteUpdated'));}}
-            catch(e){setError(e.message);}finally{lock.current=false;setBusy(false);}
-          }
-          const MarkdownText=require('@deepseek-ai/dsh-client-ui-primitives').MarkdownText;
-          const button=(text,onClick,props={})=>h('button',{type:'button',disabled:busy,onClick,...props},text);
-          return h('div',{className:'dpm-favorites'},h('div',{className:'dpm-page-toolbar'},h('input',{type:'search',value:search,'aria-label':t('favoriteSearch'),placeholder:t('favoriteSearch'),onChange:e=>setSearch(e.target.value)}),h('select',{'aria-label':t('favoriteProject'),value:filter,onChange:e=>{if(dirty&&!window.confirm(t('favoriteDiscard')))return;setFilter(e.target.value);setSelected(null);setDraft(null);}},h('option',{value:'*'},t('favoriteAll')),h('option',{value:''},t('favoriteUnassigned')),[...known].map(([id,title])=>h('option',{key:id,value:id},title))),button(t('reload'),()=>{if(dirty&&!window.confirm(t('favoriteDiscard')))return;setSelected(null);setDraft(null);reload();})),
-            error&&h('div',{className:'dpm-error',role:'alert'},error),loading&&h('p',{role:'status'},t('favoriteLoading')),
-            h('div',{className:'dpm-favorite-columns'},h('div',{className:'dpm-favorite-list','aria-label':t('favorites')},visible.map(value=>h('button',{type:'button',key:value.id,className:'dpm-favorite-item','aria-current':value.id===selected,disabled:busy,onClick:()=>choose(value)},h('strong',null,value.title),h('span',{className:'dpm-favorite-meta'},(known.get(value.projectId)||value.projectTitle||t('favoriteUnassigned'))+' / '+value.sessionTitle),h('span',{className:'dpm-favorite-meta'},new Date(value.createdAt).toLocaleString()),h('span',{className:'dpm-favorite-snippet'},snippet(value)))),!loading&&!visible.length&&h('p',{role:'status'},t(query||filter!=='*'?'favoriteNoResults':'favoriteEmpty'))),
-            h('section',{className:'dpm-favorite-detail','aria-label':t('favoriteSelect')},item&&draft?h(React.Fragment,null,
-              h('label',{className:'dpm-label',htmlFor:'dpm-favorite-title'},t('favoriteTitle')),h('input',{id:'dpm-favorite-title',value:draft.title,maxLength:500,disabled:busy,onChange:e=>setDraft({...draft,title:e.target.value})}),h('p',null,(known.get(item.projectId)||item.projectTitle||t('favoriteUnassigned'))+' / '+item.sessionTitle),
-              h('div',{className:'dpm-row'},button(t('favoriteSource'),()=>{if(!dirty||window.confirm(t('favoriteDiscard')))goToFavorite(item);}),button(t('favoriteCopy'),async()=>{try{if(!navigator.clipboard?.writeText)throw Error(t('clipboardUnavailable'));await navigator.clipboard.writeText(item.content);announce(t('favoriteCopied'));}catch(e){setError(e.message);}}),button(t('unfavorite'),()=>mutate(true),{className:'dpm-danger'})),h('p',null,t('favoriteSnapshot')),
-              h('div',{className:'dpm-favorite-content'},MarkdownText?h(MarkdownText,{text:item.content,streaming:false,labels:{code:{copyLabel:t('favoriteCopy'),copiedLabel:t('favoriteCopied'),toolbarLabels:{codeLabel:t('favoriteCode'),wrapLabel:t('favoriteWrap'),unwrapLabel:t('favoriteUnwrap')}},footnotes:t('favoriteFootnotes')}}):h('pre',null,item.content)),h('label',{className:'dpm-label',htmlFor:'dpm-favorite-note'},t('favoriteNote')),h('textarea',{id:'dpm-favorite-note',value:draft.note,maxLength:32768,disabled:busy,onChange:e=>setDraft({...draft,note:e.target.value})}),h('div',{className:'dpm-foot'},button(t('cancel'),()=>choose(item),{disabled:busy||!dirty}),button(t('save'),()=>mutate(),{disabled:busy||!dirty||!draft.title.trim(),className:'dpm-save'}))):h('p',null,t('favoriteSelect')))));
-        }
-        function SessionDirectoryButton({sessionId}){
-          useSyncExternalStore(directorySource.subscribe,directorySource.getSnapshot);
-          const version=useSyncExternalStore(projectSource.subscribe,projectSource.getSnapshot);
-          const [error,setError]=useState('');
-          useEffect(()=>{
-            let alive=true;
-            const refresh=()=>{if(sessionId)call(sessionId,{action:'get_session_directory'}).then(()=>{if(alive)setError('');}).catch(e=>{if(alive)setError(e.message);});};
-            refresh();window.addEventListener('focus',refresh);
-            return()=>{alive=false;window.removeEventListener('focus',refresh);};
-          },[sessionId,version]);
-          const info=directoryCache.get(sessionId),source=info?.source==='session'?'directoryCustom':info?.source==='project'?'directoryFollow':'directoryInitial';
-          const title=t('sessionDirectory')+'\n'+(error||info?.validationError||(!info?t('directoryLoading'):(info.effectivePath||'—')+'\n'+t('directorySource')+': '+t(source)));
-          return h('button',{type:'button',className:'dpm-directory-button',disabled:!sessionId,title,'aria-label':t('sessionDirectory'),'aria-haspopup':'dialog','data-override':info?.source==='session',onClick:e=>openSessionDirectory(sessionId,e.currentTarget)},h(FolderIcon));
-        }
-        function SessionDirectoryOverlay(){
-          useSyncExternalStore(directorySource.subscribe,directorySource.getSnapshot);
-          const request=directoryRequest,dialog=useRef(null),current=useRef(request),lock=useRef(false);current.current=request;
-          const [info,setInfo]=useState(null),[path,setPath]=useState(null),[mode,setMode]=useState('follow'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
-          const dirty=Boolean(info)&&((mode==='custom'?path:null)!==info.path);
-          const close=()=>{
-            if(lock.current)return;
-            directoryRequest=null;publishDirectory();request?.trigger?.focus({preventScroll:true});
-          };
-          async function load(target=request){
-            if(!target||lock.current)return;
-            lock.current=true;setLoading(true);setError('');
-            try{
-              const value=await call(target.sessionId,{action:'get_session_directory'});
-              if(current.current!==target)return;
-              if(!value.sessionDirectory)throw new Error(t('needSession'));
-              setInfo(value.sessionDirectory);setPath(value.sessionDirectory.path);setMode(value.sessionDirectory.path?'custom':'follow');setError(value.sessionDirectory.validationError||'');
-            }catch(e){if(current.current===target)setError(e.message);}
-            finally{if(current.current===target){lock.current=false;setLoading(false);}}
-          }
-          useEffect(()=>{
-            current.current=request;setInfo(null);setPath(null);setMode('follow');setError('');setBusy(false);setLoading(false);lock.current=false;
-            if(request){load(request);dialog.current?.focus();}
-            return()=>{current.current=null;};
-          },[request]);
-          useEffect(()=>{
-            if(!request||!dirty)return;
-            const unload=e=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',unload);return()=>window.removeEventListener('beforeunload',unload);
-          },[request,dirty]);
-          async function pick(){
-            if(lock.current)return;
-            const target=request;lock.current=true;setBusy(true);setError('');
-            try{const response=await ctx.remote.directoryPicker.pick();if(!response.ok)throw new Error(response.error.message);if(current.current===target&&response.value?.trim()){setPath(response.value.trim());setMode('custom');}}
-            catch(e){if(current.current===target)setError(e.message);}
-            finally{if(current.current===target){lock.current=false;setBusy(false);}}
-          }
-          async function save(follow=false){
-            if(lock.current||!info||(!follow&&mode==='custom'&&!path))return;
-            const target=request;lock.current=true;setBusy(true);setError('');
-            try{
-              await call(target.sessionId,{action:'set_session_directory',path:follow||mode==='follow'?null:path,directoryRevision:info.revision});
-              if(current.current===target){lock.current=false;close();announce(t('directorySaved'));}
-            }catch(e){if(current.current===target)setError(e.message);}
-            finally{if(current.current===target){lock.current=false;setBusy(false);}}
-          }
-          function keyboard(e){
-            if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}
-            if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();if(dirty)save();}
-            if(e.key==='Tab'){
-              const nodes=[...dialog.current.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)')];
-              if(!nodes.length){e.preventDefault();return;}
-              const first=nodes[0],last=nodes[nodes.length-1];
-              if(e.shiftKey&&(document.activeElement===first||document.activeElement===dialog.current)){e.preventDefault();last.focus();}
-              else if(!e.shiftKey&&(document.activeElement===last||document.activeElement===dialog.current)){e.preventDefault();first.focus();}
-            }
-          }
-          if(!request)return null;
-          const disabled=busy||loading,folders=info?.folders||[];
-          const button=(label,onClick,props={})=>h('button',{type:'button',disabled,onClick,...props},label);
-          return h('div',{className:'dpm'},h('style',null,css),h('div',{className:'dpm-backdrop',onClick:e=>{if(e.target===e.currentTarget)close();}},h('section',{className:'dpm-dialog dpm-edit',ref:dialog,role:'dialog','aria-modal':true,'aria-label':t('sessionDirectory'),'aria-busy':disabled,tabIndex:-1,onKeyDown:keyboard},
-            h('div',{className:'dpm-head'},h('h2',null,t('sessionDirectory')),button('×',()=>close(),{'aria-label':t('close')})),
-            loading&&h('p',{role:'status'},t('directoryLoading')),
-            info&&h(React.Fragment,null,
-              h('div',{className:'dpm-directory-summary'},t('directoryCurrent'),h('strong',{className:'dpm-directory-path'},info.effectivePath||'—'),t('directorySource')+': '+t(info.source==='session'?'directoryCustom':info.source==='project'?'directoryFollow':'directoryInitial')),
-              h('label',{className:'dpm-directory-mode'},h('input',{type:'radio',name:'dpm-directory-mode',value:'follow',checked:mode==='follow',disabled,onChange:()=>setMode('follow')}),t('directoryFollow')),
-              h('div',{className:'dpm-path'},info.projectPrimary||t('directoryInitial')),
-              h('label',{className:'dpm-directory-mode'},h('input',{type:'radio',name:'dpm-directory-mode',value:'custom',checked:mode==='custom',disabled,onChange:()=>{setMode('custom');if(!path)setPath(info.effectivePath||folders[0]||null);}}),t('directoryCustom')),
-              mode==='custom'&&h('div',null,
-                folders.length>0&&h('select',{className:'dpm-directory-folders','aria-label':t('directoryCustom'),disabled,value:folders.includes(path)?path:'',onChange:e=>setPath(e.target.value||null)},h('option',{value:'',disabled:true},t('directoryChoose')),folders.map(folder=>h('option',{key:folder,value:folder},folder))),
-                h('div',{className:'dpm-directory-selected'},path||t('directoryPick')),button(t('directoryChoose'),pick),
-                path&&!folders.includes(path)&&h('p',{className:'dpm-directory-note'},t('directoryOutside'))),
-              h('p',{className:'dpm-directory-note'},t('directoryNote'))),
-            error&&h('div',{className:'dpm-error',role:'alert'},error),
-            h('div',{className:'dpm-foot'},
-              info?.path&&button(t('directoryRestore'),()=>save(true),{className:'dpm-directory-restore'}),
-              error&&button(t('directoryRetry'),()=>load()),button(t('cancel'),()=>close(),{className:'dpm-cancel'}),
-              button(t('save'),()=>save(),{className:'dpm-save',disabled:disabled||!info||!dirty||(mode==='custom'&&!path)})))));
-        }
-        const PAGE_ID = 'dsh-workdock-projects';
-        // This is a native main-panel switch: the sidebar and existing chat stay
-        // 原生树会虚拟化和重绘；仅管理自己注入的按钮，不替换状态图标。
-        ctx.effect(()=>{
-          const mounted=new Map();
-          const clearLabel=row=>{row.removeAttribute('data-dpm-label-color');row.style.removeProperty('--dpm-label-color');};
-          const style=document.createElement('style');style.textContent=colorCss;document.head.append(style);
-          const sync=()=>{
-            for(const [row,button] of mounted)if(!row.isConnected){clearLabel(row);button.remove();mounted.delete(row);}
-            const workspaces=ctx.workspaces.list.getSnapshot().items;
-            for(const row of document.querySelectorAll('[data-row-key^="workspace:"],[data-row-key^="session:"]')){
-              const key=row.getAttribute('data-row-key'),isSession=key.startsWith('session:');
-              const workspace=isSession?null:workspaces.find(w=>w.workspaceId===key.slice(10));
-              if(!isSession&&!workspace){clearLabel(row);mounted.get(row)?.remove();mounted.delete(row);continue;}
-              const target=isSession?{target:'session',id:key.slice(8)}:workspaceColorTarget(workspace);
-              let button=mounted.get(row);
-              if(!button){
-                button=document.createElement('button');button.type='button';button.className='dpm-sidebar-color';
-                button.setAttribute('aria-haspopup','menu');
-                const dot=document.createElement('span');dot.className='dpm-color-dot';dot.setAttribute('aria-hidden','true');button.append(dot);
-                button.addEventListener('pointerdown',e=>e.stopPropagation());
-                button.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openColor(button.colorTarget,button);});
-                mounted.set(row,button);
-              }
-              button.colorTarget=target;
-              const color=colorFor(target),label=t('colorLabel')+': '+(isHexColor(color)?color:t(color||'colorNone'));
-              if(color){row.dataset.dpmLabelColor=color;row.style.setProperty('--dpm-label-color',colorValue(color));}
-              else clearLabel(row);
-              if(button.title!==label){button.title=label;button.setAttribute('aria-label',label);}
-              if(button.dataset.color!==(color||'')){button.dataset.color=color||'';button.firstChild.style.setProperty('--dpm-color',colorValue(color)||'transparent');}
-              if(button.parentElement!==row)row.append(button);
-            }
-          };
-          const observer=new MutationObserver(sync);observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-row-key']});
-          colorListeners.add(sync);projectListeners.add(sync);
-          const unsubscribe=ctx.workspaces.list.subscribe?.(sync);
-          sync();call(undefined,{action:'list'}).catch(e=>announce(e.message,true));
-          return()=>{observer.disconnect();unsubscribe?.();colorListeners.delete(sync);projectListeners.delete(sync);for(const [row,button] of mounted){clearLabel(row);button.remove();}mounted.clear();style.remove();};
-        });
-        function ColorOverlay(){
-          useSyncExternalStore(colorSource.subscribe,colorSource.getSnapshot);
-          const request=colorRequest,menu=useRef(null),lock=useRef(false),current=useRef(request);current.current=request;
-          const [busy,setBusy]=useState(false),[error,setError]=useState(''),[position,setPosition]=useState({left:8,top:8});
-          const [custom,setCustom]=useState('#6d9fe0');
-          const validCustom=isHexColor(custom);
-          const close=(focus=false)=>{publishColor(null);if(focus)request?.trigger?.focus({preventScroll:true});};
-          useEffect(()=>{
-            setError('');setBusy(false);lock.current=false;
-            if(!request)return;
-            setCustom(colorValue(colorFor(request))||palette.blue);
-            const rect=menu.current?.getBoundingClientRect();
-            setPosition({left:Math.max(8,Math.min(request.x,window.innerWidth-(rect?.width||206)-8)),top:Math.max(8,Math.min(request.y,window.innerHeight-(rect?.height||260)-8))});
-            (menu.current?.querySelector('[aria-checked=true]')||menu.current?.querySelector('input[type=text]'))?.focus({preventScroll:true});
-            const outside=e=>{if(!menu.current?.contains(e.target))close();};
-            const escape=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true);}};
-            const dismiss=()=>close();
-            // Native session titles marquee via scrollLeft while hovered. Capture
-            // sees those non-bubbling events too, but they do not move the anchor.
-            // Likewise, scrolling the picker or another pane must not dismiss it.
-            const onScroll=e=>{
-              if(menu.current?.contains(e.target))return;
-              if(e.target===document||e.target===window||e.target?.contains?.(request.trigger))close();
-            };
-            document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',escape,true);window.addEventListener('resize',dismiss);document.addEventListener('scroll',onScroll,true);
-            return()=>{document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',escape,true);window.removeEventListener('resize',dismiss);document.removeEventListener('scroll',onScroll,true);};
-          },[request]);
-          async function select(color){
-            if(lock.current)return;lock.current=true;setBusy(true);setError('');
-            try{await call(undefined,{action:'set_color',target:request.target,id:request.id,color});if(current.current===request){close(true);announce(t('colorSaved'));}}
-            catch(e){if(current.current===request)setError(e.message);}
-            finally{if(current.current===request){lock.current=false;setBusy(false);}}
-          }
-          function keyboard(e){
-            if(!['ArrowDown','ArrowUp','Home','End','Tab'].includes(e.key))return;
-            if(e.key!=='Tab'&&e.target.matches('input'))return;
-            const items=[...menu.current.querySelectorAll(e.key==='Tab'?'button:not(:disabled),input:not(:disabled)':'[role=menuitemradio]:not(:disabled)')];if(!items.length)return;e.preventDefault();
-            const index=items.indexOf(document.activeElement),back=e.key==='ArrowUp'||e.key==='Tab'&&e.shiftKey;
-            items[e.key==='Home'?0:e.key==='End'?items.length-1:(index+(back?-1:1)+items.length)%items.length].focus();
-          }
-          if(!request)return null;
-          return h('div',{className:'dpm'},h('style',null,css),h('div',{ref:menu,className:'dpm-menu dpm-color-menu',role:'menu','aria-label':t('colorLabel'),style:position,onKeyDown:keyboard},
-            h('div',{className:'dpm-menu-title'},t('colorLabel')),
-            [null,...Object.keys(palette)].map(color=>h('button',{key:color||'none',type:'button',role:'menuitemradio','aria-checked':colorFor(request)===color,disabled:busy,onClick:()=>select(color)},h(ColorDot,{color}),t(color||'colorNone'))),
-            h('form',{className:'dpm-color-custom','aria-label':t('colorCustom'),onSubmit:e=>{e.preventDefault();if(validCustom)select(custom.toLowerCase());}},
-              h('label',{htmlFor:'dpm-color-hex'},t('colorCustom')),
-              h('div',{className:'dpm-color-inputs'},
-                h('input',{type:'color','aria-label':t('colorPicker'),disabled:busy,value:validCustom?custom.toLowerCase():palette.blue,onChange:e=>setCustom(e.target.value)}),
-                h('input',{id:'dpm-color-hex',type:'text','aria-label':t('colorHex'),'aria-describedby':'dpm-color-hint','aria-invalid':!validCustom,disabled:busy,value:custom,placeholder:'#FF8800',maxLength:7,spellCheck:false,onChange:e=>setCustom(e.target.value)})),
-              h('span',{id:'dpm-color-hint',className:'dpm-color-hint'},t('colorHexHint')),
-              h('button',{type:'submit',disabled:busy||!validCustom},t('colorApply'))),
-            error&&h('div',{className:'dpm-error',role:'alert'},error)));
-        }
-        // owned by Harness, rather than being covered by a fullscreen overlay.
-        function openProjects(){publishTree(null);ctx.layout.selectPanel(PAGE_ID);}
-        function ProjectPage(){return h(Manager,{page:true,initialOpen:true,hiddenLauncher:true});}
-        function Manager({ sessionId: providedId, dock = false, page = false, initialProject = null, initialOpen = false, hiddenLauncher = false, workspaceId, onClose }) {
-          const [tab,setTab]=useState('projects');const favoriteGuard=useRef(null);
-          function changeTab(value){if(value===tab)return;if(favoriteGuard.current&&!favoriteGuard.current())return;setTab(value);}
-          const version = useSyncExternalStore(projectSource.subscribe, projectSource.getSnapshot);
-          useSyncExternalStore(colorSource.subscribe,colorSource.getSnapshot);
-          const sessions = useSyncExternalStore(ctx.sessions.list.subscribe, ctx.sessions.list.getSnapshot);
-          const sessionId = providedId ?? Object.values(sessions.byId).find(s => (s.retainedBy.mainView ?? 0) > 0)?.id;
-          const [open,setOpen]=useState(initialOpen), [state,setState]=useState({projects:[],activeProjectId:null,directoryWarnings:[]});
-          const [draft,setDraft]=useState(initialProject), [error,setError]=useState(''), [busy,setBusy]=useState(false);
-          const [search,setSearch]=useState(''), [sort,setSort]=useState(()=>{try {return localStorage.getItem('dsh-workdock-sort')||'name';}catch{return 'name';}});
-          const [pageNumber,setPageNumber]=useState(1), [pageSize,setPageSize]=useState(()=>{try {const size=Number(localStorage.getItem('dsh-workdock-page-size'));return [10,25,50,100].includes(size)?size:25;}catch{return 25;}});
-          const [loading,setLoading]=useState(true), [launching,setLaunching]=useState(false);
-          const launcher=useRef(null);
-          const [directoryWarnings,setDirectoryWarnings]=useState([]), [removed,setRemoved]=useState(null);
-          const [directoryPolicy,setDirectoryPolicy]=useState('');
-          const dialog=useRef(null), nameInput=useRef(null), generation=useRef(0), lock=useRef(false), checkGeneration=useRef(0);
-          const baseline=useRef(JSON.stringify(initialProject)), manualName=useRef(Boolean(initialProject?.title)), undoTimer=useRef(null), draftEpoch=useRef(0);
-          const currentId=useRef(sessionId);currentId.current=sessionId;
-          const dirty=Boolean(draft)&&JSON.stringify(draft)!==baseline.current;
-          function clearUndo(){clearTimeout(undoTimer.current);setRemoved(null);}
-          useEffect(()=>()=>{clearTimeout(undoTimer.current);checkGeneration.current++;},[]);
-          useEffect(()=>{
-            if(!dirty)return;
-            const unload=e=>{e.preventDefault();e.returnValue='';};
-            window.addEventListener('beforeunload',unload);return()=>window.removeEventListener('beforeunload',unload);
-          },[dirty]);
-          async function refresh(id=sessionId){
-            const token=++generation.current;
-            setLoading(true);
-            try {const value=await call(id,{action:'list'});
-              if(token===generation.current&&id===currentId.current)setState(value);
-            } finally {if(token===generation.current&&id===currentId.current)setLoading(false);}
-          }
-          useEffect(()=>{refresh().catch(e=>setError(e.message));return()=>{generation.current++;};},[sessionId,open,version]);
-          useEffect(()=>{setLaunching(false);return()=>{launcher.current=null;};},[sessionId]);
-          async function openCurrentProject(){
-            if(!sessionId||launcher.current)return;
-            const request={sessionId};launcher.current=request;setLaunching(true);setError('');
-            const token=++generation.current;
-            try {
-              // Cached state may belong to an earlier session or a failed load.
-              // Only a fresh successful lookup may decide between edit and add.
-              const value=await call(sessionId,{action:'list'});
-              if(launcher.current!==request||currentId.current!==sessionId)return;
-              const project=value.projects.find(p=>p.id===value.activeProjectId);
-              if(value.activeProjectId&&!project)throw new Error(t('conflict'));
-              if(token===generation.current){setState(value);setLoading(false);}
-              publishTree({manage:true,project:project?structuredClone(project):{title:'',folders:[],primary:''},sessionId,sequence:++requestSequence});
-            } catch(e) {
-              if(launcher.current===request&&currentId.current===sessionId){setError(e.message);announce(e.message,true);}
-            } finally {
-              if(launcher.current===request){launcher.current=null;setLaunching(false);if(token===generation.current)setLoading(false);}
-            }
-          }
-          function close(force=false){
-            if(!force&&favoriteGuard.current&&!favoriteGuard.current())return;
-            if(!force&&dirty&&!window.confirm(t('discard')))return;
-            clearUndo();checkGeneration.current++;draftEpoch.current++;setDraft(null);setError('');
-            if(page){if(!draft)ctx.layout.selectPanel(null);return;}
-            setOpen(false);onClose?.();
-          }
-          useEffect(()=>{
-            if(!open||(page&&!draft))return;
-            const before=document.activeElement;
-            if(!draft)dialog.current?.focus();
-            return()=>{if(before?.isConnected)before.focus();};
-          },[open,Boolean(draft)]);
-          useEffect(()=>{if(page)dialog.current?.focus();},[]);
-          useEffect(()=>{if(open&&draft)nameInput.current?.focus();},[open,Boolean(draft)]);
-          async function action(args){
-            if(lock.current)return null;
-            if(['save','bind'].includes(args.action)&&!sessionId){setError(t('needSession'));return null;}
-            lock.current=true;setBusy(true);setError('');
-            try {
-              const result=await call(sessionId,args);
-              if(workspaceId&&args.action==='remove')await ctx.workspaces.delete(workspaceId);
-              // A successful mutation stays successful even if refreshing fails.
-              if(!['save','bind'].includes(args.action))await refresh().catch(e=>setError(e.message));
-              return result;
-            }catch(e){setError(e.message);return null;}
-            finally{lock.current=false;setBusy(false);}
-          }
-          function edit(p){
-            if(!sessionId){setError(t('needSession'));return;}
-            clearUndo();draftEpoch.current++;checkGeneration.current++;
-            const next=p?structuredClone(p):{title:'',folders:[],primary:''};
-            baseline.current=JSON.stringify(next);manualName.current=Boolean(p?.title);setDraft(next);setDirectoryPolicy('');setError('');
-            setDirectoryWarnings((state.directoryWarnings||[]).filter(w=>w.projectId===p?.id));
-          }
-          async function checkPaths(folders){
-            const token=++checkGeneration.current;
-            try {const value=await call(undefined,{action:'check_directories',folders});if(token===checkGeneration.current)setDirectoryWarnings(value.directoryWarnings||[]);}
-            catch(e){if(token===checkGeneration.current)setError(e.message);}
-          }
-          useEffect(()=>{if(draft)checkPaths(draft.folders);},[draft?.folders]);
-          async function pick(){
-            if(lock.current)return;
-            lock.current=true;setBusy(true);setError('');const epoch=draftEpoch.current;
-            try {
-              const response=await ctx.remote.directoryPicker.pick();
-              if(!response.ok)throw new Error(response.error.message);
-              const path=response.value?.trim();
-              if(path&&epoch===draftEpoch.current)setDraft(d=>{
-                if(!d)return d;
-                return {...d,title:!d.title&&!manualName.current?folderName(path):d.title,folders:[...new Set([...d.folders,path])],primary:d.primary||path};
-              });
-            }catch(e){setError(e.message);}finally{lock.current=false;setBusy(false);}
-          }
-          function removeFolder(folder){
-            clearUndo();
-            setRemoved({folder,index:draft.folders.indexOf(folder),before:draft.folders[draft.folders.indexOf(folder)-1],after:draft.folders[draft.folders.indexOf(folder)+1],wasPrimary:draft.primary===folder});
-            setDraft(d=>({...d,folders:d.folders.filter(f=>f!==folder),primary:d.primary===folder?'':d.primary}));
-            undoTimer.current=setTimeout(()=>setRemoved(null),8000);
-          }
-          function undo(){
-            const item=removed;clearUndo();if(!item)return;
-            setDraft(d=>{
-              const folders=[...d.folders];
-              if(!folders.includes(item.folder)){
-                const after=folders.indexOf(item.after),before=folders.indexOf(item.before);
-                folders.splice(after>=0?after:before>=0?before+1:Math.min(item.index,folders.length),0,item.folder);
-              }
-              return {...d,folders,primary:item.wasPrimary&&!d.primary?item.folder:d.primary};
-            });
-          }
-          const needsDirectoryPolicy=Boolean(state.sessionDirectory?.path&&draft&&draft.id!==state.activeProjectId);
-          const valid=Boolean(sessionId&&draft?.title.trim()&&draft.primary&&draft.folders.includes(draft.primary)&&(!needsDirectoryPolicy||directoryPolicy));
-          async function save(){if(!valid||lock.current)return;if(await action({action:'save',...draft,...(needsDirectoryPolicy?{directoryPolicy,directoryRevision:state.sessionDirectory.revision}:{})}))close(true);}
-          async function newChat(p){
-            if(lock.current)return;lock.current=true;setBusy(true);setError('');
-            try {await call(undefined,{action:'touch',id:p.id});const workspace=await ctx.workspaces.create({path:p.primary});await openNewSession(workspace.workspaceId,()=>close(true));}
-            catch(e){setError(e.message);}finally{lock.current=false;setBusy(false);}
-          }
-          function keyboard(e){
-            if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();e.stopPropagation();if(draft)save();return;}
-            if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!busy)close();}
-            if(e.key==='Tab'){
-              const nodes=[...dialog.current.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]')];
-              if(!nodes.length){e.preventDefault();return;}
-              const first=nodes[0],last=nodes[nodes.length-1];
-              if(e.shiftKey&&(document.activeElement===first||document.activeElement===dialog.current)){e.preventDefault();last.focus();}
-              else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
-            }
-          }
-          const button=(text,onClick,props={})=>h('button',{type:'button',disabled:busy,onClick,...props},text);
-          const active=state.projects.find(p=>p.id===state.activeProjectId);
-          const query=search.trim().toLowerCase();
-          const compare=(a,b)=>a.localeCompare(b);
-          const ordered=state.projects.filter(p=>[p.title,p.primary,...p.folders].some(v=>v.toLowerCase().includes(query))).sort((a,b)=>
-            Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||
-            (sort==='recent'?(b.lastUsedAt||0)-(a.lastUsedAt||0):compare(a.title,b.title))||compare(a.id,b.id));
-          const pages=Math.max(1,Math.ceil(ordered.length/pageSize)), currentPage=Math.min(pageNumber,pages);
-          const visible=ordered.slice((currentPage-1)*pageSize,currentPage*pageSize);
-          useEffect(()=>{setPageNumber(n=>Math.min(n,pages));},[pages]);
-          const warnings=(items,projectId)=>items.filter(w=>!projectId||w.projectId===projectId).map(w=>h('div',{key:w.path,className:'dpm-error',role:'status'},w.path+': '+w.error));
-          const projectActions=p=>h('div',{className:'dpm-row'},button(t('edit'),()=>edit(p),{disabled:busy||!sessionId}),button(t('colorLabel'),e=>openColor({target:'project',id:p.id},e.currentTarget)),button(t('newChat'),()=>newChat(p)),button(t(p.pinned?'unpin':'pin'),()=>action({action:'pin',id:p.id})),button(t('openFolder'),()=>action({action:'open_folder',id:p.id})));
-          return h('div',{className:page?'dpm dpm-page':'dpm'},h('style',null,css),
-            !hiddenLauncher&&h('button',{type:'button',className:dock?'dpm-dock':'dpm-launch',onClick:dock?openCurrentProject:openProjects,disabled:dock&&(loading||busy||launching||!sessionId),title:dock?(active?t('edit')+': '+active.title+'\n'+active.primary:t('add')):active?.primary,'aria-label':dock?(active?t('edit')+': '+active.title:t('add')):undefined,'aria-haspopup':dock?'dialog':undefined},dock?h('svg',{viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,strokeLinejoin:'round',strokeLinecap:'round','aria-hidden':true},h('path',{d:'m12 3-9 5 9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5'})):'▱ '+t('title')),
-            page&&h('section',{className:'dpm-page-content',ref:draft?undefined:dialog,tabIndex:-1,'aria-label':t('title'),inert:draft?'':undefined},
-              h('header',{className:'dpm-page-header'},h('div',null,h('h1',null,t('title')),h('p',null,t('pageHint')+' · '+t('projectCount')+': '+state.projects.length)),button(t('backToChat'),()=>close())),
-              h('nav',{className:'dpm-tabs','aria-label':t('title')},button(t('title'),()=>changeTab('projects'),{'aria-pressed':tab==='projects'}),button(t('favorites'),()=>changeTab('favorites'),{'aria-pressed':tab==='favorites'})),
-              tab==='favorites'&&h(FavoritesPanel,{projects:state.projects,activeProjectId:state.activeProjectId,onGuard:value=>{favoriteGuard.current=value;}}),
-              h('div',{className:'dpm-project-tab',style:{display:tab==='projects'?'contents':'none'}},
-              h('div',{className:'dpm-page-toolbar'},h('input',{value:search,type:'search',placeholder:t('search'),'aria-label':t('search'),onChange:e=>{setSearch(e.target.value);setPageNumber(1);}}),
-                h('label',null,t('sort'),h('select',{'aria-label':t('sort'),value:sort,onChange:e=>{setSort(e.target.value);setPageNumber(1);try{localStorage.setItem('dsh-workdock-sort',e.target.value);}catch{}}},...['name','recent'].map(key=>h('option',{key,value:key},t('order'+key[0].toUpperCase()+key.slice(1)))))),
-                button(t('reload'),()=>action({action:'list'})),button('+ '+t('add'),()=>edit(null),{className:'dpm-save',disabled:busy||!sessionId})),
-              !sessionId&&h('p',null,t('needSession')),
-              error&&!draft&&h('div',{className:'dpm-error',role:'alert'},error),
-              h('div',{className:'dpm-table-scroll','aria-busy':loading},h('table',{className:'dpm-table','aria-label':t('title')},
-                h('thead',null,h('tr',null,...['name','primary','folderCount','actions'].map(key=>h('th',{key,scope:'col'},t(key))))),
-                h('tbody',null,visible.map(p=>h('tr',{className:'dpm-card',key:p.id,'data-project-id':p.id},
-                  h('td',null,h(ColorDot,{color:colorFor({target:'project',id:p.id})}),h('strong',{style:{color:colorValue(colorFor({target:'project',id:p.id}))}},(p.pinned?'⌖ ':'')+p.title),p.id===state.activeProjectId&&h('span',{className:'dpm-badge'},t('active'))),
-                  h('td',null,h('div',{className:'dpm-path',title:p.primary},p.primary),warnings(state.directoryWarnings||[],p.id)),
-                  h('td',{className:'dpm-count',title:p.folders.join('\n')},p.folders.length),h('td',{className:'dpm-actions'},projectActions(p)))),
-                  !visible.length&&h('tr',null,h('td',{colSpan:4,className:'dpm-table-empty',role:'status'},t(loading?'loading':query?'noResults':'empty')))))),
-              h('footer',{className:'dpm-pagination'},h('span',{role:'status','aria-live':'polite'},t('pageStatus').replace('{page}',currentPage).replace('{pages}',pages).replace('{count}',ordered.length)),
-                h('label',null,t('pageSize'),h('select',{'aria-label':t('pageSize'),value:pageSize,onChange:e=>{const size=Number(e.target.value);setPageSize(size);setPageNumber(1);try{localStorage.setItem('dsh-workdock-page-size',String(size));}catch{}}},...[10,25,50,100].map(size=>h('option',{key:size,value:size},size)))),
-                h('nav',{'aria-label':t('title')},button(t('previousPage'),()=>setPageNumber(currentPage-1),{disabled:busy||currentPage<=1}),button(t('nextPage'),()=>setPageNumber(currentPage+1),{disabled:busy||currentPage>=pages}))))),
-            open&&draft&&h('div',{className:'dpm-backdrop',onClick:e=>{if(e.target===e.currentTarget&&!busy)close();}},
-              h('section',{className:'dpm-dialog dpm-edit',ref:dialog,tabIndex:-1,role:'dialog','aria-modal':true,'aria-label':t(draft.id?'edit':'add'),onKeyDown:keyboard},
-                h('div',{className:'dpm-head'},h('h2',null,t(draft.id?'edit':'add')),button('×',()=>close(),{'aria-label':t('close')})),
-                h(React.Fragment,null,
-                  !sessionId&&h('p',null,t('needSession')),
-                  h('label',{className:'dpm-sr-only',htmlFor:'dpm-name'},t('name')),h('div',{className:'dpm-name-field'},h(FolderIcon),h('input',{ref:nameInput,id:'dpm-name',value:draft.title,disabled:busy||!sessionId,onChange:e=>{manualName.current=true;setDraft({...draft,title:e.target.value});}})),
-                  h('label',{className:'dpm-label'},t('folders')),
-                  h('div',{className:'dpm-folder-box'},draft.folders.map(folder=>h('div',{key:folder},h('div',{className:'dpm-source','data-primary':draft.primary===folder,tabIndex:0,'aria-label':folder},
-                    h('div',{className:'dpm-folder-main',title:folder},h(FolderIcon),h('span',{className:'dpm-folder-name'},folderLabel(folder,draft.folders))),
-                    draft.primary===folder?h('span',{className:'dpm-badge'},t('primary')):button(t('setPrimaryButton'),()=>setDraft({...draft,primary:folder}),{className:'dpm-set-primary','aria-label':t('setPrimaryButton')+': '+folder}),
-                    button('×',()=>removeFolder(folder),{className:'dpm-folder-remove','aria-label':t('removeFolder')+': '+folder,title:t('removeFolder')})),
-                    warnings(directoryWarnings.filter(w=>w.path===folder)))),
-                    button(h(React.Fragment,null,h(FolderIcon,{add:true}),h('span',null,t('addFolder'))),()=>pick(),{className:'dpm-folder-add',disabled:busy||!sessionId})),
-                  removed&&h('div',{className:'dpm-removed-folder',role:'status'},t('removedFolder')+': '+removed.folder+' ',button(t('undo'),undo,{className:'dpm-undo'})),
-                  needsDirectoryPolicy&&h('label',{className:'dpm-directory-policy'},t('directorySwitch'),h('select',{'aria-label':t('directorySwitch'),value:directoryPolicy,disabled:busy,onChange:e=>setDirectoryPolicy(e.target.value)},h('option',{value:''},t('directoryPolicy')),h('option',{value:'keep'},t('directoryKeep')),h('option',{value:'follow'},t('directoryRestore')))),
-                  h('p',{className:'dpm-edit-note',title:t('note')},t('saveNote')),
-                  h('div',{className:'dpm-foot'},draft.id&&button(t('remove'),async()=>{if(window.confirm(t('removeConfirm'))&&await action({action:'remove',id:draft.id}))close(true);},{className:'dpm-danger'}),button(t('cancel'),()=>close(),{className:'dpm-cancel'}),button(t('save'),save,{className:'dpm-save',disabled:busy||!valid}))),
-                error&&h('div',{className:'dpm-error',role:'alert'},error))));
-        }
-        function PrimaryDirectoryTooltip() {
-          const value=useSyncExternalStore(hoverSource.subscribe,hoverSource.getSnapshot);
-          const tip=useRef(null);
-          const [position,setPosition]=useState({left:8,top:8});
-          useEffect(()=>{
-            if(!value)return;
-            const rect=value.row.getBoundingClientRect();
-            const width=tip.current?.offsetWidth||300,height=tip.current?.offsetHeight||90;
-            setPosition({left:Math.max(8,Math.min(rect.right+10,window.innerWidth-width-8)),top:Math.max(8,Math.min(rect.top,window.innerHeight-height-8))});
-            const previous=value.row.getAttribute('aria-describedby');
-            value.row.setAttribute('aria-describedby','dpm-primary-tooltip');
-            return()=>{if(previous===null)value.row.removeAttribute('aria-describedby');else value.row.setAttribute('aria-describedby',previous);};
-          },[value]);
-          if(!value)return null;
-          return h('div',{className:'dpm'},h('style',null,css),h('div',{ref:tip,id:'dpm-primary-tooltip',className:'dpm-primary-tooltip',role:'tooltip',style:position},
-            h('strong',null,value.project.title),h('div',{className:'dpm-path'},value.project.primary),h('small',null,t('primary'))));
-        }
-        function TreeOverlay() {
-          const request = useSyncExternalStore(treeSource.subscribe, treeSource.getSnapshot);
-          const pins=useSyncExternalStore(treePinSource.subscribe,treePinSource.getSnapshot);
-          const [editor, setEditor] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-          const [position, setPosition] = useState({left:8,top:8});
-          const menu = useRef(null);
-          const editorRef = useRef(editor); editorRef.current = editor;
-          const activeRequest = useRef(request); activeRequest.current = request;
-          const closeMenu = () => publishTree(null);
-          useEffect(() => {
-            setEditor(null); setError(''); setBusy(false);
-            if (!request || request.manage) return;
-            const node = menu.current;
-            const rect = node?.getBoundingClientRect();
-            setPosition({left:Math.max(8,Math.min(request.x,window.innerWidth-(rect?.width ?? 206)-8)),top:Math.max(8,Math.min(request.y,window.innerHeight-(rect?.height ?? 280)-8))});
-            node?.querySelector('button')?.focus();
-            const outside = event => { if (!editorRef.current && !menu.current?.contains(event.target)) closeMenu(); };
-            const escape = event => { if(!editorRef.current && event.key==='Escape'){event.preventDefault();event.stopPropagation();closeMenu();request.trigger?.focus();} };
-            document.addEventListener('pointerdown',outside,true);
-            document.addEventListener('keydown',escape,true);
-            window.addEventListener('resize',closeMenu);
-            return () => {document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',escape,true);window.removeEventListener('resize',closeMenu);};
-          }, [request]);
-          async function sessionFor(workspace) {
-            const current=Object.values(ctx.sessions.list.getSnapshot().byId).find(s=>(s.retainedBy.mainView??0)>0)?.id;
-            if(current&&workspace.sessionIds.includes(current))return current;
-            return ctx.sessions.create({workspaceId:workspace.workspaceId});
-          }
-          async function run(kind) {
-            if (!request || busy || (kind==='pin'&&treeOrderBusy)) return;
-            const target = request; setBusy(true); setError('');
-            try {
-              const workspace = target.workspace;
-              if(kind==='pin'){
-                await setTreePin(workspace.workspaceId,!treePins.includes(workspace.workspaceId));
-                closeMenu();return;
-              }
-              if (kind === 'more') {
-                const nativeMenus=ctx.contextMenus;
-                if(typeof nativeMenus?.open!=='function'||typeof nativeMenus?.close!=='function')throw new Error(t('nativeUnavailable'));
-                // A native ellipsis is a toggle, not an open command. Use the
-                // captured target directly and discard any previous occurrence.
-                nativeMenus.close();
-                if(target.trigger?.isConnected)target.trigger.focus({preventScroll:true});
-                else document.activeElement?.blur?.();
-                nativeMenus.open({kind:'workspace',value:{workspaceId:workspace.workspaceId,path:workspace.path,displayTitle:target.displayTitle||workspace.title}}, {x:position.left,y:position.top});
-                // Keep this menu (and its error surface) until open is accepted.
-                closeMenu();return;
-              }
-              if (kind === 'openFolder') {
-                await call(undefined,{action:'open_folder',workspaceId:workspace.workspaceId});
-                if(activeRequest.current===target)closeMenu();return;
-              }
-              if (kind === 'remove' && !window.confirm(t('removeTreeConfirm'))) return;
-              const state = await call(undefined,{action:'list'});
-              if (activeRequest.current !== target) return;
-              const project = state.projects.find(p=>p.primary===workspace.path || p.sessionRoots.includes(workspace.path));
-              if (kind === 'copy') {await copyPath(project?.primary||workspace.path);closeMenu();return;}
-              if (kind === 'newChat') {
-                if(project)await call(undefined,{action:'touch',id:project.id});
-                await openNewSession(workspace.workspaceId,closeMenu);return;
-              }
-              if (kind === 'remove') {
-                if(project)await call(undefined,{action:'remove',id:project.id});
-                await ctx.workspaces.delete(workspace.workspaceId);closeMenu();return;
-              }
-              const sessionId=await sessionFor(workspace);
-              ctx.uiWorkspace.openSession(sessionId);
-              setEditor({sessionId,workspaceId:workspace.workspaceId,project:project ?? {title:workspace.title,folders:[workspace.path],primary:workspace.path}});
-            } catch(e) { if(activeRequest.current===target)setError(e.message); }
-            finally {if(activeRequest.current===target)setBusy(false);}
-          }
-          function keyboard(event) {
-            const keys=['ArrowDown','ArrowUp','Home','End','Tab'];
-            if(!keys.includes(event.key))return;
-            const items=[...menu.current.querySelectorAll('[role=menuitem]:not(:disabled)')];
-            if(!items.length)return;
-            event.preventDefault();
-            const current=items.indexOf(document.activeElement);
-            const next=event.key==='Home'?0:event.key==='End'?items.length-1:(current+(event.key==='ArrowUp'||(event.key==='Tab'&&event.shiftKey)?-1:1)+items.length)%items.length;
-            items[next].focus();
-          }
-          if (!request) return null;
-          if (request.manage) return h(Manager,{key:request.sequence,sessionId:request.sessionId,initialProject:request.add?{title:'',folders:[],primary:''}:request.project??null,initialOpen:true,hiddenLauncher:true,onClose:closeMenu});
-          if (editor) return h(Manager,{key:request.sequence,...editor,initialProject:editor.project,initialOpen:true,hiddenLauncher:true,onClose:closeMenu});
-          const item = (key,label=key) => h('button',{key,type:'button',role:'menuitem',disabled:busy,onClick:event=>{if(key==='more'){event.preventDefault();event.stopPropagation();}run(key);},className:key==='remove'?'dpm-danger':undefined},t(label));
-          return h('div',{className:'dpm'},h('style',null,css),h('div',{ref:menu,className:'dpm-menu',role:'menu','aria-label':t('title'),style:position,onKeyDown:keyboard},
-            h('div',{className:'dpm-menu-title'},request.workspace.title),
-            item('edit'),item('pin',pins.includes(request.workspace.workspaceId)?'unpin':'pin'),item('openFolder'),item('copy'),item('newChat'),
-            h('button',{type:'button',role:'menuitem',disabled:busy,onClick:()=>{const target=workspaceColorTarget(request.workspace);openColor(target,request.nativeMenu||request.trigger,position);closeMenu();}},t('colorLabel')),
-            h('div',{className:'dpm-menu-separator',role:'separator'}),item('more'),item('remove'),error&&h('div',{className:'dpm-error',role:'alert'},error)));
-        }
-        function ExperienceOverlay() {
-          useSyncExternalStore(noticeSource.subscribe,noticeSource.getSnapshot);
-          const sessions=useSyncExternalStore(ctx.sessions.list.subscribe,ctx.sessions.list.getSnapshot);
-          const active=Object.values(sessions.byId).some(s=>(s.retainedBy.mainView??0)>0);
-          const [retrying,setRetrying]=useState(false);
-          return h('div',{className:'dpm'},h('style',null,css),
-            !active&&h('button',{className:'dpm-browse dpm-mini',onClick:openProjects},t('title')),
-            (notice||syncWarnings.length>0)&&h('div',{className:'dpm-global'},
-              notice&&h('div',{role:notice.error?'alert':'status'},notice.text),
-              syncWarnings.length>0&&h('div',{role:'status'},h('p',null,t('syncWarning')+': '+syncWarnings.map(w=>typeof w==='string'?w:JSON.stringify(w)).join('\n')),
-                h('button',{className:'dpm-mini',disabled:retrying,onClick:async()=>{setRetrying(true);try{await call(undefined,{action:'list'});}catch(e){announce(e.message,true);}finally{setRetrying(false);}}},t('retrySync'))),
-              notice&&h('button',{className:'dpm-mini','aria-label':t('close'),onClick:dismissNotice},'×')));
-        }
-        ctx.slots.inject('main',()=>ctx.slots.register({name:'main',key:PAGE_ID,id:PAGE_ID,locale:'dsh-workdock'},ProjectPage));
-        // Keep saved pins leading when the native snapshot reloads or new
-        // workspaces arrive; unpinned workspaces retain their current order.
-        ctx.effect(()=>{
-          let scheduled=false,failedSignature=null;
-          function sync(){
-            if(scheduled||treeOrderBusy||treeOrderDisposed||!treePins.length||typeof ctx.workspaces.insertBefore!=='function')return;
-            const snapshot=ctx.workspaces.list.getSnapshot();
-            if(snapshot.phase&&snapshot.phase!=='ready')return;
-            scheduled=true;
-            queueMicrotask(async()=>{
-              scheduled=false;if(treeOrderBusy||treeOrderDisposed)return;
-              const ids=workspaceIds(),desired=pinnedOrder(ids,treePins);
-              const signature=JSON.stringify([ids,treePins]);
-              if(ids.join('\0')===desired.join('\0')||signature===failedSignature)return;
-              treeOrderBusy=true;
-              try{await applyWorkspaceOrder(desired);failedSignature=null;}
-              catch(error){failedSignature=JSON.stringify([workspaceIds(),treePins]);if(!treeOrderDisposed)announce(error.message,true);}
-              finally{treeOrderBusy=false;sync();}
-            });
-          }
-          const storage=event=>{if(event.key===TREE_PINS_KEY||event.key===null){treePins=readWorkspaceIds(TREE_PINS_KEY);for(const fn of treePinListeners)fn();}};
-          const unsubPins=treePinSource.subscribe(sync),unsubWorkspaces=ctx.workspaces.list.subscribe?.(sync)||(()=>{});
-          reconcileTreePins=sync;
-          window.addEventListener('storage',storage);sync();
-          return()=>{treeOrderDisposed=true;reconcileTreePins=()=>{};unsubPins();unsubWorkspaces();window.removeEventListener('storage',storage);};
-        });
-        // WorkspaceBrowser exposes no header-action slot. Mount only in its
-        // verified CSS-module structure, never by translated text or button order.
-        ctx.effect(()=>{
-          const mounted=new Map(),addButtons=new Map();
-          const openAddProject=()=>publishTree({manage:true,add:true,sequence:++requestSequence});
-          const style=document.createElement('style');
-          // Native headerActions clips at 60px (two icons). Three actions need
-          // their intrinsic width; leave the search-expanded hidden state intact.
-          style.textContent='.dpm-workspace-actions:not([class*="_headerActionsHidden"]){max-width:none}.dpm-workspace-manage,.dpm-workspace-add{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}.dpm-workspace-manage:focus-visible,.dpm-workspace-add:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-workspace-manage svg,.dpm-workspace-add svg{width:16px;height:16px;pointer-events:none}';
-          document.head.append(style);
-          const sync=()=>{
-            for(const [host,button] of mounted)if(!host.isConnected){host.classList.remove('dpm-workspace-actions');button.removeEventListener('click',openProjects);button.remove();mounted.delete(host);}
-            for(const [host,button] of addButtons)if(!host.isConnected){button.removeEventListener('click',openAddProject);button.remove();addButtons.delete(host);}
-            for(const header of document.querySelectorAll('[class*="_sectionHeader"]')){
-              const token=[...header.classList].find(c=>c.endsWith('_sectionHeader'));
-              if(!token)continue;
-              const prefix=token.slice(0,-'_sectionHeader'.length);
-              if(!header.parentElement?.classList.contains(prefix+'_root'))continue;
-              const host=[...header.children].find(c=>c.classList.contains(prefix+'_headerActions'));
-              if(!host)continue;
-              host.classList.add('dpm-workspace-actions');
-              let button=mounted.get(host);
-              if(!button){
-                button=document.createElement('button');button.type='button';
-                button.className=prefix+'_iconButton dpm-workspace-manage';
-                button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z"/><path d="M8 11h8M8 15h8"/></svg>';
-                button.addEventListener('click',openProjects);mounted.set(host,button);
-              }
-              if(button.title!==t('title')){button.title=t('title');button.setAttribute('aria-label',t('title'));}
-              const nativeAdd=host.querySelector('button[aria-label="添加工作区"],button[aria-label="Add workspace"]');
-              let add=addButtons.get(host);
-              if(nativeAdd){
-                if(add){add.removeEventListener('click',openAddProject);add.remove();addButtons.delete(host);}
-                add=nativeAdd;
-              }else{
-                if(!add){
-                  add=document.createElement('button');add.type='button';
-                  add.className=prefix+'_iconButton dpm-workspace-add';
-                  add.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z"/><path d="M12 10v7m-3.5-3.5h7"/></svg>';
-                  add.addEventListener('click',openAddProject);addButtons.set(host,add);
-                }
-                if(add.title!==t('add')){add.title=t('add');add.setAttribute('aria-label',t('add'));}
-                if(add.parentElement!==host||add!==host.lastElementChild)host.append(add);
-              }
-              // Keep native view options first, management next, and add last.
-              if(button.parentElement!==host||button.nextElementSibling!==add)host.insertBefore(button,add);
-            }
-          };
-          const observer=new MutationObserver(sync);
-          observer.observe(document.body,{childList:true,subtree:true,characterData:true});sync();
-          return()=>{observer.disconnect();for(const [host,button] of mounted){host.classList.remove('dpm-workspace-actions');button.removeEventListener('click',openProjects);button.remove();}mounted.clear();for(const button of addButtons.values()){button.removeEventListener('click',openAddProject);button.remove();}addButtons.clear();style.remove();};
-        });
-        // Official additive menu contribution: keep rename, fork and archive intact.
-        if(ctx.contextMenus)ctx.effect(()=>ctx.contextMenus.register({
-          id:'dsh-workdock.set-working-directory',target:'session',order:250,observe:()=>[ctx.locale],
-          resolve:({sessionId})=>[{id:'set-working-directory',label:t('setSessionDirectory'),separatorBefore:true,run:()=>openSessionDirectory(sessionId)}],
-        }));
-        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({name:'conversation.composer.dock',id:'dsh-workdock-session-directory',order:10.5,inject:sessionId=>({sessionId})}, SessionDirectoryButton));
-        ctx.slots.inject('shell.overlay', () => ctx.slots.register({name:'shell.overlay',id:'dsh-workdock-session-directory-dialog',order:24}, SessionDirectoryOverlay));
-        ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({name:'conversation.chat.assistant-actions',id:'dsh-workdock-save-reply',order:20,inject:sessionId=>({sessionId,chatSource:replySource(sessionId)})}, SaveReply));
-        ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({name:'conversation.chat.turnTail',id:'dsh-workdock-hide-turn',order:90}, HideTurn));
-        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({name:'conversation.composer.dock',id:'dsh-workdock-restore-turns',order:11,inject:sessionId=>({sessionId})}, RestoreHiddenTurns));
-        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({name:'conversation.composer.dock',id:'dsh-workdock-dock',order:10,inject:sessionId=>({sessionId,dock:true})}, Manager));
-        ctx.slots.inject('shell.overlay', () => ctx.slots.register({name:'shell.overlay',id:'dsh-workdock-colors',order:23}, ColorOverlay));
-        ctx.slots.inject('shell.overlay', () => ctx.slots.register({name:'shell.overlay',id:'dsh-workdock-tree-menu',order:20}, TreeOverlay));
-        ctx.slots.inject('shell.overlay', () => ctx.slots.register({name:'shell.overlay',id:'dsh-workdock-primary-tooltip',order:19}, PrimaryDirectoryTooltip));
-        ctx.slots.inject('shell.overlay', () => ctx.slots.register({name:'shell.overlay',id:'dsh-workdock-experience',order:21}, ExperienceOverlay));
+        return h2(React.Fragment, null, h2("style", null, favoriteCss), h2("button", { type: "button", className: "dpm-favorite-button", "aria-label": !loaded && error ? t2("favoriteReload") : label, "aria-pressed": Boolean(saved), title: error || (!closing ? t2("favoritePending") : label), disabled: busy || !error && (!loaded || !content.trim()), onClick: toggle }, h2(Star, { filled: Boolean(saved) })));
       }
-    };
-  }
-});
+      let stopFavoriteJump = () => {
+      }, favoriteJumpEpoch = 0;
+      ctx.effect(() => () => {
+        favoriteJumpEpoch++;
+        stopFavoriteJump();
+      });
+      async function goToFavorite(item) {
+        const token = ++favoriteJumpEpoch;
+        stopFavoriteJump();
+        let reference;
+        try {
+          let cleanup = function() {
+            stopped = true;
+            observer.disconnect();
+            clearTimeout(timer);
+            clearTimeout(highlightTimer);
+            highlight?.classList.remove("dpm-favorite-highlight");
+          }, find = function() {
+            if (stopped) return;
+            const occurrence = [...document.querySelectorAll('[data-conversation-session][data-conversation-region="chat"]')].find((node2) => node2.getAttribute("data-conversation-session") === item.sessionId);
+            const node = occurrence && [...occurrence.querySelectorAll("[data-chat-turn][data-chat-flow-key]")].find((node2) => node2.getAttribute("data-chat-turn") === String(item.turn) && node2.closest("[data-conversation-session]") === occurrence);
+            if (!node) return;
+            observer.disconnect();
+            clearTimeout(timer);
+            highlight = node;
+            node.scrollIntoView?.({ block: "center", behavior: "instant" });
+            node.classList.add("dpm-favorite-highlight");
+            highlightTimer = setTimeout(cleanup, 2400);
+          };
+          reference = ctx.sessions.retain(item.sessionId, { source: "mainView", facets: { conversation: true } });
+          await reference.ready;
+          if (token !== favoriteJumpEpoch) return;
+          if (item.seq !== void 0) await ctx.sessions.binding(item.sessionId).session.loadThrough(item.seq);
+          if (token !== favoriteJumpEpoch) return;
+          changeHiddenTurns(item.sessionId, item.turn, false);
+          ctx.layout.selectPanel(null);
+          ctx.uiWorkspace.openSession(item.sessionId);
+          let timer, highlightTimer, highlight, stopped = false;
+          const observer = new MutationObserver(find);
+          observer.observe(document.body, { childList: true, subtree: true });
+          timer = setTimeout(() => {
+            cleanup();
+            announce(t2("favoriteMissing"), true);
+          }, 6e3);
+          stopFavoriteJump = cleanup;
+          find();
+        } catch (e2) {
+          if (token === favoriteJumpEpoch) announce(t2("favoriteMissing") + " " + e2.message, true);
+        } finally {
+          reference?.release();
+        }
+      }
+      function SavedCode({ children }) {
+        const code = useRef2(null), [wrap, setWrap] = useState(false);
+        async function copy() {
+          try {
+            if (!navigator.clipboard?.writeText) throw Error(t2("clipboardUnavailable"));
+            await navigator.clipboard.writeText(code.current.textContent);
+            announce(t2("codeCopied"));
+          } catch (e2) {
+            announce(e2.message, true);
+          }
+        }
+        return h2(
+          "div",
+          { className: "dpm-code" },
+          h2(
+            "div",
+            { className: "dpm-row" },
+            h2("span", null, t2("favoriteCode")),
+            h2("button", { type: "button", onClick: () => setWrap(!wrap) }, t2(wrap ? "favoriteUnwrap" : "favoriteWrap")),
+            h2("button", { type: "button", onClick: copy }, t2("copyCode"))
+          ),
+          h2("pre", { ref: code, style: { whiteSpace: wrap ? "pre-wrap" : "pre" } }, children)
+        );
+      }
+      const SavedMarkdown = React.memo(function SavedMarkdown2({ text }) {
+        try {
+          return Wo(text, {
+            disableParsingRawHTML: true,
+            disableAutoLink: true,
+            disableFrontmatter: true,
+            wrapper: "article",
+            forceWrapper: true,
+            overrides: {
+              pre: SavedCode,
+              img: ({ alt }) => alt || null,
+              a: ({ href, children }) => /^(https?:\/\/|mailto:)/i.test(href) ? h2("a", { href, target: "_blank", rel: "noopener noreferrer" }, children) : children
+            }
+          });
+        } catch {
+          return h2("pre", null, text);
+        }
+      });
+      function FavoritesPanel({ projects, activeProjectId, onGuard }) {
+        useSyncExternalStore(favoriteSource.subscribe, favoriteSource.getSnapshot);
+        const [filter, setFilter] = useState(activeProjectId || "*"), [search, setSearch] = useState(""), [selected, setSelected] = useState(null), [draft, setDraft] = useState(null), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [error, setError] = useState("");
+        const lock = useRef2(false), epoch = useRef2(0);
+        const item = favorites.find((value) => value.id === selected), dirty = Boolean(item && draft && (draft.title !== item.title || draft.note !== item.note));
+        const dirtyRef = useRef2(false);
+        dirtyRef.current = dirty;
+        useEffect(() => {
+          onGuard(() => !lock.current && (!dirtyRef.current || window.confirm(t2("favoriteDiscard"))));
+          return () => onGuard(null);
+        }, []);
+        useEffect(() => {
+          if (!dirty) return;
+          const unload = (e2) => {
+            e2.preventDefault();
+            e2.returnValue = "";
+          };
+          window.addEventListener("beforeunload", unload);
+          return () => window.removeEventListener("beforeunload", unload);
+        }, [dirty]);
+        async function reload() {
+          const token = ++epoch.current;
+          setLoading(true);
+          setError("");
+          try {
+            await loadFavorites(true);
+          } catch (e2) {
+            if (token === epoch.current) setError(e2.message);
+          } finally {
+            if (token === epoch.current) setLoading(false);
+          }
+        }
+        useEffect(() => {
+          reload();
+          return () => {
+            epoch.current++;
+          };
+        }, []);
+        const query = search.trim().toLowerCase();
+        const visible = favorites.filter((value) => (filter === "*" || (value.projectId ?? "") === filter) && [value.title, value.note, value.content, value.sessionTitle].some((text) => text.toLowerCase().includes(query))).sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+        function choose(next) {
+          if (lock.current || dirty && !window.confirm(t2("favoriteDiscard"))) return;
+          setSelected(next?.id ?? null);
+          setDraft(next ? { title: next.title, note: next.note } : null);
+          setError("");
+        }
+        const known = new Map(projects.map((project) => [project.id, project.title]));
+        for (const value of favorites) if (value.projectId && !known.has(value.projectId)) known.set(value.projectId, value.projectTitle);
+        function snippet(value) {
+          const at = query ? value.content.toLowerCase().indexOf(query) : -1;
+          return (at > 30 ? "\u2026" : "") + value.content.slice(Math.max(0, at - 30), Math.max(0, at - 30) + 160);
+        }
+        async function mutate(remove = false) {
+          if (lock.current || !item) return;
+          lock.current = true;
+          setBusy(true);
+          setError("");
+          try {
+            if (remove) {
+              await call(void 0, { action: "favorite_remove", id: item.id, revision: item.revision });
+              forgetFavorite(item.id);
+              setSelected(null);
+              setDraft(null);
+              announce(t2("favoriteRemoved"));
+            } else {
+              const value = await call(void 0, { action: "favorite_update", id: item.id, revision: item.revision, ...draft });
+              adoptFavorite(value.favorite);
+              setDraft({ title: value.favorite.title, note: value.favorite.note });
+              announce(t2("favoriteUpdated"));
+            }
+          } catch (e2) {
+            setError(e2.message);
+          } finally {
+            lock.current = false;
+            setBusy(false);
+          }
+        }
+        const button = (text, onClick, props = {}) => h2("button", { type: "button", disabled: busy, onClick, ...props }, text);
+        return h2(
+          "div",
+          { className: "dpm-favorites" },
+          h2("div", { className: "dpm-page-toolbar" }, h2("input", { type: "search", value: search, "aria-label": t2("favoriteSearch"), placeholder: t2("favoriteSearch"), onChange: (e2) => setSearch(e2.target.value) }), h2("select", { "aria-label": t2("favoriteProject"), value: filter, onChange: (e2) => {
+            if (dirty && !window.confirm(t2("favoriteDiscard"))) return;
+            setFilter(e2.target.value);
+            setSelected(null);
+            setDraft(null);
+          } }, h2("option", { value: "*" }, t2("favoriteAll")), h2("option", { value: "" }, t2("favoriteUnassigned")), [...known].map(([id, title]) => h2("option", { key: id, value: id }, title))), button(t2("reload"), () => {
+            if (dirty && !window.confirm(t2("favoriteDiscard"))) return;
+            setSelected(null);
+            setDraft(null);
+            reload();
+          })),
+          error && h2("div", { className: "dpm-error", role: "alert" }, error),
+          loading && h2("p", { role: "status" }, t2("favoriteLoading")),
+          h2(
+            "div",
+            { className: "dpm-favorite-columns" },
+            h2("div", { className: "dpm-favorite-list", "aria-label": t2("favorites") }, visible.map((value) => h2("button", { type: "button", key: value.id, className: "dpm-favorite-item", "aria-current": value.id === selected, disabled: busy, onClick: () => choose(value) }, h2("strong", null, value.title), h2("span", { className: "dpm-favorite-meta" }, (known.get(value.projectId) || value.projectTitle || t2("favoriteUnassigned")) + " / " + value.sessionTitle), h2("span", { className: "dpm-favorite-meta" }, new Date(value.createdAt).toLocaleString()), h2("span", { className: "dpm-favorite-snippet" }, snippet(value)))), !loading && !visible.length && h2("p", { role: "status" }, t2(query || filter !== "*" ? "favoriteNoResults" : "favoriteEmpty"))),
+            h2("section", { className: "dpm-favorite-detail", "aria-label": t2("favoriteSelect") }, item && draft ? h2(
+              React.Fragment,
+              null,
+              h2("label", { className: "dpm-label", htmlFor: "dpm-favorite-title" }, t2("favoriteTitle")),
+              h2("input", { id: "dpm-favorite-title", value: draft.title, maxLength: 500, disabled: busy, onChange: (e2) => setDraft({ ...draft, title: e2.target.value }) }),
+              h2("p", null, (known.get(item.projectId) || item.projectTitle || t2("favoriteUnassigned")) + " / " + item.sessionTitle),
+              h2("div", { className: "dpm-row" }, button(t2("favoriteSource"), () => {
+                if (!dirty || window.confirm(t2("favoriteDiscard"))) goToFavorite(item);
+              }), button(t2("favoriteCopy"), async () => {
+                try {
+                  if (!navigator.clipboard?.writeText) throw Error(t2("clipboardUnavailable"));
+                  await navigator.clipboard.writeText(item.content);
+                  announce(t2("favoriteCopied"));
+                } catch (e2) {
+                  setError(e2.message);
+                }
+              }), button(t2("unfavorite"), () => mutate(true), { className: "dpm-danger" })),
+              h2("p", null, t2("favoriteSnapshot")),
+              h2("div", { className: "dpm-favorite-content" }, h2(SavedMarkdown, { key: item.id, text: item.content })),
+              h2("label", { className: "dpm-label", htmlFor: "dpm-favorite-note" }, t2("favoriteNote")),
+              h2("textarea", { id: "dpm-favorite-note", value: draft.note, maxLength: 32768, disabled: busy, onChange: (e2) => setDraft({ ...draft, note: e2.target.value }) }),
+              h2("div", { className: "dpm-foot" }, button(t2("cancel"), () => choose(item), { disabled: busy || !dirty }), button(t2("save"), () => mutate(), { disabled: busy || !dirty || !draft.title.trim(), className: "dpm-save" }))
+            ) : h2("p", null, t2("favoriteSelect")))
+          )
+        );
+      }
+      function SessionDirectoryButton({ sessionId }) {
+        useSyncExternalStore(directorySource.subscribe, directorySource.getSnapshot);
+        const version = useSyncExternalStore(projectSource.subscribe, projectSource.getSnapshot);
+        const [error, setError] = useState("");
+        useEffect(() => {
+          let alive = true;
+          const refresh = () => {
+            if (sessionId) call(sessionId, { action: "get_session_directory" }).then(() => {
+              if (alive) setError("");
+            }).catch((e2) => {
+              if (alive) setError(e2.message);
+            });
+          };
+          refresh();
+          window.addEventListener("focus", refresh);
+          return () => {
+            alive = false;
+            window.removeEventListener("focus", refresh);
+          };
+        }, [sessionId, version]);
+        const info = directoryCache.get(sessionId), source = info?.source === "session" ? "directoryCustom" : info?.source === "project" ? "directoryFollow" : "directoryInitial";
+        const title = t2("sessionDirectory") + "\n" + (error || info?.validationError || (!info ? t2("directoryLoading") : (info.effectivePath || "\u2014") + "\n" + t2("directorySource") + ": " + t2(source)));
+        return h2("button", { type: "button", className: "dpm-directory-button", disabled: !sessionId, title, "aria-label": t2("sessionDirectory"), "aria-haspopup": "dialog", "data-override": info?.source === "session", onClick: (e2) => openSessionDirectory(sessionId, e2.currentTarget) }, h2(FolderIcon));
+      }
+      function SessionDirectoryOverlay() {
+        useSyncExternalStore(directorySource.subscribe, directorySource.getSnapshot);
+        const request = directoryRequest, dialog = useRef2(null), current = useRef2(request), lock = useRef2(false);
+        current.current = request;
+        const [info, setInfo] = useState(null), [path, setPath] = useState(null), [mode, setMode] = useState("follow"), [error, setError] = useState(""), [busy, setBusy] = useState(false), [loading, setLoading] = useState(false);
+        const dirty = Boolean(info) && (mode === "custom" ? path : null) !== info.path;
+        const close = () => {
+          if (lock.current) return;
+          directoryRequest = null;
+          publishDirectory();
+          request?.trigger?.focus({ preventScroll: true });
+        };
+        async function load(target = request) {
+          if (!target || lock.current) return;
+          lock.current = true;
+          setLoading(true);
+          setError("");
+          try {
+            const value = await call(target.sessionId, { action: "get_session_directory" });
+            if (current.current !== target) return;
+            if (!value.sessionDirectory) throw new Error(t2("needSession"));
+            setInfo(value.sessionDirectory);
+            setPath(value.sessionDirectory.path);
+            setMode(value.sessionDirectory.path ? "custom" : "follow");
+            setError(value.sessionDirectory.validationError || "");
+          } catch (e2) {
+            if (current.current === target) setError(e2.message);
+          } finally {
+            if (current.current === target) {
+              lock.current = false;
+              setLoading(false);
+            }
+          }
+        }
+        useEffect(() => {
+          current.current = request;
+          setInfo(null);
+          setPath(null);
+          setMode("follow");
+          setError("");
+          setBusy(false);
+          setLoading(false);
+          lock.current = false;
+          if (request) {
+            load(request);
+            dialog.current?.focus();
+          }
+          return () => {
+            current.current = null;
+          };
+        }, [request]);
+        useEffect(() => {
+          if (!request || !dirty) return;
+          const unload = (e2) => {
+            e2.preventDefault();
+            e2.returnValue = "";
+          };
+          window.addEventListener("beforeunload", unload);
+          return () => window.removeEventListener("beforeunload", unload);
+        }, [request, dirty]);
+        async function pick() {
+          if (lock.current) return;
+          const target = request;
+          lock.current = true;
+          setBusy(true);
+          setError("");
+          try {
+            const response = await ctx.remote.directoryPicker.pick();
+            if (!response.ok) throw new Error(response.error.message);
+            if (current.current === target && response.value?.trim()) {
+              setPath(response.value.trim());
+              setMode("custom");
+            }
+          } catch (e2) {
+            if (current.current === target) setError(e2.message);
+          } finally {
+            if (current.current === target) {
+              lock.current = false;
+              setBusy(false);
+            }
+          }
+        }
+        async function save(follow = false) {
+          if (lock.current || !info || !follow && mode === "custom" && !path) return;
+          const target = request;
+          lock.current = true;
+          setBusy(true);
+          setError("");
+          try {
+            await call(target.sessionId, { action: "set_session_directory", path: follow || mode === "follow" ? null : path, directoryRevision: info.revision });
+            if (current.current === target) {
+              lock.current = false;
+              close();
+              announce(t2("directorySaved"));
+            }
+          } catch (e2) {
+            if (current.current === target) setError(e2.message);
+          } finally {
+            if (current.current === target) {
+              lock.current = false;
+              setBusy(false);
+            }
+          }
+        }
+        function keyboard(e2) {
+          if (e2.key === "Escape") {
+            e2.preventDefault();
+            e2.stopPropagation();
+            close();
+          }
+          if (e2.key === "Enter" && (e2.ctrlKey || e2.metaKey)) {
+            e2.preventDefault();
+            if (dirty) save();
+          }
+          if (e2.key === "Tab") {
+            const nodes = [...dialog.current.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled)")];
+            if (!nodes.length) {
+              e2.preventDefault();
+              return;
+            }
+            const first = nodes[0], last = nodes[nodes.length - 1];
+            if (e2.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) {
+              e2.preventDefault();
+              last.focus();
+            } else if (!e2.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) {
+              e2.preventDefault();
+              first.focus();
+            }
+          }
+        }
+        if (!request) return null;
+        const disabled = busy || loading, folders = info?.folders || [];
+        const button = (label, onClick, props = {}) => h2("button", { type: "button", disabled, onClick, ...props }, label);
+        return h2("div", { className: "dpm" }, h2("style", null, css), h2("div", { className: "dpm-backdrop", "data-window-drag-exclude": "", onClick: (e2) => {
+          if (e2.target === e2.currentTarget) close();
+        } }, h2(
+          "section",
+          { className: "dpm-dialog dpm-edit", ref: dialog, role: "dialog", "aria-modal": true, "aria-label": t2("sessionDirectory"), "aria-busy": disabled, tabIndex: -1, onKeyDown: keyboard },
+          h2("div", { className: "dpm-head" }, h2("h2", null, t2("sessionDirectory")), button("\xD7", () => close(), { "aria-label": t2("close") })),
+          loading && h2("p", { role: "status" }, t2("directoryLoading")),
+          info && h2(
+            React.Fragment,
+            null,
+            h2("div", { className: "dpm-directory-summary" }, t2("directoryCurrent"), h2("strong", { className: "dpm-directory-path" }, info.effectivePath || "\u2014"), t2("directorySource") + ": " + t2(info.source === "session" ? "directoryCustom" : info.source === "project" ? "directoryFollow" : "directoryInitial")),
+            h2("label", { className: "dpm-directory-mode" }, h2("input", { type: "radio", name: "dpm-directory-mode", value: "follow", checked: mode === "follow", disabled, onChange: () => setMode("follow") }), t2("directoryFollow")),
+            h2("div", { className: "dpm-path" }, info.projectPrimary || t2("directoryInitial")),
+            h2("label", { className: "dpm-directory-mode" }, h2("input", { type: "radio", name: "dpm-directory-mode", value: "custom", checked: mode === "custom", disabled, onChange: () => {
+              setMode("custom");
+              if (!path) setPath(info.effectivePath || folders[0] || null);
+            } }), t2("directoryCustom")),
+            mode === "custom" && h2(
+              "div",
+              null,
+              folders.length > 0 && h2("select", { className: "dpm-directory-folders", "aria-label": t2("directoryCustom"), disabled, value: folders.includes(path) ? path : "", onChange: (e2) => setPath(e2.target.value || null) }, h2("option", { value: "", disabled: true }, t2("directoryChoose")), folders.map((folder) => h2("option", { key: folder, value: folder }, folder))),
+              h2("div", { className: "dpm-directory-selected" }, path || t2("directoryPick")),
+              button(t2("directoryChoose"), pick),
+              path && !folders.includes(path) && h2("p", { className: "dpm-directory-note" }, t2("directoryOutside"))
+            ),
+            h2("p", { className: "dpm-directory-note" }, t2("directoryNote"))
+          ),
+          error && h2("div", { className: "dpm-error", role: "alert" }, error),
+          h2(
+            "div",
+            { className: "dpm-foot" },
+            info?.path && button(t2("directoryRestore"), () => save(true), { className: "dpm-directory-restore" }),
+            error && button(t2("directoryRetry"), () => load()),
+            button(t2("cancel"), () => close(), { className: "dpm-cancel" }),
+            button(t2("save"), () => save(), { className: "dpm-save", disabled: disabled || !info || !dirty || mode === "custom" && !path })
+          )
+        )));
+      }
+      const PAGE_ID = "dsh-workdock-projects";
+      ctx.effect(() => {
+        const mounted = /* @__PURE__ */ new Map();
+        const clearLabel = (row) => {
+          row.removeAttribute("data-dpm-label-color");
+          row.style.removeProperty("--dpm-label-color");
+        };
+        const style = document.createElement("style");
+        style.textContent = colorCss;
+        document.head.append(style);
+        const sync = () => {
+          for (const [row, button] of mounted) if (!row.isConnected) {
+            clearLabel(row);
+            button.remove();
+            mounted.delete(row);
+          }
+          const workspaces = ctx.workspaces.list.getSnapshot().items;
+          for (const row of document.querySelectorAll('[data-row-key^="workspace:"],[data-row-key^="session:"]')) {
+            const key = row.getAttribute("data-row-key"), isSession = key.startsWith("session:");
+            const workspace = isSession ? null : workspaces.find((w) => w.workspaceId === key.slice(10));
+            if (!isSession && !workspace) {
+              clearLabel(row);
+              mounted.get(row)?.remove();
+              mounted.delete(row);
+              continue;
+            }
+            const target = isSession ? { target: "session", id: key.slice(8) } : workspaceColorTarget(workspace);
+            let button = mounted.get(row);
+            if (!button) {
+              button = document.createElement("button");
+              button.type = "button";
+              button.className = "dpm-sidebar-color";
+              button.setAttribute("aria-haspopup", "menu");
+              const dot = document.createElement("span");
+              dot.className = "dpm-color-dot";
+              dot.setAttribute("aria-hidden", "true");
+              button.append(dot);
+              button.addEventListener("pointerdown", (e2) => e2.stopPropagation());
+              button.addEventListener("click", (e2) => {
+                e2.preventDefault();
+                e2.stopPropagation();
+                openColor(button.colorTarget, button);
+              });
+              mounted.set(row, button);
+            }
+            button.colorTarget = target;
+            const color = colorFor(target), label = t2("colorLabel") + ": " + (isHexColor(color) ? color : t2(color || "colorNone"));
+            if (color) {
+              row.dataset.dpmLabelColor = color;
+              row.style.setProperty("--dpm-label-color", colorValue(color));
+            } else clearLabel(row);
+            if (button.title !== label) {
+              button.title = label;
+              button.setAttribute("aria-label", label);
+            }
+            if (button.dataset.color !== (color || "")) {
+              button.dataset.color = color || "";
+              button.firstChild.style.setProperty("--dpm-color", colorValue(color) || "transparent");
+            }
+            if (button.parentElement !== row) row.append(button);
+          }
+        };
+        const observer = new MutationObserver(sync);
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-row-key"] });
+        colorListeners.add(sync);
+        projectListeners.add(sync);
+        const unsubscribe = ctx.workspaces.list.subscribe?.(sync);
+        sync();
+        call(void 0, { action: "list" }).catch((e2) => announce(e2.message, true));
+        return () => {
+          observer.disconnect();
+          unsubscribe?.();
+          colorListeners.delete(sync);
+          projectListeners.delete(sync);
+          for (const [row, button] of mounted) {
+            clearLabel(row);
+            button.remove();
+          }
+          mounted.clear();
+          style.remove();
+        };
+      });
+      function ColorOverlay() {
+        useSyncExternalStore(colorSource.subscribe, colorSource.getSnapshot);
+        const request = colorRequest, menu = useRef2(null), lock = useRef2(false), current = useRef2(request);
+        current.current = request;
+        const [busy, setBusy] = useState(false), [error, setError] = useState(""), [position, setPosition] = useState({ left: 8, top: 8 });
+        const [custom, setCustom] = useState("#6d9fe0");
+        const validCustom = isHexColor(custom);
+        const close = (focus = false) => {
+          publishColor(null);
+          if (focus) request?.trigger?.focus({ preventScroll: true });
+        };
+        useEffect(() => {
+          setError("");
+          setBusy(false);
+          lock.current = false;
+          if (!request) return;
+          setCustom(colorValue(colorFor(request)) || palette.blue);
+          const rect = menu.current?.getBoundingClientRect();
+          setPosition({ left: Math.max(8, Math.min(request.x, window.innerWidth - (rect?.width || 206) - 8)), top: Math.max(8, Math.min(request.y, window.innerHeight - (rect?.height || 260) - 8)) });
+          (menu.current?.querySelector("[aria-checked=true]") || menu.current?.querySelector("input[type=text]"))?.focus({ preventScroll: true });
+          const outside = (e2) => {
+            if (!menu.current?.contains(e2.target)) close();
+          };
+          const escape = (e2) => {
+            if (e2.key === "Escape") {
+              e2.preventDefault();
+              e2.stopPropagation();
+              close(true);
+            }
+          };
+          const dismiss = () => close();
+          const onScroll = (e2) => {
+            if (menu.current?.contains(e2.target)) return;
+            if (e2.target === document || e2.target === window || e2.target?.contains?.(request.trigger)) close();
+          };
+          document.addEventListener("pointerdown", outside, true);
+          document.addEventListener("keydown", escape, true);
+          window.addEventListener("resize", dismiss);
+          document.addEventListener("scroll", onScroll, true);
+          return () => {
+            document.removeEventListener("pointerdown", outside, true);
+            document.removeEventListener("keydown", escape, true);
+            window.removeEventListener("resize", dismiss);
+            document.removeEventListener("scroll", onScroll, true);
+          };
+        }, [request]);
+        async function select(color) {
+          if (lock.current) return;
+          lock.current = true;
+          setBusy(true);
+          setError("");
+          try {
+            await call(void 0, { action: "set_color", target: request.target, id: request.id, color });
+            if (current.current === request) {
+              close(true);
+              announce(t2("colorSaved"));
+            }
+          } catch (e2) {
+            if (current.current === request) setError(e2.message);
+          } finally {
+            if (current.current === request) {
+              lock.current = false;
+              setBusy(false);
+            }
+          }
+        }
+        function keyboard(e2) {
+          if (!["ArrowDown", "ArrowUp", "Home", "End", "Tab"].includes(e2.key)) return;
+          if (e2.key !== "Tab" && e2.target.matches("input")) return;
+          const items = [...menu.current.querySelectorAll(e2.key === "Tab" ? "button:not(:disabled),input:not(:disabled)" : "[role=menuitemradio]:not(:disabled)")];
+          if (!items.length) return;
+          e2.preventDefault();
+          const index = items.indexOf(document.activeElement), back = e2.key === "ArrowUp" || e2.key === "Tab" && e2.shiftKey;
+          items[e2.key === "Home" ? 0 : e2.key === "End" ? items.length - 1 : (index + (back ? -1 : 1) + items.length) % items.length].focus();
+        }
+        if (!request) return null;
+        return h2("div", { className: "dpm" }, h2("style", null, css), h2(
+          "div",
+          { ref: menu, className: "dpm-menu dpm-color-menu", "data-window-drag-exclude": "", role: "menu", "aria-label": t2("colorLabel"), style: position, onKeyDown: keyboard },
+          h2("div", { className: "dpm-menu-title" }, t2("colorLabel")),
+          [null, ...Object.keys(palette)].map((color) => h2("button", { key: color || "none", type: "button", role: "menuitemradio", "aria-checked": colorFor(request) === color, disabled: busy, onClick: () => select(color) }, h2(ColorDot, { color }), t2(color || "colorNone"))),
+          h2(
+            "form",
+            { className: "dpm-color-custom", "aria-label": t2("colorCustom"), onSubmit: (e2) => {
+              e2.preventDefault();
+              if (validCustom) select(custom.toLowerCase());
+            } },
+            h2("label", { htmlFor: "dpm-color-hex" }, t2("colorCustom")),
+            h2(
+              "div",
+              { className: "dpm-color-inputs" },
+              h2("input", { type: "color", "aria-label": t2("colorPicker"), disabled: busy, value: validCustom ? custom.toLowerCase() : palette.blue, onChange: (e2) => setCustom(e2.target.value) }),
+              h2("input", { id: "dpm-color-hex", type: "text", "aria-label": t2("colorHex"), "aria-describedby": "dpm-color-hint", "aria-invalid": !validCustom, disabled: busy, value: custom, placeholder: "#FF8800", maxLength: 7, spellCheck: false, onChange: (e2) => setCustom(e2.target.value) })
+            ),
+            h2("span", { id: "dpm-color-hint", className: "dpm-color-hint" }, t2("colorHexHint")),
+            h2("button", { type: "submit", disabled: busy || !validCustom }, t2("colorApply"))
+          ),
+          error && h2("div", { className: "dpm-error", role: "alert" }, error)
+        ));
+      }
+      function openProjects() {
+        publishTree(null);
+        ctx.layout.selectPanel(PAGE_ID);
+      }
+      function ProjectPage() {
+        return h2(Manager, { page: true, initialOpen: true, hiddenLauncher: true });
+      }
+      function Manager({ sessionId: providedId, dock = false, page = false, initialProject = null, initialOpen = false, hiddenLauncher = false, workspaceId, onClose }) {
+        const [tab, setTab] = useState("projects");
+        const favoriteGuard = useRef2(null);
+        function changeTab(value) {
+          if (value === tab) return;
+          if (favoriteGuard.current && !favoriteGuard.current()) return;
+          setTab(value);
+        }
+        const version = useSyncExternalStore(projectSource.subscribe, projectSource.getSnapshot);
+        useSyncExternalStore(colorSource.subscribe, colorSource.getSnapshot);
+        const sessions = useSyncExternalStore(ctx.sessions.list.subscribe, ctx.sessions.list.getSnapshot);
+        const sessionId = providedId ?? Object.values(sessions.byId).find((s) => (s.retainedBy.mainView ?? 0) > 0)?.id;
+        const [open, setOpen] = useState(initialOpen), [state, setState] = useState({ projects: [], activeProjectId: null, directoryWarnings: [] });
+        const [draft, setDraft] = useState(initialProject), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+        const [search, setSearch] = useState(""), [sort, setSort] = useState(() => {
+          try {
+            return localStorage.getItem("dsh-workdock-sort") || "name";
+          } catch {
+            return "name";
+          }
+        });
+        const [pageNumber, setPageNumber] = useState(1), [pageSize, setPageSize] = useState(() => {
+          try {
+            const size = Number(localStorage.getItem("dsh-workdock-page-size"));
+            return [10, 25, 50, 100].includes(size) ? size : 25;
+          } catch {
+            return 25;
+          }
+        });
+        const [loading, setLoading] = useState(true), [launching, setLaunching] = useState(false);
+        const launcher = useRef2(null);
+        const [directoryWarnings, setDirectoryWarnings] = useState([]), [removed, setRemoved] = useState(null);
+        const [directoryPolicy, setDirectoryPolicy] = useState("");
+        const dialog = useRef2(null), nameInput = useRef2(null), generation = useRef2(0), lock = useRef2(false), checkGeneration = useRef2(0);
+        const baseline = useRef2(JSON.stringify(initialProject)), manualName = useRef2(Boolean(initialProject?.title)), undoTimer = useRef2(null), draftEpoch = useRef2(0);
+        const currentId = useRef2(sessionId);
+        currentId.current = sessionId;
+        const dirty = Boolean(draft) && JSON.stringify(draft) !== baseline.current;
+        function clearUndo() {
+          clearTimeout(undoTimer.current);
+          setRemoved(null);
+        }
+        useEffect(() => () => {
+          clearTimeout(undoTimer.current);
+          checkGeneration.current++;
+        }, []);
+        useEffect(() => {
+          if (!dirty) return;
+          const unload = (e2) => {
+            e2.preventDefault();
+            e2.returnValue = "";
+          };
+          window.addEventListener("beforeunload", unload);
+          return () => window.removeEventListener("beforeunload", unload);
+        }, [dirty]);
+        async function refresh(id = sessionId) {
+          const token = ++generation.current;
+          setLoading(true);
+          try {
+            const value = await call(id, { action: "list" });
+            if (token === generation.current && id === currentId.current) setState(value);
+          } finally {
+            if (token === generation.current && id === currentId.current) setLoading(false);
+          }
+        }
+        useEffect(() => {
+          refresh().catch((e2) => setError(e2.message));
+          return () => {
+            generation.current++;
+          };
+        }, [sessionId, open, version]);
+        useEffect(() => {
+          setLaunching(false);
+          return () => {
+            launcher.current = null;
+          };
+        }, [sessionId]);
+        async function openCurrentProject() {
+          if (!sessionId || launcher.current) return;
+          const request = { sessionId };
+          launcher.current = request;
+          setLaunching(true);
+          setError("");
+          const token = ++generation.current;
+          try {
+            const value = await call(sessionId, { action: "list" });
+            if (launcher.current !== request || currentId.current !== sessionId) return;
+            const project = value.projects.find((p) => p.id === value.activeProjectId);
+            if (value.activeProjectId && !project) throw new Error(t2("conflict"));
+            if (token === generation.current) {
+              setState(value);
+              setLoading(false);
+            }
+            publishTree({ manage: true, project: project ? structuredClone(project) : { title: "", folders: [], primary: "" }, sessionId, sequence: ++requestSequence });
+          } catch (e2) {
+            if (launcher.current === request && currentId.current === sessionId) {
+              setError(e2.message);
+              announce(e2.message, true);
+            }
+          } finally {
+            if (launcher.current === request) {
+              launcher.current = null;
+              setLaunching(false);
+              if (token === generation.current) setLoading(false);
+            }
+          }
+        }
+        function close(force = false) {
+          if (!force && favoriteGuard.current && !favoriteGuard.current()) return;
+          if (!force && dirty && !window.confirm(t2("discard"))) return;
+          clearUndo();
+          checkGeneration.current++;
+          draftEpoch.current++;
+          setDraft(null);
+          setError("");
+          if (page) {
+            if (!draft) ctx.layout.selectPanel(null);
+            return;
+          }
+          setOpen(false);
+          onClose?.();
+        }
+        useEffect(() => {
+          if (!open || page && !draft) return;
+          const before = document.activeElement;
+          if (!draft) dialog.current?.focus();
+          return () => {
+            if (before?.isConnected) before.focus();
+          };
+        }, [open, Boolean(draft)]);
+        useEffect(() => {
+          if (page) dialog.current?.focus();
+        }, []);
+        useEffect(() => {
+          if (open && draft) nameInput.current?.focus();
+        }, [open, Boolean(draft)]);
+        async function action(args) {
+          if (lock.current) return null;
+          if (["save", "bind"].includes(args.action) && !sessionId) {
+            setError(t2("needSession"));
+            return null;
+          }
+          lock.current = true;
+          setBusy(true);
+          setError("");
+          try {
+            const result = await call(sessionId, args);
+            if (workspaceId && args.action === "remove") await ctx.workspaces.delete(workspaceId);
+            if (!["save", "bind"].includes(args.action)) await refresh().catch((e2) => setError(e2.message));
+            return result;
+          } catch (e2) {
+            setError(e2.message);
+            return null;
+          } finally {
+            lock.current = false;
+            setBusy(false);
+          }
+        }
+        function edit(p) {
+          if (!sessionId) {
+            setError(t2("needSession"));
+            return;
+          }
+          clearUndo();
+          draftEpoch.current++;
+          checkGeneration.current++;
+          const next = p ? structuredClone(p) : { title: "", folders: [], primary: "" };
+          baseline.current = JSON.stringify(next);
+          manualName.current = Boolean(p?.title);
+          setDraft(next);
+          setDirectoryPolicy("");
+          setError("");
+          setDirectoryWarnings((state.directoryWarnings || []).filter((w) => w.projectId === p?.id));
+        }
+        async function checkPaths(folders) {
+          const token = ++checkGeneration.current;
+          try {
+            const value = await call(void 0, { action: "check_directories", folders });
+            if (token === checkGeneration.current) setDirectoryWarnings(value.directoryWarnings || []);
+          } catch (e2) {
+            if (token === checkGeneration.current) setError(e2.message);
+          }
+        }
+        useEffect(() => {
+          if (draft) checkPaths(draft.folders);
+        }, [draft?.folders]);
+        async function pick() {
+          if (lock.current) return;
+          lock.current = true;
+          setBusy(true);
+          setError("");
+          const epoch = draftEpoch.current;
+          try {
+            const response = await ctx.remote.directoryPicker.pick();
+            if (!response.ok) throw new Error(response.error.message);
+            const path = response.value?.trim();
+            if (path && epoch === draftEpoch.current) setDraft((d) => {
+              if (!d) return d;
+              return { ...d, title: !d.title && !manualName.current ? folderName(path) : d.title, folders: [.../* @__PURE__ */ new Set([...d.folders, path])], primary: d.primary || path };
+            });
+          } catch (e2) {
+            setError(e2.message);
+          } finally {
+            lock.current = false;
+            setBusy(false);
+          }
+        }
+        function removeFolder(folder) {
+          clearUndo();
+          setRemoved({ folder, index: draft.folders.indexOf(folder), before: draft.folders[draft.folders.indexOf(folder) - 1], after: draft.folders[draft.folders.indexOf(folder) + 1], wasPrimary: draft.primary === folder });
+          setDraft((d) => ({ ...d, folders: d.folders.filter((f) => f !== folder), primary: d.primary === folder ? "" : d.primary }));
+          undoTimer.current = setTimeout(() => setRemoved(null), 8e3);
+        }
+        function undo() {
+          const item = removed;
+          clearUndo();
+          if (!item) return;
+          setDraft((d) => {
+            const folders = [...d.folders];
+            if (!folders.includes(item.folder)) {
+              const after = folders.indexOf(item.after), before = folders.indexOf(item.before);
+              folders.splice(after >= 0 ? after : before >= 0 ? before + 1 : Math.min(item.index, folders.length), 0, item.folder);
+            }
+            return { ...d, folders, primary: item.wasPrimary && !d.primary ? item.folder : d.primary };
+          });
+        }
+        const needsDirectoryPolicy = Boolean(state.sessionDirectory?.path && draft && draft.id !== state.activeProjectId);
+        const valid = Boolean(sessionId && draft?.title.trim() && draft.primary && draft.folders.includes(draft.primary) && (!needsDirectoryPolicy || directoryPolicy));
+        async function save() {
+          if (!valid || lock.current) return;
+          if (await action({ action: "save", ...draft, ...needsDirectoryPolicy ? { directoryPolicy, directoryRevision: state.sessionDirectory.revision } : {} })) close(true);
+        }
+        async function newChat(p) {
+          if (lock.current) return;
+          lock.current = true;
+          setBusy(true);
+          setError("");
+          try {
+            await call(void 0, { action: "touch", id: p.id });
+            const workspace = await ctx.workspaces.create({ path: p.primary });
+            await openNewSession(workspace.workspaceId, () => close(true));
+          } catch (e2) {
+            setError(e2.message);
+          } finally {
+            lock.current = false;
+            setBusy(false);
+          }
+        }
+        function keyboard(e2) {
+          if (e2.key === "Enter" && (e2.ctrlKey || e2.metaKey)) {
+            e2.preventDefault();
+            e2.stopPropagation();
+            if (draft) save();
+            return;
+          }
+          if (e2.key === "Escape") {
+            e2.preventDefault();
+            e2.stopPropagation();
+            if (!busy) close();
+          }
+          if (e2.key === "Tab") {
+            const nodes = [...dialog.current.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]')];
+            if (!nodes.length) {
+              e2.preventDefault();
+              return;
+            }
+            const first = nodes[0], last = nodes[nodes.length - 1];
+            if (e2.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) {
+              e2.preventDefault();
+              last.focus();
+            } else if (!e2.shiftKey && document.activeElement === last) {
+              e2.preventDefault();
+              first.focus();
+            }
+          }
+        }
+        const button = (text, onClick, props = {}) => h2("button", { type: "button", disabled: busy, onClick, ...props }, text);
+        const active = state.projects.find((p) => p.id === state.activeProjectId);
+        const query = search.trim().toLowerCase();
+        const compare = (a, b) => a.localeCompare(b);
+        const ordered = state.projects.filter((p) => [p.title, p.primary, ...p.folders].some((v) => v.toLowerCase().includes(query))).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (sort === "recent" ? (b.lastUsedAt || 0) - (a.lastUsedAt || 0) : compare(a.title, b.title)) || compare(a.id, b.id));
+        const pages = Math.max(1, Math.ceil(ordered.length / pageSize)), currentPage = Math.min(pageNumber, pages);
+        const visible = ordered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+        useEffect(() => {
+          setPageNumber((n) => Math.min(n, pages));
+        }, [pages]);
+        const warnings = (items, projectId) => items.filter((w) => !projectId || w.projectId === projectId).map((w) => h2("div", { key: w.path, className: "dpm-error", role: "status" }, w.path + ": " + w.error));
+        const projectActions = (p) => h2("div", { className: "dpm-row" }, button(t2("edit"), () => edit(p), { disabled: busy || !sessionId }), button(t2("colorLabel"), (e2) => openColor({ target: "project", id: p.id }, e2.currentTarget)), button(t2("newChat"), () => newChat(p)), button(t2(p.pinned ? "unpin" : "pin"), () => action({ action: "pin", id: p.id })), button(t2("openFolder"), () => action({ action: "open_folder", id: p.id })));
+        return h2(
+          "div",
+          { className: page ? "dpm dpm-page" : "dpm" },
+          h2("style", null, css),
+          !hiddenLauncher && h2("button", { type: "button", className: dock ? "dpm-dock" : "dpm-launch", onClick: dock ? openCurrentProject : openProjects, disabled: dock && (loading || busy || launching || !sessionId), title: dock ? active ? t2("edit") + ": " + active.title + "\n" + active.primary : t2("add") : active?.primary, "aria-label": dock ? active ? t2("edit") + ": " + active.title : t2("add") : void 0, "aria-haspopup": dock ? "dialog" : void 0 }, dock ? h2("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinejoin: "round", strokeLinecap: "round", "aria-hidden": true }, h2("path", { d: "m12 3-9 5 9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" })) : "\u25B1 " + t2("title")),
+          page && h2(
+            "section",
+            { className: "dpm-page-content", ref: draft ? void 0 : dialog, tabIndex: -1, "aria-label": t2("title"), inert: Boolean(draft) },
+            h2("header", { className: "dpm-page-header" }, h2("div", null, h2("h1", null, t2("title")), h2("p", null, t2("pageHint") + " \xB7 " + t2("projectCount") + ": " + state.projects.length)), button(t2("backToChat"), () => close())),
+            h2("nav", { className: "dpm-tabs", "aria-label": t2("title") }, button(t2("title"), () => changeTab("projects"), { "aria-pressed": tab === "projects" }), button(t2("favorites"), () => changeTab("favorites"), { "aria-pressed": tab === "favorites" })),
+            tab === "favorites" && h2(FavoritesPanel, { projects: state.projects, activeProjectId: state.activeProjectId, onGuard: (value) => {
+              favoriteGuard.current = value;
+            } }),
+            h2(
+              "div",
+              { className: "dpm-project-tab", style: { display: tab === "projects" ? "contents" : "none" } },
+              h2(
+                "div",
+                { className: "dpm-page-toolbar" },
+                h2("input", { value: search, type: "search", placeholder: t2("search"), "aria-label": t2("search"), onChange: (e2) => {
+                  setSearch(e2.target.value);
+                  setPageNumber(1);
+                } }),
+                h2("label", null, t2("sort"), h2("select", { "aria-label": t2("sort"), value: sort, onChange: (e2) => {
+                  setSort(e2.target.value);
+                  setPageNumber(1);
+                  try {
+                    localStorage.setItem("dsh-workdock-sort", e2.target.value);
+                  } catch {
+                  }
+                } }, ...["name", "recent"].map((key) => h2("option", { key, value: key }, t2("order" + key[0].toUpperCase() + key.slice(1)))))),
+                button(t2("reload"), () => action({ action: "list" })),
+                button("+ " + t2("add"), () => edit(null), { className: "dpm-save", disabled: busy || !sessionId })
+              ),
+              !sessionId && h2("p", null, t2("needSession")),
+              error && !draft && h2("div", { className: "dpm-error", role: "alert" }, error),
+              h2("div", { className: "dpm-table-scroll", "aria-busy": loading }, h2(
+                "table",
+                { className: "dpm-table", "aria-label": t2("title") },
+                h2("thead", null, h2("tr", null, ...["name", "primary", "folderCount", "actions"].map((key) => h2("th", { key, scope: "col" }, t2(key))))),
+                h2(
+                  "tbody",
+                  null,
+                  visible.map((p) => h2(
+                    "tr",
+                    { className: "dpm-card", key: p.id, "data-project-id": p.id },
+                    h2("td", null, h2(ColorDot, { color: colorFor({ target: "project", id: p.id }) }), h2("strong", { style: { color: colorValue(colorFor({ target: "project", id: p.id })) } }, (p.pinned ? "\u2316 " : "") + p.title), p.id === state.activeProjectId && h2("span", { className: "dpm-badge" }, t2("active"))),
+                    h2("td", null, h2("div", { className: "dpm-path", title: p.primary }, p.primary), warnings(state.directoryWarnings || [], p.id)),
+                    h2("td", { className: "dpm-count", title: p.folders.join("\n") }, p.folders.length),
+                    h2("td", { className: "dpm-actions" }, projectActions(p))
+                  )),
+                  !visible.length && h2("tr", null, h2("td", { colSpan: 4, className: "dpm-table-empty", role: "status" }, t2(loading ? "loading" : query ? "noResults" : "empty")))
+                )
+              )),
+              h2(
+                "footer",
+                { className: "dpm-pagination" },
+                h2("span", { role: "status", "aria-live": "polite" }, t2("pageStatus").replace("{page}", currentPage).replace("{pages}", pages).replace("{count}", ordered.length)),
+                h2("label", null, t2("pageSize"), h2("select", { "aria-label": t2("pageSize"), value: pageSize, onChange: (e2) => {
+                  const size = Number(e2.target.value);
+                  setPageSize(size);
+                  setPageNumber(1);
+                  try {
+                    localStorage.setItem("dsh-workdock-page-size", String(size));
+                  } catch {
+                  }
+                } }, ...[10, 25, 50, 100].map((size) => h2("option", { key: size, value: size }, size)))),
+                h2("nav", { "aria-label": t2("title") }, button(t2("previousPage"), () => setPageNumber(currentPage - 1), { disabled: busy || currentPage <= 1 }), button(t2("nextPage"), () => setPageNumber(currentPage + 1), { disabled: busy || currentPage >= pages }))
+              )
+            )
+          ),
+          open && draft && h2(
+            "div",
+            { className: "dpm-backdrop", "data-window-drag-exclude": "", onClick: (e2) => {
+              if (e2.target === e2.currentTarget && !busy) close();
+            } },
+            h2(
+              "section",
+              { className: "dpm-dialog dpm-edit", ref: dialog, tabIndex: -1, role: "dialog", "aria-modal": true, "aria-label": t2(draft.id ? "edit" : "add"), onKeyDown: keyboard },
+              h2("div", { className: "dpm-head" }, h2("h2", null, t2(draft.id ? "edit" : "add")), button("\xD7", () => close(), { "aria-label": t2("close") })),
+              h2(
+                React.Fragment,
+                null,
+                !sessionId && h2("p", null, t2("needSession")),
+                h2("label", { className: "dpm-sr-only", htmlFor: "dpm-name" }, t2("name")),
+                h2("div", { className: "dpm-name-field" }, h2(FolderIcon), h2("input", { ref: nameInput, id: "dpm-name", value: draft.title, disabled: busy || !sessionId, onChange: (e2) => {
+                  manualName.current = true;
+                  setDraft({ ...draft, title: e2.target.value });
+                } })),
+                h2("label", { className: "dpm-label" }, t2("folders")),
+                h2(
+                  "div",
+                  { className: "dpm-folder-box" },
+                  draft.folders.map((folder) => h2(
+                    "div",
+                    { key: folder },
+                    h2(
+                      "div",
+                      { className: "dpm-source", "data-primary": draft.primary === folder, tabIndex: 0, "aria-label": folder },
+                      h2("div", { className: "dpm-folder-main", title: folder }, h2(FolderIcon), h2("span", { className: "dpm-folder-name" }, folderLabel(folder, draft.folders))),
+                      draft.primary === folder ? h2("span", { className: "dpm-badge" }, t2("primary")) : button(t2("setPrimaryButton"), () => setDraft({ ...draft, primary: folder }), { className: "dpm-set-primary", "aria-label": t2("setPrimaryButton") + ": " + folder }),
+                      button("\xD7", () => removeFolder(folder), { className: "dpm-folder-remove", "aria-label": t2("removeFolder") + ": " + folder, title: t2("removeFolder") })
+                    ),
+                    warnings(directoryWarnings.filter((w) => w.path === folder))
+                  )),
+                  button(h2(React.Fragment, null, h2(FolderIcon, { add: true }), h2("span", null, t2("addFolder"))), () => pick(), { className: "dpm-folder-add", disabled: busy || !sessionId })
+                ),
+                removed && h2("div", { className: "dpm-removed-folder", role: "status" }, t2("removedFolder") + ": " + removed.folder + " ", button(t2("undo"), undo, { className: "dpm-undo" })),
+                needsDirectoryPolicy && h2("label", { className: "dpm-directory-policy" }, t2("directorySwitch"), h2("select", { "aria-label": t2("directorySwitch"), value: directoryPolicy, disabled: busy, onChange: (e2) => setDirectoryPolicy(e2.target.value) }, h2("option", { value: "" }, t2("directoryPolicy")), h2("option", { value: "keep" }, t2("directoryKeep")), h2("option", { value: "follow" }, t2("directoryRestore")))),
+                h2("p", { className: "dpm-edit-note", title: t2("note") }, t2("saveNote")),
+                h2("div", { className: "dpm-foot" }, draft.id && button(t2("remove"), async () => {
+                  if (window.confirm(t2("removeConfirm")) && await action({ action: "remove", id: draft.id })) close(true);
+                }, { className: "dpm-danger" }), button(t2("cancel"), () => close(), { className: "dpm-cancel" }), button(t2("save"), save, { className: "dpm-save", disabled: busy || !valid }))
+              ),
+              error && h2("div", { className: "dpm-error", role: "alert" }, error)
+            )
+          )
+        );
+      }
+      function PrimaryDirectoryTooltip() {
+        const value = useSyncExternalStore(hoverSource.subscribe, hoverSource.getSnapshot);
+        const tip = useRef2(null);
+        const [position, setPosition] = useState({ left: 8, top: 8 });
+        useEffect(() => {
+          if (!value) return;
+          const rect = value.row.getBoundingClientRect();
+          const width = tip.current?.offsetWidth || 300, height = tip.current?.offsetHeight || 90;
+          setPosition({ left: Math.max(8, Math.min(rect.right + 10, window.innerWidth - width - 8)), top: Math.max(8, Math.min(rect.top, window.innerHeight - height - 8)) });
+          const previous = value.row.getAttribute("aria-describedby");
+          value.row.setAttribute("aria-describedby", "dpm-primary-tooltip");
+          return () => {
+            if (previous === null) value.row.removeAttribute("aria-describedby");
+            else value.row.setAttribute("aria-describedby", previous);
+          };
+        }, [value]);
+        if (!value) return null;
+        return h2("div", { className: "dpm" }, h2("style", null, css), h2(
+          "div",
+          { ref: tip, id: "dpm-primary-tooltip", className: "dpm-primary-tooltip", role: "tooltip", style: position },
+          h2("strong", null, value.project.title),
+          h2("div", { className: "dpm-path" }, value.project.primary),
+          h2("small", null, t2("primary"))
+        ));
+      }
+      function TreeOverlay() {
+        const request = useSyncExternalStore(treeSource.subscribe, treeSource.getSnapshot);
+        const pins = useSyncExternalStore(treePinSource.subscribe, treePinSource.getSnapshot);
+        const [editor, setEditor] = useState(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+        const [position, setPosition] = useState({ left: 8, top: 8 });
+        const menu = useRef2(null);
+        const editorRef = useRef2(editor);
+        editorRef.current = editor;
+        const activeRequest = useRef2(request);
+        activeRequest.current = request;
+        const closeMenu = () => publishTree(null);
+        useEffect(() => {
+          setEditor(null);
+          setError("");
+          setBusy(false);
+          if (!request || request.manage) return;
+          const node = menu.current;
+          const rect = node?.getBoundingClientRect();
+          setPosition({ left: Math.max(8, Math.min(request.x, window.innerWidth - (rect?.width ?? 206) - 8)), top: Math.max(8, Math.min(request.y, window.innerHeight - (rect?.height ?? 280) - 8)) });
+          node?.querySelector("button")?.focus();
+          const outside = (event) => {
+            if (!editorRef.current && !menu.current?.contains(event.target)) closeMenu();
+          };
+          const escape = (event) => {
+            if (!editorRef.current && event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              closeMenu();
+              request.trigger?.focus();
+            }
+          };
+          document.addEventListener("pointerdown", outside, true);
+          document.addEventListener("keydown", escape, true);
+          window.addEventListener("resize", closeMenu);
+          return () => {
+            document.removeEventListener("pointerdown", outside, true);
+            document.removeEventListener("keydown", escape, true);
+            window.removeEventListener("resize", closeMenu);
+          };
+        }, [request]);
+        async function sessionFor(workspace) {
+          const current = Object.values(ctx.sessions.list.getSnapshot().byId).find((s) => (s.retainedBy.mainView ?? 0) > 0)?.id;
+          if (current && workspace.sessionIds.includes(current)) return current;
+          return ctx.sessions.create({ workspaceId: workspace.workspaceId });
+        }
+        async function run(kind) {
+          if (!request || busy || kind === "pin" && treeOrderBusy) return;
+          const target = request;
+          setBusy(true);
+          setError("");
+          try {
+            const workspace = target.workspace;
+            if (kind === "pin") {
+              await setTreePin(workspace.workspaceId, !treePins.includes(workspace.workspaceId));
+              closeMenu();
+              return;
+            }
+            if (kind === "more") {
+              const nativeMenus = ctx.contextMenus;
+              if (typeof nativeMenus?.open !== "function" || typeof nativeMenus?.close !== "function") throw new Error(t2("nativeUnavailable"));
+              nativeMenus.close();
+              if (target.trigger?.isConnected) target.trigger.focus({ preventScroll: true });
+              else document.activeElement?.blur?.();
+              nativeMenus.open({ kind: "workspace", value: { workspaceId: workspace.workspaceId, path: workspace.path, displayTitle: target.displayTitle || workspace.title } }, { x: position.left, y: position.top });
+              closeMenu();
+              return;
+            }
+            if (kind === "openFolder") {
+              await call(void 0, { action: "open_folder", workspaceId: workspace.workspaceId });
+              if (activeRequest.current === target) closeMenu();
+              return;
+            }
+            if (kind === "remove" && !window.confirm(t2("removeTreeConfirm"))) return;
+            const state = await call(void 0, { action: "list" });
+            if (activeRequest.current !== target) return;
+            const project = state.projects.find((p) => p.primary === workspace.path || p.sessionRoots.includes(workspace.path));
+            if (kind === "copy") {
+              await copyPath(project?.primary || workspace.path);
+              closeMenu();
+              return;
+            }
+            if (kind === "newChat") {
+              if (project) await call(void 0, { action: "touch", id: project.id });
+              await openNewSession(workspace.workspaceId, closeMenu);
+              return;
+            }
+            if (kind === "remove") {
+              if (project) await call(void 0, { action: "remove", id: project.id });
+              await ctx.workspaces.delete(workspace.workspaceId);
+              closeMenu();
+              return;
+            }
+            const sessionId = await sessionFor(workspace);
+            ctx.uiWorkspace.openSession(sessionId);
+            setEditor({ sessionId, workspaceId: workspace.workspaceId, project: project ?? { title: workspace.title, folders: [workspace.path], primary: workspace.path } });
+          } catch (e2) {
+            if (activeRequest.current === target) setError(e2.message);
+          } finally {
+            if (activeRequest.current === target) setBusy(false);
+          }
+        }
+        function keyboard(event) {
+          const keys = ["ArrowDown", "ArrowUp", "Home", "End", "Tab"];
+          if (!keys.includes(event.key)) return;
+          const items = [...menu.current.querySelectorAll("[role=menuitem]:not(:disabled)")];
+          if (!items.length) return;
+          event.preventDefault();
+          const current = items.indexOf(document.activeElement);
+          const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (current + (event.key === "ArrowUp" || event.key === "Tab" && event.shiftKey ? -1 : 1) + items.length) % items.length;
+          items[next].focus();
+        }
+        if (!request) return null;
+        if (request.manage) return h2(Manager, { key: request.sequence, sessionId: request.sessionId, initialProject: request.add ? { title: "", folders: [], primary: "" } : request.project ?? null, initialOpen: true, hiddenLauncher: true, onClose: closeMenu });
+        if (editor) return h2(Manager, { key: request.sequence, ...editor, initialProject: editor.project, initialOpen: true, hiddenLauncher: true, onClose: closeMenu });
+        const item = (key, label = key) => h2("button", { key, type: "button", role: "menuitem", disabled: busy, onClick: (event) => {
+          if (key === "more") {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+          run(key);
+        }, className: key === "remove" ? "dpm-danger" : void 0 }, t2(label));
+        return h2("div", { className: "dpm" }, h2("style", null, css), h2(
+          "div",
+          { ref: menu, className: "dpm-menu", "data-window-drag-exclude": "", role: "menu", "aria-label": t2("title"), style: position, onKeyDown: keyboard },
+          h2("div", { className: "dpm-menu-title" }, request.workspace.title),
+          item("edit"),
+          item("pin", pins.includes(request.workspace.workspaceId) ? "unpin" : "pin"),
+          item("openFolder"),
+          item("copy"),
+          item("newChat"),
+          h2("button", { type: "button", role: "menuitem", disabled: busy, onClick: () => {
+            const target = workspaceColorTarget(request.workspace);
+            openColor(target, request.nativeMenu || request.trigger, position);
+            closeMenu();
+          } }, t2("colorLabel")),
+          h2("div", { className: "dpm-menu-separator", role: "separator" }),
+          item("more"),
+          item("remove"),
+          error && h2("div", { className: "dpm-error", role: "alert" }, error)
+        ));
+      }
+      function ExperienceOverlay() {
+        useSyncExternalStore(noticeSource.subscribe, noticeSource.getSnapshot);
+        const sessions = useSyncExternalStore(ctx.sessions.list.subscribe, ctx.sessions.list.getSnapshot);
+        const active = Object.values(sessions.byId).some((s) => (s.retainedBy.mainView ?? 0) > 0);
+        const [retrying, setRetrying] = useState(false);
+        return h2(
+          "div",
+          { className: "dpm" },
+          h2("style", null, css),
+          !active && h2("button", { className: "dpm-browse dpm-mini", onClick: openProjects }, t2("title")),
+          (notice || syncWarnings.length > 0) && h2(
+            "div",
+            { className: "dpm-global", "data-window-drag-exclude": "" },
+            notice && h2("div", { role: notice.error ? "alert" : "status" }, notice.text),
+            syncWarnings.length > 0 && h2(
+              "div",
+              { role: "status" },
+              h2("p", null, t2("syncWarning") + ": " + syncWarnings.map((w) => typeof w === "string" ? w : JSON.stringify(w)).join("\n")),
+              h2("button", { className: "dpm-mini", disabled: retrying, onClick: async () => {
+                setRetrying(true);
+                try {
+                  await call(void 0, { action: "list" });
+                } catch (e2) {
+                  announce(e2.message, true);
+                } finally {
+                  setRetrying(false);
+                }
+              } }, t2("retrySync"))
+            ),
+            notice && h2("button", { className: "dpm-mini", "aria-label": t2("close"), onClick: dismissNotice }, "\xD7")
+          )
+        );
+      }
+      ctx.slots.inject("main", () => ctx.slots.register({ name: "main", key: PAGE_ID, id: PAGE_ID, locale: "dsh-workdock" }, ProjectPage));
+      ctx.effect(() => {
+        let scheduled = false, failedSignature = null;
+        function sync() {
+          if (scheduled || treeOrderBusy || treeOrderDisposed || !treePins.length || typeof ctx.workspaces.insertBefore !== "function") return;
+          const snapshot = ctx.workspaces.list.getSnapshot();
+          if (snapshot.phase && snapshot.phase !== "ready") return;
+          scheduled = true;
+          queueMicrotask(async () => {
+            scheduled = false;
+            if (treeOrderBusy || treeOrderDisposed) return;
+            const ids = workspaceIds(), desired = pinnedOrder(ids, treePins);
+            const signature = JSON.stringify([ids, treePins]);
+            if (ids.join("\0") === desired.join("\0") || signature === failedSignature) return;
+            treeOrderBusy = true;
+            try {
+              await applyWorkspaceOrder(desired);
+              failedSignature = null;
+            } catch (error) {
+              failedSignature = JSON.stringify([workspaceIds(), treePins]);
+              if (!treeOrderDisposed) announce(error.message, true);
+            } finally {
+              treeOrderBusy = false;
+              sync();
+            }
+          });
+        }
+        const storage = (event) => {
+          if (event.key === TREE_PINS_KEY || event.key === null) {
+            treePins = readWorkspaceIds(TREE_PINS_KEY);
+            for (const fn of treePinListeners) fn();
+          }
+        };
+        const unsubPins = treePinSource.subscribe(sync), unsubWorkspaces = ctx.workspaces.list.subscribe?.(sync) || (() => {
+        });
+        reconcileTreePins = sync;
+        window.addEventListener("storage", storage);
+        sync();
+        return () => {
+          treeOrderDisposed = true;
+          reconcileTreePins = () => {
+          };
+          unsubPins();
+          unsubWorkspaces();
+          window.removeEventListener("storage", storage);
+        };
+      });
+      ctx.effect(() => {
+        const mounted = /* @__PURE__ */ new Map(), addButtons = /* @__PURE__ */ new Map();
+        const openAddProject = () => publishTree({ manage: true, add: true, sequence: ++requestSequence });
+        const style = document.createElement("style");
+        style.textContent = '.dpm-workspace-actions:not([class*="_headerActionsHidden"]){max-width:none}.dpm-workspace-manage,.dpm-workspace-add{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}.dpm-workspace-manage:focus-visible,.dpm-workspace-add:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-workspace-manage svg,.dpm-workspace-add svg{width:16px;height:16px;pointer-events:none}';
+        document.head.append(style);
+        const sync = () => {
+          for (const [host, button] of mounted) if (!host.isConnected) {
+            host.classList.remove("dpm-workspace-actions");
+            button.removeEventListener("click", openProjects);
+            button.remove();
+            mounted.delete(host);
+          }
+          for (const [host, button] of addButtons) if (!host.isConnected) {
+            button.removeEventListener("click", openAddProject);
+            button.remove();
+            addButtons.delete(host);
+          }
+          for (const header of document.querySelectorAll('[data-sidebar-workspace-header],[class*="_sectionHeader"]')) {
+            const token = [...header.classList].find((c) => c.endsWith("_sectionHeader"));
+            if (!token) continue;
+            const prefix = token.slice(0, -"_sectionHeader".length);
+            if (!header.hasAttribute("data-sidebar-workspace-header") && !header.parentElement?.classList.contains(prefix + "_root")) continue;
+            const host = [...header.children].find((c) => c.classList.contains(prefix + "_headerActions"));
+            if (!host) continue;
+            host.classList.add("dpm-workspace-actions");
+            let button = mounted.get(host);
+            if (!button) {
+              button = document.createElement("button");
+              button.type = "button";
+              button.className = prefix + "_iconButton dpm-workspace-manage";
+              button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z"/><path d="M8 11h8M8 15h8"/></svg>';
+              button.addEventListener("click", openProjects);
+              mounted.set(host, button);
+            }
+            if (button.title !== t2("title")) {
+              button.title = t2("title");
+              button.setAttribute("aria-label", t2("title"));
+            }
+            const nativeAdd = host.querySelector('button[aria-label="\u6DFB\u52A0\u5DE5\u4F5C\u533A"],button[aria-label="Add workspace"]');
+            let add = addButtons.get(host);
+            if (nativeAdd) {
+              if (add) {
+                add.removeEventListener("click", openAddProject);
+                add.remove();
+                addButtons.delete(host);
+              }
+              add = nativeAdd;
+            } else {
+              if (!add) {
+                add = document.createElement("button");
+                add.type = "button";
+                add.className = prefix + "_iconButton dpm-workspace-add";
+                add.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z"/><path d="M12 10v7m-3.5-3.5h7"/></svg>';
+                add.addEventListener("click", openAddProject);
+                addButtons.set(host, add);
+              }
+              if (add.title !== t2("add")) {
+                add.title = t2("add");
+                add.setAttribute("aria-label", t2("add"));
+              }
+              if (add.parentElement !== host || add !== host.lastElementChild) host.append(add);
+            }
+            if (button.parentElement !== host || button.nextElementSibling !== add) host.insertBefore(button, add);
+          }
+        };
+        const observer = new MutationObserver(sync);
+        observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+        sync();
+        return () => {
+          observer.disconnect();
+          for (const [host, button] of mounted) {
+            host.classList.remove("dpm-workspace-actions");
+            button.removeEventListener("click", openProjects);
+            button.remove();
+          }
+          mounted.clear();
+          for (const button of addButtons.values()) {
+            button.removeEventListener("click", openAddProject);
+            button.remove();
+          }
+          addButtons.clear();
+          style.remove();
+        };
+      });
+      if (ctx.contextMenus) ctx.effect(() => ctx.contextMenus.register({
+        id: "dsh-workdock.set-working-directory",
+        target: "session",
+        order: 250,
+        observe: () => [ctx.locale],
+        resolve: ({ sessionId }) => [{ id: "set-working-directory", label: t2("setSessionDirectory"), separatorBefore: true, run: () => openSessionDirectory(sessionId) }]
+      }));
+      ctx.slots.inject("conversation.composer.dock", () => ctx.slots.register({ name: "conversation.composer.dock", id: "dsh-workdock-session-directory", order: 10.5, inject: (sessionId) => ({ sessionId }) }, SessionDirectoryButton));
+      ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-session-directory-dialog", order: 24 }, SessionDirectoryOverlay));
+      ctx.slots.inject("conversation.chat.assistant-actions", () => ctx.slots.register({ name: "conversation.chat.assistant-actions", id: "dsh-workdock-save-reply", order: 20 }, SaveReply));
+      ctx.slots.inject("conversation.chat.turnTail", () => ctx.slots.register({ name: "conversation.chat.turnTail", id: "dsh-workdock-hide-turn", order: 90 }, HideTurn));
+      ctx.slots.inject("conversation.composer.dock", () => ctx.slots.register({ name: "conversation.composer.dock", id: "dsh-workdock-restore-turns", order: 11, inject: (sessionId) => ({ sessionId }) }, RestoreHiddenTurns));
+      ctx.slots.inject("conversation.composer.dock", () => ctx.slots.register({ name: "conversation.composer.dock", id: "dsh-workdock-dock", order: 10, inject: (sessionId) => ({ sessionId, dock: true }) }, Manager));
+      ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-colors", order: 23 }, ColorOverlay));
+      ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-tree-menu", order: 20 }, TreeOverlay));
+      ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-primary-tooltip", order: 19 }, PrimaryDirectoryTooltip));
+      ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-experience", order: 21 }, ExperienceOverlay));
+    }
+  };
+}
+return module.exports.default(require); }});

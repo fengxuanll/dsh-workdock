@@ -17,7 +17,7 @@ async function harness(t, { items = fixtures(), session = true, activeProjectId 
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   dom.window.structuredClone = structuredClone;
   let confirm = true, failure = failInitialList ? 'favorite_list' : null, gate = null, selected = null, retainedFailure = null, readyGate = null;
-  const confirmations = [], requests = [], copied = [], events = [], registrations = [], entries = new Map(), disposers = [], roots = [], renderedMarkdown = [];
+  const confirmations = [], requests = [], copied = [], events = [], registrations = [], entries = new Map(), disposers = [], roots = [];
   dom.window.confirm = text => { confirmations.push(text); return confirm; };
   Object.defineProperty(dom.window.navigator, 'clipboard', { value: { writeText: async text => copied.push(text) } });
   const { createRoot } = await import('react-dom/client');
@@ -27,7 +27,10 @@ async function harness(t, { items = fixtures(), session = true, activeProjectId 
     ['user', { kind: 'user', location: { turn: { turn: 3 } }, data: { content: [{ type: 'text', text: 'Question title\nmore prompt' }] } }],
     ['tail', { kind: 'turn-tail', data: { turn: 3, seq: 12, closing: { finalNode: { messageId: 'm' }, blocks: [{ kind: 'text', text: markdown }, { kind: 'tool-call', text: 'private tools' }] } } }],
   ]);
-  const chatSnapshot = { nodes }, chatSource = { subscribe: () => () => {}, getSnapshot: () => chatSnapshot };
+  const chatSnapshot = {
+    nodes: { values: () => [...nodes.values()], get: key => nodes.get(key) },
+    locations: { getTurn: turn => turn === 3 ? ['user', 'tail'] : [] },
+  };
   const render = () => root.render(selected ? React.createElement(entries.get('main:' + selected).component) : null);
   let dictionary;
   const ctx = {
@@ -37,7 +40,6 @@ async function harness(t, { items = fixtures(), session = true, activeProjectId 
     sessions: { list: { getSnapshot: () => listSnapshot, subscribe: () => () => {} },
       retain(id, options) { events.push(['retain', id, options]); return { ready: retainedFailure ? Promise.reject(Error(retainedFailure)) : readyGate || Promise.resolve(), release() { events.push('release'); } }; },
       binding(id) { return { session: { loadThrough: async seq => events.push(['loadThrough', id, seq]) } }; } },
-    uiConversation: { binding(id) { assert.equal(id, 's'); return { target(name) { assert.equal(name, 'chat'); return chatSource; } }; } },
     uiWorkspace: { openSession(id) { events.push(['open', id]); } },
     workspaces: { list: { getSnapshot: () => ({ items: [] }), subscribe: () => () => {} } }, remote: { directoryPicker: {} },
   };
@@ -53,10 +55,9 @@ async function harness(t, { items = fixtures(), session = true, activeProjectId 
     if (args.action === 'favorite_remove') { items = items.filter(item => item.id !== args.id); value = { removed: true }; }
     return { ok: true, json: async () => ({ ok: true, value }) };
   };
-  const MarkdownText = ({ text }) => { renderedMarkdown.push(text); return React.createElement('article', { 'data-markdown-text': text }, React.createElement('h1', null, 'Authored heading'), React.createElement('pre', null, React.createElement('code', null, 'const answer = 42;'))); };
-  dom.window.__ModuleLoader__ = { load({ factory }) { factory(name => name === '@deepseek-ai/dsh-client-ui-primitives' ? { MarkdownText } : React).apply(ctx); } };
+  dom.window.__ModuleLoader__ = { load({ factory }) { factory(name => { assert.equal(name, 'react'); return React; }).apply(ctx); } };
   dom.window.eval(await readFile(new URL('../client.js', import.meta.url), 'utf8'));
-  async function mount(id, host) { const entry = [...entries.values()].find(entry => entry.options.id === id); assert.ok(entry, id); const r = createRoot(document.getElementById(host)); roots.push(r); await act(async () => r.render(React.createElement(entry.component, { ...entry.options.inject?.('s'), messageId: 'm' }))); }
+  async function mount(id, host) { const entry = [...entries.values()].find(entry => entry.options.id === id); assert.ok(entry, id); const r = createRoot(document.getElementById(host)); roots.push(r); await act(async () => r.render(React.createElement(entry.component, { sessionId:'s', useChat: select => select(chatSnapshot), messageId: 'm' }))); }
   await mount('dsh-workdock-experience', 'feedback');
   if (mountStar) await mount('dsh-workdock-save-reply', 'star');
   const disposePlugin = () => { for (const dispose of disposers.splice(0).reverse()) dispose?.(); };
@@ -66,7 +67,7 @@ async function harness(t, { items = fixtures(), session = true, activeProjectId 
   const input = async (selector, value) => act(async () => { const node = document.querySelector(selector); assert.ok(node, selector); const proto = node.tagName === 'TEXTAREA' ? dom.window.HTMLTextAreaElement.prototype : dom.window.HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(node, value); node.dispatchEvent(new dom.window.Event('input', { bubbles: true })); });
   const filter = async value => act(async () => { const node = document.querySelector('select[aria-label="Project"]'); node.value = value; node.dispatchEvent(new dom.window.Event('change', { bubbles: true })); });
   const rows = () => [...document.querySelectorAll('.dpm-favorite-item')];
-  return { dom, ctx, requests, events, registrations, copied, confirmations, renderedMarkdown, rows, button, click, input, filter, mount, disposePlugin,
+  return { dom, ctx, requests, events, registrations, copied, confirmations, rows, button, click, input, filter, mount, disposePlugin,
     search: value => input('input[aria-label="Search content, title, notes or session"]', value),
     open: async () => { await act(async () => ctx.layout.selectPanel(PAGE)); await click('Saved replies'); },
     confirm: value => { confirm = value; }, fail: value => { failure = value; }, gate: value => { gate = value; },
@@ -126,8 +127,21 @@ test('without a live session saved replies remain browsable and default to all p
   assert.equal(h.rows().length, 3);
   await act(async () => h.rows()[0].click());
   assert.equal(document.querySelector('.dpm-favorite-content article h1').textContent, 'Authored heading');
-  assert.equal(h.renderedMarkdown.at(-1), markdown);
+  assert.equal(document.querySelector('.dpm-favorite-content strong').textContent, 'strong');
+  assert.equal(document.querySelector('.dpm-favorite-content a').href, 'https://example.test/');
+  await h.click('Wrap lines');
+  assert.equal(document.querySelector('.dpm-code pre').style.whiteSpace, 'pre-wrap');
+  await h.click('Copy code'); assert.equal(h.copied[0].trim(), 'const answer = 42;');
   assert.ok(!h.requests.some(item => item.sessionId));
+});
+
+test('saved Markdown cannot mount raw HTML, load remote images or open active URLs', async t => {
+  const content = '<iframe src="https://example.test"></iframe>\n\n[bad](javascript:alert) ![image](https://example.test/i.png)';
+  const h = await harness(t, { items: [{ ...fixtures()[0], content }] }); await h.open();
+  await act(async () => h.rows()[0].click());
+  const detail = document.querySelector('.dpm-favorite-content');
+  assert.equal(detail.querySelectorAll('iframe,img,script,a[href]').length, 0, detail.innerHTML);
+  await h.click('Copy reply'); assert.deepEqual(h.copied, [content]);
 });
 
 test('detail preserves dirty drafts through conflicts, guards navigation, updates, copies and removes', async t => {
@@ -158,7 +172,7 @@ test('source jump retains source, pages history before opening, highlights turn 
   assert.ok(!h.events.some(event => Array.isArray(event) && ['loadThrough', 'open'].includes(event[0])), 'source history and navigation wait for retain.ready');
   assert.ok(document.querySelector('.dpm-page'));
   await act(async () => finish());
-  assert.deepEqual(JSON.parse(JSON.stringify(h.events.slice(-5))), [['retain', 's', { source: 'mainView' }], ['loadThrough', 's', 12], 'panel:null', ['open', 's'], 'release']);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.events.slice(-5))), [['retain', 's', { source: 'mainView', facets: { conversation: true } }], ['loadThrough', 's', 12], 'panel:null', ['open', 's'], 'release']);
   assert.ok(document.querySelector('[data-chat-turn="3"]').classList.contains('dpm-favorite-highlight'));
   assert.equal(document.querySelector('.dpm-page'), null);
 });
@@ -202,5 +216,5 @@ test('missing source failure keeps snapshot readable and releases retained refer
   h.failRetain('session deleted'); await h.click('Back to original chat');
   assert.match(document.querySelector('[role=alert]').textContent, /source is unavailable or deleted/);
   assert.equal(h.events.at(-1), 'release');
-  assert.equal(document.querySelector('.dpm-favorite-content article').getAttribute('data-markdown-text'), markdown);
+  assert.equal(document.querySelector('.dpm-favorite-content article code').textContent.trim(), 'const answer = 42;');
 });

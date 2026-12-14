@@ -5,7 +5,7 @@ import React, { act } from 'react';
 import { JSDOM } from 'jsdom';
 
 test('left project tree context menu targets workspace, edits directories and disposes listeners', async () => {
-  const dom = new JSDOM('<div id="overlay"></div><div data-row-key="workspace:w1" tabindex="0"><span id="project-label">Project one</span><button id="native-menu">…</button><div data-row-key="session:s1"><span id="session-label">Chat</span></div></div><div data-row-key="workspace:unknown" id="unknown">Unknown</div>',{runScripts:'outside-only',url:'https://harness.test/proxy/'});
+  const dom = new JSDOM('<div id="overlay"></div><div data-row-key="workspace:w1" tabindex="0"><span id="project-label">Project one</span><button id="new-session">+</button><span data-slot-factory="contextMenu.button"><button id="native-menu" data-context-menu-trigger>…</button></span><div data-row-key="session:s1"><span id="session-label">Chat</span></div></div><div data-row-key="workspace:unknown" id="unknown">Unknown</div>',{runScripts:'outside-only',url:'https://harness.test/proxy/'});
   dom.window.structuredClone=structuredClone;
   dom.window.confirm=()=>true;
   const previous = {window:globalThis.window,document:globalThis.document,IS_REACT_ACT_ENVIRONMENT:globalThis.IS_REACT_ACT_ENVIRONMENT};
@@ -94,9 +94,14 @@ test('left project tree context menu targets workspace, edits directories and di
     assert.equal(document.activeElement,addWorkspace);
     assert.equal(nativeAddClicks,0);
     assert.equal(context('#session-label').defaultPrevented,false);
+    let newSessionClicks=0;
+    document.getElementById('new-session').onclick=()=>newSessionClicks++;
+    await act(async()=>document.getElementById('new-session').click());
+    assert.equal(newSessionClicks,1,'the native new-session action is not a menu trigger');
+    assert.equal(document.querySelector('[role=menu]'),null);
     assert.equal(context('#unknown').defaultPrevented,false);
     await act(async()=>assert.equal(context('#project-label').defaultPrevented,true));
-    assert.ok(document.querySelector('[role=menu]'));
+    assert.ok(document.querySelector('[role=menu][data-window-drag-exclude]'));
     const contextMenuMarkup=document.querySelector('[role=menu]').innerHTML;
     assert.ok(![...document.querySelectorAll('[role=menuitem]')].some(b=>b.textContent==='用于当前聊天'));
     assert.equal(document.activeElement.textContent,'编辑项目');

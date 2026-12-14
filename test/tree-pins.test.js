@@ -30,7 +30,7 @@ async function harness(t,{saved,baseline,locale='en',workspaces=workspaceFixture
       let row=rows.get(workspace.workspaceId);
       if(!row){row=document.createElement('div');row.dataset.rowKey=`workspace:${workspace.workspaceId}`;row.tabIndex=0;
         const label=document.createElement('span');label.id=`label-${workspace.workspaceId}`;row.append(label);
-        const button=document.createElement('button');button.id=`menu-${workspace.workspaceId}`;button.textContent='…';row.append(button);
+        const button=document.createElement('button');button.id=`menu-${workspace.workspaceId}`;button.dataset.contextMenuTrigger='';button.textContent='…';row.append(button);
         for(const sessionId of workspace.sessionIds){const chat=document.createElement('div');chat.dataset.rowKey=`session:${sessionId}`;chat.textContent=`Existing ${sessionId}`;row.append(chat);}
         rows.set(workspace.workspaceId,row);
       }

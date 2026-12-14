@@ -1,17 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access, copyFile, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { access, mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { apply } from '../index.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// Optional integration fixture extracted from the user's installed Harness.
-const runtime = new URL('../.reference/runtime/', import.meta.url);
-const available = await access(runtime).then(()=>true,()=>false);
-test('installed Harness APIs: activation, command, tool, context and actual write cwd', {skip:!available}, async()=>{
-  for(const name of ['index.js','core.js','package.json']) await copyFile(new URL('../'+name,import.meta.url),new URL(name,runtime));
-  const {apply} = await import(new URL('index.js',runtime));
-  const {z}=await import(new URL('node_modules/zod/index.js',runtime));
+// The release entry embeds the actual SDK. Only the host services below are fakes.
+test('bundled Harness SDK: activation, command, tool, context and actual write cwd', async()=>{
   let state,command,tool,context;
   const hooks=new Map();const cleanups=[];
   const workspaces=[];

@@ -1,9 +1,12 @@
 {
   "name": "dsh-workdock",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "多目录项目管理与主要工作目录绑定",
   "type": "module",
   "license": "MIT",
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -26,7 +29,7 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
-    "check": "node --check index.js && node --check src/index.js && node --check core.js && node --check favorites.js && node --check client.js",
+    "check": "node --check index.js && node --check src/index.js && node --check core.js && node --check favorites.js && node --check src/client.js && node --check client.js",
     "build": "node scripts/build.mjs"
   },
   "dsh": {
@@ -49,12 +52,13 @@
     }
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-storage-domain": "0.2.1-rc.5",
-    "@deepseek-ai/dsh-tools": "0.2.1-rc.5",
+    "@deepseek-ai/dsh-storage-domain": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.1",
     "esbuild": "0.25.12",
     "jsdom": "26.1.0",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
-    "zod": "4.4.3"
+    "markdown-to-jsx": "9.11.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.6"
   }
 }

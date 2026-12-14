@@ -2,7 +2,12 @@
 
 DeepSeek Harness 多目录项目管理插件。一个项目可以关联多个源文件夹，并指定一个主要目录，作为聊天后续操作的工作目录。
 
-当前包版本为 **0.3.1**，开发依赖基于 Harness **0.2.1-rc.5**。插件包含 Host 逻辑和 Web 客户端，需要在提供对应服务的 Harness 环境中运行，不是独立应用。
+当前包版本为 **0.3.2**，基于 Harness **0.3.0-rc.1** 和 React 19，声明 `engines.dsh: ^0.3.0-rc.1`。插件包含 Host 逻辑和 Web 客户端，不是独立应用。
+
+## v0.3.2 兼容更新
+
+- 适配新版侧栏、回复操作栏和收藏来源跳转，修复 React 19 下弹窗打开后背景列表仍可操作的问题，并对齐浅色和深色主题。
+- 沿用原项目、会话目录、颜色、置顶、隐藏轮次及收藏的数据格式，不需要重新配置。已链接到本地源码目录的安装，构建后完整退出并重启 Harness 即可。
 
 ## v0.3.0 更新亮点
 
@@ -41,7 +46,7 @@ DeepSeek Harness 多目录项目管理插件。一个项目可以关联多个源
 
 也可以在 Harness 聊天中请求模型使用上述参数安装。检查工具返回的 `application` 和 `warnings`，按提示启用插件或重启 Harness。更新本地 JavaScript 后建议完整重启，以重新加载 Host 和客户端代码。
 
-仓库包含已构建的 Host 发布入口 `index.js`，直接安装现有源码目录不需要先安装开发依赖。修改 Host 源码后需要重新构建，再更新或重新加载插件。
+仓库包含已构建的 `index.js` 和 `client.js`，直接安装现有源码目录不需要先安装开发依赖。修改源码后需要重新构建，再更新或重新加载插件。
 
 Host 依赖 `storageDomain`、`commands`、`tools`、`systemPrompt`、`workspaceRegistry`、`connection` 和 `agents` 服务；客户端依赖标准侧栏、布局、聊天、工作区、会话控制及目录选择器组件。其他 Harness 版本的兼容性需另行验证。
 
@@ -94,7 +99,7 @@ Host 依赖 `storageDomain`、`commands`、`tools`、`systemPrompt`、`workspace
 - 点击“回到原对话”会先读取来源会话及历史页，再恢复该轮的本地隐藏状态、定位并短暂高亮。来源不存在或不可访问时明确提示，不删除快照。
 - 快照和来源引用保存在 Host 的 Storage Domain 中，刷新、重启后仍保留，不依赖浏览器 `localStorage`。同一会话同一回复重复收藏不会增加记录；重新生成或编辑原回复不会静默覆盖已有快照。删除原会话或移除项目不会删除收藏。
 - 收藏使用现有 `/api/dsh-workdock` 认证且仅所有者可用的接口，不添加模型工具，不将快照带入项目列表或模型上下文。单条回复文本上限为 1 MiB（UTF-8），备注上限 32768 字符。
-- 客户端通过宿主 `conversation.chat.assistant-actions` 插槽以及 Conversation 的 `chat` 视图快照读取已完成回复，详情使用宿主 Markdown 组件。依赖当前 Harness 的该公开接口形状；升级宿主需回归验证。旧版插件需更新后完整重启以加载新 Host 接口和客户端，不能只刷新页面。
+- 客户端通过 `conversation.chat.assistant-actions` 插槽的 `useChat` 读取当前视图的已完成回复。详情使用插件内置 Markdown 渲染，支持代码换行与复制；不执行原始 HTML，不自动加载远程图片。复制完整回复时仍使用原始快照。返回来源时预加载会话历史和对话视图。
 
 ### 隐藏与恢复单轮对话
 
@@ -151,9 +156,9 @@ Host 依赖 `storageDomain`、`commands`、`tools`、`systemPrompt`、`workspace
 
 有效目录统一按 **会话专属目录 → 项目主要目录 → 会话初始目录** 解析，保存在 Host 插件存储中，而不是浏览器本地偏好；刷新或重启后保留。不同会话独立，项目主要目录及侧栏归属不变。项目主要目录变化不会覆盖专属目录；关联到其他项目或保存新项目时，必须明确选择“保留会话专属目录”或“恢复跟随项目”。版本检查防止覆盖其他窗口的目录修改，冲突后重新读取再保存。
 
-新建项目会话默认跟随项目。子会话在创建时独立保存核心已解析的工作目录，通常继承父会话当时的有效目录，也尊重调用者显式指定的子会话目录；后续父子设置互不覆盖。插件启用前已存在且没有目录记录的子会话无法追溯历史，只能冻结首次观察到的当前目录，接口会返回 `inheritanceWarnings`。
+新建项目会话默认跟随项目。子会话独立保存创建时由 Host 解析的目录，通常继承父会话当时的有效目录；后续父子设置互不覆盖。新版 `subagent` 工具不再接受 `cwd`。插件启用前已存在且没有目录记录的子会话无法追溯历史，只能冻结首次观察到的当前目录，接口会返回 `inheritanceWarnings`。
 
-**安全边界**：界面配置修改使用 Agent 的维护锁；会话正在执行任务时明确提示完成后重试，不中断任务、不在执行中切换目录。目录失效时显示原路径和错误，可通过弹窗改选或恢复跟随，不会静默切换到其他目录。目录选择不自动扩大沙箱的可写根目录，也不授予访问权限；项目以外目录可能仍需 Harness 的单独授权。
+**安全边界**：界面配置修改使用 Agent 的维护锁；会话正在执行任务时明确提示完成后重试，不中断任务、不在执行中切换目录。目录失效时显示原路径和错误，可通过弹窗改选或恢复跟随，不会静默切换到其他目录。Harness 的 `workspace-write` 可写边界跟随会话工作目录，切换后原目录可能不再可写；其他参考目录不会一并获得写权限。
 
 ## 主要目录的作用与边界
 
@@ -232,20 +237,21 @@ npm test
 npm pack --pack-destination dist --ignore-scripts
 ```
 
-先运行构建可确保 `dist` 目录存在，并更新 Host 发布入口及依赖许可说明。打包名称由 `package.json` 中的版本决定。
+先运行构建可确保 `dist` 目录存在，并更新 Host、客户端发布入口及依赖许可说明。打包名称由 `package.json` 中的版本决定。
 
 | 文件 | 用途 |
 | --- | --- |
-| `client.js` | React 客户端、项目表单、侧栏事件兼容层和浮层 |
+| `src/client.js` | React 客户端、项目表单、侧栏事件兼容层和浮层 |
+| `client.js` | 构建生成的客户端发布入口，React 由宿主提供 |
 | `src/index.js` | Host 服务注册、后台接口、命令、工具和工作目录同步 |
 | `core.js` | 项目存储、路径验证、绑定、版本冲突检查和上下文 |
 | `folder-opener.js` | 系统文件管理器启动 |
 | `index.js` | 构建生成的 Host 发布入口，不要手动修改 |
-| `scripts/build.mjs` | 打包 Host 依赖、检查外部引用并生成许可说明 |
+| `scripts/build.mjs` | 打包 Host 与客户端依赖、检查外部引用并生成许可说明 |
 | `cordis.patch.yml` | Harness bundle 插件注册配置 |
 | `test/` | 核心逻辑、后台接口、客户端交互及独立加载测试 |
 
-修改 `src/index.js`、`core.js` 或 Host 依赖后，运行 `npm run build` 更新根目录 `index.js`。客户端作为独立入口发布，修改 `client.js` 后需重新加载客户端。
+修改 Host 或客户端源码、依赖后，运行 `npm run build` 更新根目录两个入口，不要直接编辑构建产物。
 
 测试覆盖多目录与主要目录切换、持久恢复、并发编辑、删除绑定、文件系统校验、最近使用、无聊天管理、部分同步失败、原生工作区同步、后台接口、文件管理器参数，以及 React + jsdom 菜单和表单交互。隐藏轮次测试还覆盖整轮工具记录、单个/全部恢复、焦点回退、分页与流式节点、多窗格隔离、跨标签页存储和写入失败。独立加载测试验证发布入口在没有项目 `node_modules` 的目录中仍可导入并注册服务。
 
@@ -255,7 +261,14 @@ npm pack --pack-destination dist --ignore-scripts
 
 隐藏轮次布局另有 `node scripts/preview-hidden-turns.mjs --verify` 离线预览：加载真实插件、React 和已安装 Harness 的操作栏样式，检查图标紧邻时间、工具栏重绘、隐藏/恢复、四轮紧凑高度及窄屏布局。使用 `DSH_APP_ASAR` 可指定安装归档，`CHROME_PATH` 指定浏览器；预览和截图写入 `dist`，需要目录可写及浏览器启动权限。
 
-部分 Harness 集成测试依赖本地 `.reference/runtime/` 真实 API 夹具；缺少时自动跳过，该目录不随包分发。自动化交互测试与离线浏览器预览不等同于运行中 Harness UI 的实机验收。
+真实 Connection 权限测试默认读取 `.reference/runtime/`，缺少时自动跳过。也可在桌面版提供的 PowerShell 环境单独验证：
+
+```powershell
+$env:ELECTRON_RUN_AS_NODE='1'
+& $env:DSH_NODE_EXECUTABLE --test --test-isolation=none --test-name-pattern='actual Harness Connection' test/background-api.test.js
+```
+
+自动化交互测试与离线浏览器预览不等同于运行中 Harness UI 的实机验收。
 
 ## 许可
 

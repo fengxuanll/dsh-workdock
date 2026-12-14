@@ -1,22 +1,22 @@
 // Offline acceptance fixture: real workdock + React/ReactDOM + installed chat CSS.
 // Harness service/slot boundaries and message contents are stubbed. No live GUI.
-import {readFile, mkdir, writeFile} from 'node:fs/promises';
+import {mkdir, writeFile} from 'node:fs/promises';
+import {react,client} from './preview-runtime.mjs';
 import {openSync,readSync,closeSync,readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const root=new URL('../',import.meta.url);
-const [react,reactDOM,client]=await Promise.all(['node_modules/react/umd/react.development.js','node_modules/react-dom/umd/react-dom.development.js','client.js'].map(p=>readFile(new URL(p,root),'utf8')));
 function installedChatCss(){
  const path=process.env.DSH_APP_ASAR||'D:/Program Files/DeepseekHarness/resources/app.asar',fd=openSync(path,'r');
  try{
   const head=Buffer.alloc(16);readSync(fd,head,0,16,0);const header=Buffer.alloc(head.readUInt32LE(12));readSync(fd,header,0,header.length,16);
   let entry=JSON.parse(header);for(const name of 'dsh/node_modules/@deepseek-ai/dsh-client-ui-chat/lib/client.js'.split('/'))entry=entry.files[name];
   const bytes=Buffer.alloc(entry.size);readSync(fd,bytes,0,bytes.length,8+head.readUInt32LE(4)+Number(entry.offset));const source=bytes.toString();
-  const tag=source.indexOf('MessageIconActions.module.css";');if(tag<0)throw Error('Installed MessageIconActions CSS not found');
-  const start=source.lastIndexOf('const css$',tag),literal=source.slice(start,tag).match(/=\s*("(?:\\.|[^"\\])*");/);
-  const map=source.match(/var MessageIconActions_module_css_default = (\{[\s\S]*?\});/);
-  if(!literal||!map)throw Error('Installed native action CSS format changed');
-  return {css:JSON.parse(literal[1]),classes:JSON.parse(map[1])};
+  const literal=source.match(/"src\/client\/chat\/MessageIconActions\.module\.css"\s*:\s*\{\s*text:\s*context\s*=>\s*`([^`]*)`/);
+  const map=source.match(/var MessageIconActions_module_css_default\s*=\s*\{([^}]*)\}/);
+  const classes=Object.fromEntries((map?.[1]||'').matchAll(/"(\w+)"\s*:\s*`([\w-]+)`/g).map(([,key,value])=>[key,value]));
+  if(!literal||!['actions','action','timeEnd','endInfo'].every(key=>classes[key]))throw Error('Installed native action CSS format changed');
+  return {css:literal[1],classes};
  }finally{closeSync(fd);}
 }
 const native=installedChatCss();
@@ -78,7 +78,7 @@ function geometry(n){const button=hide(n),tail=document.querySelector('[data-tur
 })();
 `;
 const css=`html{color-scheme:dark}body{margin:0;background:#202020;color:#e8e8e8;font:14px "Segoe UI","Microsoft YaHei",sans-serif}*{box-sizing:border-box}main{max-width:760px;width:calc(100% - 32px);margin:24px auto;padding:20px;background:#292929;border:1px solid #414141;border-radius:14px}h1{font-size:19px;margin:0 0 7px}header p,footer{color:#aaa;font-size:12px;line-height:1.6}header{margin-bottom:24px}footer{margin-top:22px}#flow{display:block;min-width:0}[data-chat-flow-key]{min-width:0}[data-chat-flow-kind=user]{margin:16px 0 10px}.fixture-user{background:#363636;padding:10px 14px;border-radius:12px;line-height:1.6}.fixture-answer{padding:3px 0 9px;line-height:1.75;color:#d8d8d8}[data-turn-tail]{padding-bottom:8px}[data-clock=end]{display:flex;align-items:center;justify-content:flex-start;min-height:28px}#dock{padding-top:12px;min-height:24px}svg{display:block}button{font:inherit}`;
-const html='<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>隐藏轮次浏览器验证</title><style>'+native.css+'\n'+css+'</style></head><body><div id="root"></div><script>'+inline(react)+'</script><script>'+inline(reactDOM)+'</script><script>const NATIVE='+JSON.stringify(native).replace(/</g,'\\u003c')+';</script><script>'+inline(fixture)+'</script><script>'+inline(client)+'</script><script>'+inline(checks)+'</script></body></html>';
+const html='<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>隐藏轮次浏览器验证</title><style>'+native.css+'\n'+css+'</style></head><body><div id="root"></div><script>'+inline(react)+'</script><script>const NATIVE='+JSON.stringify(native).replace(/</g,'\\u003c')+';</script><script>'+inline(fixture)+'</script><script>'+inline(client)+'</script><script>'+inline(checks)+'</script></body></html>';
 await mkdir(new URL('dist/',root),{recursive:true});
 const page=new URL('dist/hidden-turns-preview.html',root);await writeFile(page,html);console.log(fileURLToPath(page));
 if(process.argv.includes('--verify')){
