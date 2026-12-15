@@ -11,7 +11,7 @@ const fixtures=()=>Array.from({length:67},(_,i)=>({
   pinned:i===66,lastUsedAt:i,sessionRoots:[],
 }));
 
-async function harness(t,{storage={},projects=fixtures(),session=true,activeProjectId=null}={}) {
+async function harness(t,{storage={},projects=fixtures(),session=true,activeProjectId=null,bindings={},setup}={}) {
   const dom=new JSDOM('<aside id="toolbar-fixture"><div class="GAkraW_root"><div class="GAkraW_sectionHeader"><span>Workspaces</span><div class="GAkraW_searchSlot"><button id="native-search">Search</button></div><div class="GAkraW_headerActions"><button id="native-view">View</button><button id="native-add" aria-label="Add workspace">Add</button></div></div></div></aside><div id="root"></div>',{url:'https://page.test/',runScripts:'outside-only'});
   const previous={window:globalThis.window,document:globalThis.document,IS_REACT_ACT_ENVIRONMENT:globalThis.IS_REACT_ACT_ENVIRONMENT};
   globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -42,7 +42,7 @@ async function harness(t,{storage={},projects=fixtures(),session=true,activeProj
     if(args.action===fail)return {ok:false,json:async()=>({ok:false,error:'Injected failure'})};
     let value={};
     if(args.action==='list'){
-      value={projects,activeProjectId,directoryWarnings:[]};
+      value={projects,bindings,activeProjectId,directoryWarnings:[]};
       const gate=listGate;listGate=null;if(gate)await gate;
     }
     if(args.action==='check_directories')value={directoryWarnings:[]};
@@ -51,6 +51,7 @@ async function harness(t,{storage={},projects=fixtures(),session=true,activeProj
     if(args.action==='pin')projects=projects.map(p=>p.id===args.id?{...p,pinned:!p.pinned}:p);
     return {ok:true,json:async()=>({ok:true,value})};
   };
+  setup?.(ctx,dom.window);
   dom.window.__ModuleLoader__={load({factory}){const plugin=factory(()=>React);assert.ok(plugin.inject.includes('layout'));plugin.apply(ctx);}};
   dom.window.eval(await readFile(new URL('../client.js',import.meta.url),'utf8'));
   t.after(async()=>{await act(async()=>{root.unmount();for(const dispose of disposers)dispose?.();});dom.window.close();for(const [key,value]of Object.entries(previous)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}});
@@ -70,6 +71,125 @@ async function harness(t,{storage={},projects=fixtures(),session=true,activeProj
     setSession(id){activeSessionId=id;snapshot.byId=id?{[id]:{id,retainedBy:{mainView:1}}}:{};render();},
     dispose(){for(const fn of disposers.splice(0))fn?.();}};
 }
+
+async function archivedPage(t) {
+  const projects=fixtures().slice(0,2);
+  projects[1].sessionRoots=['E:/two'];
+  const h=await harness(t,{session:false,projects,bindings:{a:'p00',parent:'p00'}});
+  const sessions=h.ctx.sessions.list.getSnapshot();
+  for(const [id,displayTitle,updatedAt,cwd,parentId] of [
+    ['a','Login bug',400,'E:/two'], ['b','Login tests',200,'E:/two','parent'],
+    ['c','Other login',100,'E:/two'], ['d','Workspace only',300], ['live','Not archived',500],
+  ]) sessions.byId[id]={id,displayTitle,updatedAt,cwd,parentId,retainedBy:{}};
+  const listeners=new Set(),calls=[];
+  let workspace={phase:'ready',state:'idle',archivedSessionIds:['c','b','a','missing','d'],
+    items:[{workspaceId:'native',title:'Native',path:'E:/native',sessionIds:['a','d']}]};
+  const push=changes=>{workspace={...workspace,...changes};for(const listener of listeners)listener();};
+  const remove=id=>push({archivedSessionIds:workspace.archivedSessionIds.filter(key=>key!==id)});
+  h.ctx.workspaces.list={getSnapshot:()=>workspace,subscribe:listener=>{listeners.add(listener);return()=>listeners.delete(listener);}};
+  h.ctx.workspaces.unarchiveSession=async id=>{calls.push(id);remove(id);};
+  await h.open();await h.click('Archived (5)');
+  const panel=()=>document.querySelector('.dpm-archive');
+  const rows=()=>[...document.querySelectorAll('.dpm-archive-list li')];
+  const names=()=>rows().map(row=>row.querySelector('span').firstChild.textContent);
+  const selectAll=()=>panel().querySelector('.dpm-archive-actions input');
+  const check=node=>act(async()=>node.click());
+  return {...h,panel,rows,names,selectAll,check,push,remove,calls};
+}
+
+test('archive view follows native IDs and Workdock bindings, filters only visible selections, and keeps empty project scope',async t=>{
+  const h=await archivedPage(t);
+  assert.deepEqual(h.names(),['Login bug','Workspace only','Login tests','Other login','missing']);
+  assert.deepEqual(h.rows().map(row=>row.querySelector('small').textContent),['Project 00','Native','Project 00','Project 01','No project']);
+  assert.equal(h.rows()[0].querySelector('time').dateTime,new Date(400).toISOString());
+  await h.change('Sort by last update','oldest');
+  assert.deepEqual(h.names(),['Other login','Login tests','Workspace only','Login bug','missing']);
+  await h.check(h.rows()[0].querySelector('input'));assert.equal(h.selectAll().indeterminate,true);
+  const search=value=>h.input(h.panel().querySelector('input[type=search]'),value);
+  await search('  LOGIN ');assert.equal(h.names().length,3);assert.ok(h.button('Restore selected (0)').disabled);
+  await h.check(h.selectAll());await h.change('Project','project:p00');
+  assert.deepEqual(h.names(),['Login tests','Login bug']);assert.ok(h.button('Restore selected (0)').disabled);
+  await h.check(h.selectAll());await h.click('Restore selected (2)');
+  assert.deepEqual(h.calls,['b','a']);assert.ok(h.button('Archived (3)'));
+  assert.equal(h.panel().querySelector('select').value,'project:p00');assert.equal(h.names().length,0);
+  await h.click('Clear filters');assert.deepEqual(h.names(),['Other login','Workspace only','missing']);
+  await h.click('Restore',h.rows()[1]);assert.deepEqual(h.calls,['b','a','d']);
+  assert.deepEqual(h.opened,[]);assert.deepEqual(h.created,[]);assert.ok(h.requests.every(req=>req.args.action==='list'));
+  await h.click('Projects',document.querySelector('.dpm-tabs'));
+  await act(async()=>h.push({archivedSessionIds:[]}));await h.click('Archived (0)');
+  assert.match(h.panel().textContent,/No archived sessions/);
+});
+
+test('batch restore serializes calls, skips external changes and keeps failures selected for retry',async t=>{
+  const h=await archivedPage(t);
+  let release;const gate=new Promise(resolve=>{release=resolve;});
+  const restore=h.ctx.workspaces.unarchiveSession;
+  h.ctx.workspaces.unarchiveSession=async id=>{
+    h.calls.push(id);
+    if(id==='a')await gate;
+    if(id==='b')throw Error('Try reconnecting');
+    h.remove(id);
+  };
+  await h.check(h.selectAll());const batch=h.button('Restore selected (5)');
+  await act(async()=>{batch.click();batch.click();});
+  assert.deepEqual(h.calls,['a']);assert.match(h.panel().textContent,/Restoring 1\/5/);
+  assert.ok(batch.disabled);assert.ok(h.button('Back to chat').disabled);assert.ok(h.button('Saved replies').disabled);
+  await act(async()=>{h.remove('d');release();});
+  assert.deepEqual(h.calls,['a','b','c','missing']);assert.deepEqual(h.names(),['Login tests']);
+  assert.match(h.panel().textContent,/Restored: 3/);assert.match(h.panel().textContent,/Skipped .*: 1/);
+  assert.match(h.panel().querySelector('[role=alert]').textContent,/Login tests: Try reconnecting/);
+  assert.equal(h.button('Back to chat').disabled,false);
+  h.ctx.workspaces.unarchiveSession=restore;await h.click('Restore selected (1)');
+  assert.deepEqual(h.calls,['a','b','c','missing','b']);assert.equal(h.panel().querySelector('[role=alert]'),null);
+  assert.ok(h.button('Archived (0)'));
+});
+
+test('archive distinguishes unavailable, pending and read-only states from an empty archive',async t=>{
+  const h=await archivedPage(t);
+  await act(async()=>h.push({phase:'pending'}));assert.match(document.body.textContent,/Loading archived sessions/);
+  await act(async()=>h.push({phase:'ready',state:'error'}));assert.match(document.body.textContent,/Cannot load archived sessions/);
+  delete h.ctx.workspaces.unarchiveSession;
+  await act(async()=>h.push({state:'idle'}));assert.match(h.panel().textContent,/cannot restore sessions/);
+  assert.ok(h.selectAll().disabled);assert.ok(h.button('Restore',h.rows()[0]).disabled);assert.deepEqual(h.calls,[]);
+});
+
+test('auto-archive previews all projects, validates days and runs outside the archive tab',async t=>{
+  let task, ws={items:[],archivedSessionIds:[],pinnedSessionIds:[],phase:'ready',state:'idle'};
+  const listeners=new Set(), archived=[];
+  const h=await harness(t,{session:false,projects:[],setup(ctx,browser){
+    const timeout=browser.setTimeout.bind(browser);
+    browser.setTimeout=(fn,ms,...args)=>{
+      if(ms===0 && fn.name==='check'){task=fn;return 0;}
+      return timeout(fn,ms,...args);
+    };
+    const updatedAt=Date.now()-15*86400000;
+    const list={phase:'ready',ids:['chat'],byId:{chat:{id:'chat',displayTitle:'Test chat',running:false,blank:false,
+      updatedAt,retainedBy:{},projectionValues:{sessionListMetadata:{lastPromptAt:updatedAt}}}}};
+    ctx.sessions.list.getSnapshot=()=>list;
+    ctx.workspaces.list={getSnapshot:()=>ws,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);}};
+    ctx.workspaces.archiveSession=async id=>{
+      archived.push(id);ws={...ws,archivedSessionIds:[id]};for(const fn of listeners)fn();
+    };
+  }});
+  await h.open();await h.click('Archived (0)');
+  const settings=document.querySelector('.dpm-auto');
+  assert.match(settings.querySelector('summary').textContent,/Off/);
+  await act(async()=>settings.querySelector('summary').click());
+  const input=settings.querySelector('input');assert.equal(input.value,'30');
+  for(const invalid of ['','0','2.5','3651']){
+    await h.input(input,invalid);assert.ok(h.button('Enable auto-archive').disabled);assert.ok(settings.querySelector('[role=alert]'));
+  }
+  await h.input(input,'7');assert.match(settings.textContent,/Estimated sessions to archive: 1/);
+  assert.equal(task,undefined);await h.click('Enable auto-archive');
+  assert.match(settings.querySelector('summary').textContent,/7 days/);
+  await h.click('Projects',document.querySelector('.dpm-tabs'));
+  await act(async()=>task());assert.deepEqual(archived,['chat']);
+  await h.click('Archived (1)');assert.equal(document.querySelector('.dpm-auto input').value,'7');
+  await h.input(document.querySelector('.dpm-auto input'),'90');await h.click('Save days');
+  assert.match(document.querySelector('.dpm-auto summary').textContent,/90 days/);
+  await h.click('Turn off auto-archive');assert.match(document.querySelector('.dpm-auto summary').textContent,/Off/);
+  assert.deepEqual(h.opened,[]);assert.deepEqual(h.created,[]);
+});
 
 test('native main page and sidebar entry browse without chat side effects; paging/search/sort are deterministic',async t=>{
   const h=await harness(t,{session:false});

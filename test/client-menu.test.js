@@ -61,7 +61,7 @@ test('left project tree context menu targets workspace, edits directories and di
   // Register independent host actions so a replacement menu or duplicated entries fail the test.
   const nativeCalls=[];
   for(const [id,order,label] of [['rename',100,'重命名'],['reveal',200,'在文件夹显示'],['copy',210,'复制目录'],['open',220,'打开目录'],['archive',250,'归档所有会话'],['delete',300,'删除工作区']]){
-    menus.register({id:`host.${id}`,target:'workspace',order,resolve:target=>[{id,label,run:()=>nativeCalls.push([id,target.workspaceId])}]});
+    menus.register({id:`host.${id}`,target:'workspace',order,resolve:({workspaceId,path})=>[{id,label,run:()=>nativeCalls.push(id==='reveal'?[id,workspaceId,path]:[id,workspaceId])}]});
   }
   const nativeRow=document.getElementById('project-label').parentElement;
   const nativeTrigger=document.getElementById('native-menu');
@@ -182,7 +182,21 @@ test('left project tree context menu targets workspace, edits directories and di
     // Even after changing the primary, only the host contributes a directory copy action.
     const changed=labels();
     assert.deepEqual(changed,expectedLabels);
-    menus.close();
+    assert.equal(menus.point.x,40);assert.equal(menus.point.y,60);
+    assert.equal(menus.opener.getSnapshot(),'test-row');
+    await click('在文件夹显示');
+    await act(async()=>nativeTrigger.click());
+    await click('在文件夹显示');
+    assert.deepEqual(nativeCalls.splice(0),[['reveal','w1','D:/reference'],['reveal','w1','D:/reference']]);
+    assert.equal(workspace.path,'D:/main');
+    await act(async()=>context('#project-label'));
+    await act(async()=>context('#project-label'));
+    assert.equal(menus.active.getSnapshot(),null,'a repeated gesture at the same point closes the menu');
+    await act(async()=>{context('#project-label');menus.close();});
+    assert.equal(menus.active.getSnapshot(),null,'closing cancels pending redirection');
+    await act(async()=>menus.openWorkspace({workspaceId:'unknown',title:'Other',path:'D:/other'}));
+    await click('在文件夹显示');
+    assert.deepEqual(nativeCalls.splice(0),[['reveal','unknown','D:/other']]);
     await act(async()=>nativeTrigger.click());
     assert.deepEqual(labels(),changed);
     await click('编辑项目');
@@ -199,6 +213,7 @@ test('left project tree context menu targets workspace, edits directories and di
     for(const [options,label] of [[{key:'F10',shiftKey:true},'打开目录'],[{key:'ContextMenu'},'删除工作区']]){
       await act(async()=>assert.ok(key(options)));
       assert.deepEqual(labels(),changed);
+      assert.equal(menus.active.getSnapshot().value.path,'D:/reference');
       await click(label);
     }
     assert.deepEqual(nativeCalls,[['open','w1'],['delete','w1']]);

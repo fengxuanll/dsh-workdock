@@ -2757,6 +2757,491 @@ function hr(e2 = "", r = {}) {
 }
 var Wo = hr;
 
+// src/auto-archive.js
+var DAY = 864e5;
+var INTERVAL = DAY / 24;
+var RULE = "dsh-workdock-auto-archive-days";
+var RESTORED = "dsh-workdock-archive-restored";
+var MAX_DAYS = 3650;
+var validDays = (days) => Number.isInteger(days) && days >= 1 && days <= MAX_DAYS;
+function ready(sessions, workspaces) {
+  return sessions.phase === "ready" && Array.isArray(sessions.ids) && workspaces.phase === "ready" && workspaces.state === "idle" && Array.isArray(workspaces.archivedSessionIds) && Array.isArray(workspaces.pinnedSessionIds);
+}
+function idle(row, restoredAt, cutoff) {
+  if (!row || row.running !== false || row.blank !== false || row.origin === "subagent" || row.formatStatus === "migration-required" || !row.retainedBy || row.retainedBy.mainView > 0) return false;
+  const prompt = row.projectionValues?.sessionListMetadata?.lastPromptAt;
+  return Number.isFinite(prompt) && prompt > 0 && Number.isFinite(row.updatedAt) && row.updatedAt > 0 && Math.max(prompt, row.updatedAt, restoredAt ?? 0) < cutoff;
+}
+function candidates(sessions, workspaces, days, restored, now) {
+  if (!validDays(days) || !ready(sessions, workspaces)) return [];
+  const exclude = /* @__PURE__ */ new Set([...workspaces.archivedSessionIds, ...workspaces.pinnedSessionIds]);
+  return sessions.ids.filter((id) => !exclude.has(id) && idle(sessions.byId[id], restored.get(id), now - days * DAY));
+}
+function createAutoArchive(ctx, browser, notify) {
+  const { sessions, workspaces } = ctx;
+  const listeners = /* @__PURE__ */ new Set();
+  let state = { days: 0, busy: false, error: false }, restored = /* @__PURE__ */ new Map();
+  let previous, timer, disposed = false, version = 0, lastCheck = 0, restoring = false;
+  const publish = (patch) => {
+    state = { ...state, ...patch };
+    for (const listener of listeners) listener();
+  };
+  function load() {
+    try {
+      const days = Number(browser.localStorage.getItem(RULE));
+      const saved = JSON.parse(browser.localStorage.getItem(RESTORED) ?? "{}");
+      if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw Error();
+      restored = new Map(Object.entries(saved).filter(([, at]) => Number.isFinite(at) && at > Date.now() - MAX_DAYS * DAY));
+      publish({ days: validDays(days) ? days : 0, error: false });
+    } catch {
+      publish({ days: 0, error: true });
+    }
+  }
+  function observe() {
+    const ws = workspaces.list.getSnapshot();
+    if (ws.phase !== "ready" || ws.state !== "idle" || !Array.isArray(ws.archivedSessionIds)) return;
+    if (previous && previous !== ws.archivedSessionIds) {
+      const current = new Set(ws.archivedSessionIds);
+      const removed = previous.filter((id) => !current.has(id));
+      if (removed.length) {
+        const now = Date.now();
+        for (const id of removed) restored.set(id, now);
+        try {
+          if (state.days) browser.localStorage.setItem(RESTORED, JSON.stringify(Object.fromEntries(restored)));
+          publish({});
+        } catch {
+          try {
+            browser.localStorage.removeItem(RULE);
+          } catch {
+          }
+          stop();
+          publish({ days: 0, error: true });
+          return;
+        }
+      }
+    }
+    previous = ws.archivedSessionIds;
+  }
+  function stop() {
+    version++;
+    browser.clearTimeout(timer);
+    previous = void 0;
+  }
+  function schedule(delay) {
+    browser.clearTimeout(timer);
+    if (state.days && !disposed) timer = browser.setTimeout(check, delay);
+  }
+  function restart(delay) {
+    stop();
+    observe();
+    if (state.days) schedule(delay);
+  }
+  function configure(days) {
+    if (days !== 0 && !validDays(days)) return false;
+    try {
+      if (days) {
+        if (restored.size) browser.localStorage.setItem(RESTORED, JSON.stringify(Object.fromEntries(restored)));
+        browser.localStorage.setItem(RULE, String(days));
+      } else browser.localStorage.removeItem(RULE);
+    } catch {
+      return false;
+    }
+    publish({ days });
+    restart(0);
+    return true;
+  }
+  async function check() {
+    if (!state.days || disposed) return;
+    if (state.busy || restoring || !ready(sessions.list.getSnapshot(), workspaces.list.getSnapshot())) {
+      schedule(3e4);
+      return;
+    }
+    const token = version, days = state.days;
+    let archived = 0, failed = 0;
+    const run = async () => {
+      const now = Date.now();
+      const ids = candidates(sessions.list.getSnapshot(), workspaces.list.getSnapshot(), days, restored, now);
+      for (const id of ids) {
+        if (disposed || version !== token || restoring) break;
+        const ws = workspaces.list.getSnapshot(), list = sessions.list.getSnapshot();
+        if (!ready(list, ws)) break;
+        if (!list.ids.includes(id) || ws.archivedSessionIds.includes(id) || ws.pinnedSessionIds.includes(id) || !idle(list.byId[id], restored.get(id), now - days * DAY)) continue;
+        try {
+          await workspaces.archiveSession(id);
+          archived++;
+        } catch (error) {
+          if (error?.rpcError?.code !== "workspace/session-active") failed++;
+        }
+      }
+    };
+    publish({ busy: true });
+    lastCheck = Date.now();
+    try {
+      const locks = browser.navigator.locks;
+      if (locks) await locks.request(RULE, { ifAvailable: true }, (lock) => lock && run());
+      else await run();
+    } catch {
+      failed++;
+    } finally {
+      if (!disposed) {
+        publish({ busy: false });
+        if (version === token) {
+          schedule(INTERVAL);
+          if (archived || failed) notify(archived, failed);
+        }
+      }
+    }
+  }
+  function storage(event) {
+    if (event.key !== null && event.key !== RULE && event.key !== RESTORED) return;
+    const days = state.days;
+    load();
+    if (state.days !== days) restart(1e4);
+  }
+  function resume() {
+    if (browser.document.visibilityState === "visible" && Date.now() - lastCheck >= INTERVAL) schedule(1e3);
+  }
+  function start() {
+    if (typeof workspaces.archiveSession !== "function") return () => {
+    };
+    load();
+    restart(1e4);
+    const unsubscribe = workspaces.list.subscribe(observe);
+    browser.addEventListener("storage", storage);
+    browser.document.addEventListener("visibilitychange", resume);
+    return () => {
+      disposed = true;
+      stop();
+      unsubscribe();
+      browser.removeEventListener("storage", storage);
+      browser.document.removeEventListener("visibilitychange", resume);
+    };
+  }
+  return {
+    start,
+    configure,
+    getSnapshot: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    count: (list, ws, days) => candidates(list, ws, days, restored, Date.now()).length,
+    setRestoring(value) {
+      restoring = value;
+    }
+  };
+}
+
+// src/archive.js
+var archiveZh = {
+  archived: "\u5DF2\u5F52\u6863",
+  archiveSearch: "\u641C\u7D22\u4F1A\u8BDD\u540D\u79F0",
+  archiveSort: "\u6309\u6700\u540E\u66F4\u65B0\u65F6\u95F4\u6392\u5E8F",
+  archiveHint: "\u6062\u590D\u4F1A\u8BDD\u4E0D\u4F1A\u6253\u5F00\u804A\u5929\u3002\u5217\u8868\u663E\u793A\u6700\u540E\u66F4\u65B0\u65F6\u95F4\uFF0C\u4E0D\u662F\u5F52\u6863\u65F6\u95F4\u3002",
+  archiveNewest: "\u6700\u8FD1\u66F4\u65B0\u5728\u524D",
+  archiveOldest: "\u6700\u65E9\u66F4\u65B0\u5728\u524D",
+  archiveUpdated: "\u6700\u540E\u66F4\u65B0",
+  archiveSelect: "\u5168\u9009\u5F53\u524D\u7ED3\u679C",
+  archiveRestore: "\u6062\u590D",
+  archiveBatch: "\u6062\u590D\u6240\u9009",
+  archiveRestoring: "\u6B63\u5728\u6062\u590D {current}/{total}\u2026",
+  archiveRestored: "\u5DF2\u6062\u590D {count} \u4E2A\u4F1A\u8BDD",
+  archiveFailed: "{count} \u4E2A\u4F1A\u8BDD\u6062\u590D\u5931\u8D25\uFF0C\u53EF\u91CD\u8BD5",
+  archiveSkipped: "\u5DF2\u8DF3\u8FC7 {count} \u4E2A\u4E0D\u518D\u5F52\u6863\u7684\u4F1A\u8BDD",
+  archiveEmpty: "\u6682\u65E0\u5F52\u6863\u4F1A\u8BDD\u3002\u5728\u4FA7\u680F\u7684\u4F1A\u8BDD\u83DC\u5355\u4E2D\u9009\u62E9\u201C\u5F52\u6863\u201D\u540E\uFF0C\u53EF\u5728\u8FD9\u91CC\u6062\u590D\u3002",
+  archiveNoResults: "\u6CA1\u6709\u5339\u914D\u7684\u5F52\u6863\u4F1A\u8BDD\u3002",
+  archiveReset: "\u6E05\u9664\u7B5B\u9009",
+  archiveLoading: "\u6B63\u5728\u8BFB\u53D6\u5F52\u6863\u4F1A\u8BDD\u2026",
+  archiveUnavailable: "\u65E0\u6CD5\u8BFB\u53D6\u5F52\u6863\u5217\u8868\uFF0C\u8BF7\u68C0\u67E5\u8FDE\u63A5\u540E\u5237\u65B0\u9875\u9762\u3002",
+  archiveUnsupported: "\u5F53\u524D\u5BBF\u4E3B\u4E0D\u652F\u6301\u6062\u590D\u4F1A\u8BDD\u3002",
+  autoTitle: "\u81EA\u52A8\u5F52\u6863",
+  autoOff: "\u5DF2\u5173\u95ED",
+  autoRule: "\u95F2\u7F6E\u8D85\u8FC7 {days} \u5929",
+  autoDays: "\u95F2\u7F6E\u5929\u6570",
+  autoUnit: "\u5929",
+  autoEnable: "\u542F\u7528\u81EA\u52A8\u5F52\u6863",
+  autoUpdate: "\u4FDD\u5B58\u5929\u6570",
+  autoDisable: "\u5173\u95ED\u81EA\u52A8\u5F52\u6863",
+  autoChecking: "\u6B63\u5728\u68C0\u67E5\u2026",
+  autoHelp: "\u4ECE\u6700\u8FD1\u4E00\u6B21\u53D1\u6D88\u606F\u3001\u66F4\u65B0\u6216\u6062\u590D\u4F1A\u8BDD\u8D77\u7B97\u3002\u8DF3\u8FC7\u672C\u7A97\u53E3\u6253\u5F00\u3001\u8FD0\u884C\u4E2D\u548C\u7F6E\u9876\u7684\u4F1A\u8BDD\u3002\u8BBE\u7F6E\u4FDD\u5B58\u5728\u6B64\u6D4F\u89C8\u5668\uFF0C\u5E94\u7528\u6253\u5F00\u65F6\u6BCF\u5C0F\u65F6\u68C0\u67E5\u4E00\u6B21\u3002",
+  autoPreview: "\u4FDD\u5B58\u540E\u7ACB\u5373\u68C0\u67E5\u6240\u6709\u9879\u76EE\uFF0C\u9884\u8BA1\u5F52\u6863 {count} \u4E2A\u4F1A\u8BDD\u3002",
+  autoInvalid: "\u8BF7\u8F93\u5165 1 \u5230 3650 \u4E4B\u95F4\u7684\u6574\u6570\u3002",
+  autoDone: "\u5DF2\u81EA\u52A8\u5F52\u6863 {count} \u4E2A\u4F1A\u8BDD",
+  autoFailed: "\u81EA\u52A8\u5F52\u6863\u5931\u8D25\uFF1A{count} \u4E2A\uFF0C\u4E0B\u6B21\u68C0\u67E5\u65F6\u91CD\u8BD5\u3002",
+  autoStorage: "\u65E0\u6CD5\u8BFB\u5199\u81EA\u52A8\u5F52\u6863\u8BBE\u7F6E\uFF0C\u8BF7\u68C0\u67E5\u6D4F\u89C8\u5668\u5B58\u50A8\u6743\u9650\u3002"
+};
+var archiveEn = {
+  archived: "Archived",
+  archiveSearch: "Search session titles",
+  archiveSort: "Sort by last update",
+  archiveHint: "Restoring a session does not open it. Dates show the last update, not the archive date.",
+  archiveNewest: "Last updated: newest first",
+  archiveOldest: "Last updated: oldest first",
+  archiveUpdated: "Last updated",
+  archiveSelect: "Select all results",
+  archiveRestore: "Restore",
+  archiveBatch: "Restore selected",
+  archiveRestoring: "Restoring {current}/{total}\u2026",
+  archiveRestored: "Restored: {count}",
+  archiveFailed: "Failed to restore: {count}. Try again.",
+  archiveSkipped: "Skipped (no longer archived): {count}",
+  archiveEmpty: "No archived sessions. Choose Archive in the sidebar session menu to move a session here.",
+  archiveNoResults: "No matching archived sessions.",
+  archiveReset: "Clear filters",
+  archiveLoading: "Loading archived sessions\u2026",
+  archiveUnavailable: "Cannot load archived sessions. Check your connection and reload the page.",
+  archiveUnsupported: "This host cannot restore sessions.",
+  autoTitle: "Auto-archive",
+  autoOff: "Off",
+  autoRule: "Inactive for over {days} days",
+  autoDays: "Days inactive",
+  autoUnit: "days",
+  autoEnable: "Enable auto-archive",
+  autoUpdate: "Save days",
+  autoDisable: "Turn off auto-archive",
+  autoChecking: "Checking\u2026",
+  autoHelp: "Time starts with the latest prompt, update or restore. Open, running and pinned sessions are skipped. This browser checks hourly while the app is open.",
+  autoPreview: "Saving checks all projects immediately. Estimated sessions to archive: {count}.",
+  autoInvalid: "Enter a whole number from 1 to 3650.",
+  autoDone: "Auto-archived: {count}",
+  autoFailed: "Auto-archive failed: {count}. Will retry on the next check.",
+  autoStorage: "Cannot access auto-archive settings. Check browser storage permissions."
+};
+var styles = "\n.dpm-archive{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto;container-type:inline-size}\n.dpm-archive select{min-width:0;max-width:100%}\n.dpm-archive .dpm-page-toolbar{margin-bottom:8px}\n.dpm-archive .dpm-page-toolbar input{min-width:min(180px,100%)}\n.dpm-archive input[type=checkbox]{width:15px;height:15px;padding:0;margin:0;flex:none;cursor:pointer;accent-color:var(--dsw-alias-state-business-primary)}\n.dpm-archive-actions,.dpm-archive label{display:flex;align-items:center;gap:10px;font-size:13px}\n.dpm-archive-actions{flex-wrap:wrap;justify-content:space-between;padding:8px 4px}\n.dpm-archive label{cursor:pointer;min-width:0}\n.dpm-archive-list{margin:0;padding:0;list-style:none;overflow:auto;min-height:min(140px,30vh);border-block:1px solid var(--dsw-alias-border-l3)}\n.dpm-archive-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:12px 4px;font-size:13px}\n.dpm-archive-list li+li{border-top:1px solid var(--dsw-alias-border-l3)}\n.dpm-archive-list li:hover,.dpm-archive-list li:has(:checked){background:var(--dsw-alias-interactive-bg-hover)}\n.dpm-archive-list label span{overflow-wrap:anywhere;font-weight:500}\n.dpm-archive-list small,.dpm-archive-list time{display:block;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary)}\n.dpm-archive-list small{margin-top:4px}\n.dpm-archive [role=status],.dpm-archive [role=alert]{font-size:13px;overflow-wrap:anywhere;padding:6px 4px}\n.dpm-archive [role=alert]{max-height:25vh;overflow:auto;flex:none}\n.dpm-auto{font-size:13px;margin-bottom:12px;border-block:1px solid var(--dsw-alias-border-l3);padding:10px 4px}\n.dpm-auto summary{cursor:pointer;font-weight:500}.dpm-auto summary span{font-weight:400;color:var(--dsw-alias-label-secondary);margin-left:10px}\n.dpm-auto .dpm-row{margin-top:12px}.dpm-auto input[type=number]{width:86px;padding:7px}.dpm-auto p{margin:8px 0 0}\n@container (max-width:560px){.dpm-archive-list li{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}.dpm-archive-list button{grid-column:2;grid-row:1/3}.dpm-archive-list time{padding-left:25px}.dpm-archive .dpm-page-toolbar input{flex-basis:100%}.dpm-archive select{flex:1}}\n";
+function archiveRows(workspaces, sessions, { projects, bindings = {} }, t2) {
+  const byProject = new Map(projects.map((p) => [p.id, p]));
+  const byRoot = /* @__PURE__ */ new Map(), bySession = /* @__PURE__ */ new Map();
+  for (const p of projects) {
+    for (const path of p.sessionRoots) byRoot.set(path, byRoot.has(path) ? null : p);
+  }
+  for (const w of workspaces.items) {
+    for (const id of w.sessionIds) bySession.set(id, w);
+  }
+  return workspaces.archivedSessionIds.map((id) => {
+    const session = sessions.byId[id], workspace = bySession.get(id);
+    const bound = bindings[id] ?? bindings[session?.parentId];
+    const project = bound ? byProject.get(bound) : byRoot.get(session?.cwd) ?? byRoot.get(workspace?.path);
+    const updated = session?.updatedAt;
+    return {
+      id,
+      title: session?.displayTitle || session?.title || id,
+      group: project ? "project:".concat(project.id) : workspace ? "workspace:".concat(workspace.workspaceId) : "none",
+      label: project?.title || workspace?.title || t2("favoriteUnassigned"),
+      updated: Number.isFinite(updated) && updated > 0 && updated <= 864e13 ? updated : null
+    };
+  });
+}
+function createArchive(React, ctx, t2, announce) {
+  const { workspaces } = ctx;
+  const auto = createAutoArchive(ctx, window, (archived, failed) => {
+    const messages = [];
+    if (archived) messages.push(t2("autoDone").replace("{count}", archived));
+    if (failed) messages.push(t2("autoFailed").replace("{count}", failed));
+    announce(messages.join(" \xB7 "), Boolean(failed));
+  });
+  ctx.effect(auto.start);
+  const { createElement: h2, useState, useEffect, useRef: useRef2, useMemo: useMemo2 } = React;
+  const subscribe = (listener) => workspaces.list.subscribe?.(listener) ?? (() => {
+  });
+  const snapshot = () => {
+    const current = workspaces.list.getSnapshot();
+    return Array.isArray(current.archivedSessionIds) ? current : null;
+  };
+  function useArchive() {
+    return React.useSyncExternalStore(subscribe, snapshot);
+  }
+  function AutoSettings({ archive, sessions, rule, busy }) {
+    const [draft, setDraft] = useState(null), [failed, setFailed] = useState(false);
+    const input = draft ?? String(rule.days || 30), days = Number(input);
+    const valid = validDays(days);
+    const pending = !ready(sessions, archive);
+    const status = rule.days ? t2("autoRule").replace("{days}", rule.days) : t2("autoOff");
+    function save(value) {
+      if (auto.configure(value)) {
+        setDraft(null);
+        setFailed(false);
+      } else setFailed(true);
+    }
+    return h2(
+      "details",
+      { className: "dpm-auto" },
+      h2("summary", null, t2("autoTitle"), h2("span", null, rule.busy ? t2("autoChecking") : status)),
+      h2(
+        "div",
+        { className: "dpm-row" },
+        h2("label", null, t2("autoDays"), h2("input", {
+          type: "number",
+          min: 1,
+          max: MAX_DAYS,
+          step: 1,
+          value: input,
+          "aria-label": t2("autoDays"),
+          "aria-invalid": !valid,
+          onChange: (e2) => setDraft(e2.target.value)
+        }), t2("autoUnit")),
+        h2("button", {
+          type: "button",
+          className: "dpm-save",
+          disabled: pending || !valid || busy || rule.busy || rule.error || rule.days === days,
+          onClick: () => save(days)
+        }, t2(rule.days ? "autoUpdate" : "autoEnable")),
+        rule.days > 0 && h2("button", { type: "button", onClick: () => save(0) }, t2("autoDisable"))
+      ),
+      h2("p", null, t2("autoHelp")),
+      failed || rule.error ? h2("div", { role: "alert" }, t2("autoStorage")) : !valid ? h2("div", { role: "alert" }, t2("autoInvalid")) : days !== rule.days && h2("div", { role: "status" }, pending ? t2("archiveLoading") : t2("autoPreview").replace("{count}", auto.count(sessions, archive, days)))
+    );
+  }
+  function ArchivePanel({ archive, sessions, state, onBusy }) {
+    const [query, setQuery] = useState(""), [group, setGroup] = useState(null);
+    const [order, setOrder] = useState("newest"), [selection, setSelection] = useState(/* @__PURE__ */ new Set());
+    const [progress, setProgress] = useState(""), [result, setResult] = useState(null);
+    const job = useRef2(null), selectAll = useRef2(null);
+    useEffect(() => () => {
+      job.current = null;
+    }, []);
+    const rows = useMemo2(() => archive ? archiveRows(archive, sessions, state, t2) : [], [archive, sessions, state]);
+    const groups = new Map(rows.map((row) => [row.group, row.label]));
+    const filter = group?.id ?? "";
+    if (filter && !groups.has(filter)) groups.set(filter, group.label);
+    const term = query.trim().toLowerCase();
+    const visible = rows.filter((row) => (!filter || row.group === filter) && row.title.toLowerCase().includes(term)).sort((a, b) => Number(!a.updated) - Number(!b.updated) || (order === "newest" ? b.updated - a.updated : a.updated - b.updated) || a.id.localeCompare(b.id));
+    const selected = visible.filter((row) => selection.has(row.id));
+    const busy = Boolean(progress);
+    const rule = React.useSyncExternalStore(auto.subscribe, auto.getSnapshot);
+    const unavailable = !archive || archive.state === "error";
+    const loading = archive?.phase === "pending" || sessions.phase === "pending";
+    const supported = typeof workspaces.unarchiveSession === "function";
+    const disabled = busy || rule.busy || !supported || unavailable || loading;
+    useEffect(() => {
+      if (selectAll.current) selectAll.current.indeterminate = selected.length > 0 && selected.length < visible.length;
+      if (selection.size !== selected.length) setSelection(new Set(selected.map((row) => row.id)));
+    }, [selection, selected.length, visible.length, disabled]);
+    function changeFilters(search, projectId) {
+      setQuery(search);
+      setGroup(projectId ? { id: projectId, label: groups.get(projectId) } : null);
+      setSelection(/* @__PURE__ */ new Set());
+      setResult(null);
+    }
+    function toggle(id) {
+      const next = new Set(selection);
+      if (!next.delete(id)) next.add(id);
+      setSelection(next);
+    }
+    async function restore(targets) {
+      if (job.current || disabled || auto.getSnapshot().busy || !targets.length) return;
+      const token = job.current = {};
+      auto.setRestoring(true);
+      onBusy(true);
+      const failures = [];
+      let restored = 0, skipped = 0;
+      setResult(null);
+      for (const [index, row] of targets.entries()) {
+        if (job.current !== token) break;
+        setProgress(t2("archiveRestoring").replace("{current}", index + 1).replace("{total}", targets.length));
+        try {
+          const current = snapshot();
+          if (!current || current.phase === "pending" || current.state === "error") throw new Error(t2("archiveUnavailable"));
+          if (!current.archivedSessionIds.includes(row.id)) {
+            skipped++;
+            continue;
+          }
+          await workspaces.unarchiveSession(row.id);
+          restored++;
+        } catch (error) {
+          failures.push({ id: row.id, title: row.title, message: error?.message || t2("conflict") });
+        }
+      }
+      auto.setRestoring(false);
+      if (job.current !== token) return;
+      job.current = null;
+      onBusy(false);
+      setResult({ restored, skipped, failures });
+      setProgress("");
+    }
+    const button = (text, onClick, props) => h2("button", { type: "button", onClick, disabled, ...props }, text);
+    const count = (key, n) => t2(key).replace("{count}", n);
+    if (unavailable || loading) return h2("p", { role: unavailable ? "alert" : "status" }, t2(unavailable ? "archiveUnavailable" : "archiveLoading"));
+    return h2(
+      "section",
+      { className: "dpm-archive", "aria-label": t2("archived") },
+      h2("style", null, styles),
+      typeof workspaces.archiveSession === "function" && h2(AutoSettings, { archive, sessions, rule, busy }),
+      h2(
+        "div",
+        { className: "dpm-page-toolbar" },
+        h2("input", {
+          type: "search",
+          value: query,
+          disabled: busy,
+          placeholder: t2("archiveSearch"),
+          "aria-label": t2("archiveSearch"),
+          onChange: (e2) => changeFilters(e2.target.value, filter)
+        }),
+        h2(
+          "select",
+          { value: filter, disabled: busy, "aria-label": t2("favoriteProject"), onChange: (e2) => changeFilters(query, e2.target.value) },
+          h2("option", { value: "" }, t2("favoriteAll")),
+          [...groups].sort((a, b) => a[1].localeCompare(b[1])).map(([id, label]) => h2("option", { key: id, value: id }, label))
+        ),
+        h2(
+          "select",
+          { value: order, disabled: busy, "aria-label": t2("archiveSort"), onChange: (e2) => setOrder(e2.target.value) },
+          h2("option", { value: "newest" }, t2("archiveNewest")),
+          h2("option", { value: "oldest" }, t2("archiveOldest"))
+        )
+      ),
+      !supported && h2("div", { role: "alert" }, t2("archiveUnsupported")),
+      progress && h2("div", { role: "status" }, progress),
+      result && h2(
+        "div",
+        { role: "status" },
+        count("archiveRestored", result.restored),
+        result.skipped > 0 && " \xB7 ".concat(count("archiveSkipped", result.skipped))
+      ),
+      result?.failures.length > 0 && h2(
+        "div",
+        { role: "alert", className: "dpm-error" },
+        count("archiveFailed", result.failures.length),
+        result.failures.map((f) => h2("div", { key: f.id }, "".concat(f.title, ": ").concat(f.message)))
+      ),
+      visible.length > 0 ? h2(
+        React.Fragment,
+        null,
+        h2(
+          "div",
+          { className: "dpm-archive-actions" },
+          h2("label", null, h2("input", {
+            ref: selectAll,
+            type: "checkbox",
+            disabled,
+            checked: selected.length === visible.length,
+            onChange: (e2) => setSelection(new Set(e2.target.checked ? visible.map((row) => row.id) : []))
+          }), "".concat(t2("archiveSelect"), " (").concat(visible.length, ")")),
+          button("".concat(t2("archiveBatch"), " (").concat(selected.length, ")"), () => restore(selected), { disabled: disabled || !selected.length, className: "dpm-save" })
+        ),
+        h2("ul", { className: "dpm-archive-list", "aria-busy": busy }, visible.map((row) => h2(
+          "li",
+          { key: row.id },
+          h2(
+            "label",
+            null,
+            h2("input", { type: "checkbox", checked: selection.has(row.id), disabled, onChange: () => toggle(row.id) }),
+            h2("span", { title: row.id }, row.title, h2("small", null, row.label))
+          ),
+          row.updated ? h2("time", { dateTime: new Date(row.updated).toISOString(), title: t2("archiveUpdated") }, new Date(row.updated).toLocaleString()) : h2("span", null, "\u2014"),
+          button(t2("archiveRestore"), () => restore([row]), { "aria-label": "".concat(t2("archiveRestore"), ": ").concat(row.title) })
+        )))
+      ) : !busy && h2(
+        "div",
+        { className: "dpm-table-empty", role: "status" },
+        t2(rows.length ? "archiveNoResults" : "archiveEmpty"),
+        (query || filter) && button(t2("archiveReset"), () => changeFilters("", ""), { disabled: false })
+      )
+    );
+  }
+  return { useArchive, ArchivePanel };
+}
+
 // src/client.js
 function factory(require2) {
   const React = require2("react");
@@ -2772,7 +3257,7 @@ function factory(require2) {
   const colorCss = '\n[data-dpm-label-color] > span[class*="_title"],[data-dpm-label-color] > span[class*="_projectText"] > span[class*="_title"]{color:var(--dpm-label-color)!important}\n.dpm-color-dot{display:inline-block;width:9px;height:9px;flex:none;border-radius:50%;background:var(--dpm-color,transparent);border:1px solid currentColor;box-sizing:border-box;vertical-align:middle;margin-right:7px}.dpm-sidebar-color{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:0;background:transparent;color:var(--dsw-alias-label-secondary,#aaa);border-radius:5px;cursor:pointer}.dpm-sidebar-color .dpm-color-dot{margin:0}.dpm-sidebar-color:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-sidebar-color:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-2px}.dpm-color-menu button[aria-checked=true]{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}\n.dpm-color-custom{display:grid;gap:7px;margin:4px 6px;padding:9px 0 2px;border-top:1px solid var(--dsw-alias-border-l3,#555);font-size:12px}.dpm-color-inputs{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:7px}.dpm-color-custom input{height:30px;padding:4px 7px;border-radius:5px;min-width:0;font-size:12px}.dpm-color-custom input[type=color]{padding:2px;cursor:pointer}.dpm-color-custom input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:1px}.dpm-color-custom input[aria-invalid=true]{border-color:#ef8880}.dpm-color-hint{font-size:11px;color:var(--dsw-alias-label-secondary,#aaa)}.dpm-color-custom button{border:1px solid var(--dsw-alias-border-l3,#555);padding:3px 8px;text-align:center}\n';
   const turnCss = "\n.dpm-turn-hidden{display:block!important}.dpm-turn-hidden:not(.dpm-turn-placeholder){height:0!important;min-height:0!important;margin-block:0!important;padding-block:0!important;border-block-width:0!important;overflow:hidden!important}.dpm-turn-hidden > :not(.dpm-turn-restore){display:none!important}\n.dpm-turn-placeholder{margin-block:0!important;padding-block:0!important}.dpm-turn-restore{display:flex;align-items:center;gap:8px;min-height:22px;padding:0;margin:0;color:var(--dsw-alias-label-secondary,#aaa);font-size:12px;line-height:22px}.dpm-turn-restore button,.dpm-turn-action{font:inherit;color:var(--dsw-alias-label-secondary,#aaa);background:transparent;border:0;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px}.dpm-turn-restore button:hover,.dpm-turn-action:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-turn-restore button:focus-visible,.dpm-turn-action:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}\n.dpm-turn-restore button{padding:0 4px;line-height:22px}.dpm-turn-action-seat{display:inline-flex;align-items:center;flex:none}.dpm-turn-hide-button{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:4px;flex:none}.dpm-turn-hide-button:disabled{opacity:.4;cursor:default}.dpm-turn-restore-all{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;padding:4px;flex:none;vertical-align:middle}\n";
   const directoryCss = "\n.dpm-directory-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;padding:3px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary,#aaa);cursor:pointer;vertical-align:middle;flex:none}.dpm-directory-button .dpm-folder-icon{width:16px;height:16px;opacity:1}.dpm-directory-button[data-override=true]{color:var(--dsw-alias-state-business-primary,#8bb6ed)}.dpm-directory-button:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-directory-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-directory-button:disabled{opacity:.4;cursor:default}.dpm-directory-mode{display:flex;align-items:center;gap:9px;margin:12px 0;cursor:pointer}.dpm .dpm-directory-mode input{width:auto;margin:0;accent-color:var(--dsw-alias-state-business-primary,#8bb6ed)}.dpm-directory-summary{padding:10px 0;border-bottom:1px solid var(--dsw-alias-border-l3,#444);font-size:12px}.dpm-directory-path{display:block;overflow-wrap:anywhere;margin:6px 0;line-height:1.5}.dpm .dpm-directory-folders{width:100%;max-width:100%;margin:0 0 8px}.dpm-directory-selected{font-size:12px;overflow-wrap:anywhere;line-height:1.6}.dpm .dpm-directory-note{margin:12px 0 0;line-height:1.6}.dpm .dpm-directory-restore{margin-right:auto}.dpm .dpm-directory-policy{display:grid;gap:8px;margin-top:14px;font-size:12px}.dpm-directory-policy select{max-width:100%}\n";
-  const favoriteCss = "\n.dpm-favorite-content article p{opacity:1;font:inherit}.dpm-favorite-content a{color:var(--dsw-alias-state-business-primary);text-decoration:underline}\n.dpm-favorite-content :is(th,td){border:1px solid var(--dsw-alias-border-l3);padding:4px 8px}\n.dpm-code{background:var(--dsw-alias-interactive-bg-hover);padding:10px;border-radius:8px}.dpm-code .dpm-row{justify-content:flex-end}.dpm-code .dpm-row span{margin-right:auto}.dpm-code pre{margin-bottom:0}\n.dpm-tabs{display:flex;gap:8px;margin-bottom:16px}.dpm-tabs button[aria-pressed=true]{border-color:var(--dsw-alias-state-business-primary,#8bb6ed);background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-favorites{display:flex;flex-direction:column;flex:1;min-height:0}.dpm-favorite-columns{display:grid;grid-template-columns:minmax(220px,32%) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--dsw-alias-border-l3,#555)}.dpm-favorite-list{overflow:auto;padding:8px 12px 8px 0;border-right:1px solid var(--dsw-alias-border-l3,#555)}.dpm .dpm-favorite-item{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:12px;margin-bottom:4px}.dpm-favorite-item[aria-current=true]{background:var(--dsw-alias-interactive-bg-hover,#ffffff15);box-shadow:inset 3px 0 #c2ad44}.dpm-favorite-item strong{display:block;overflow-wrap:anywhere}.dpm-favorite-meta{display:block;font-size:12px;opacity:.65;line-height:1.6;overflow-wrap:anywhere}.dpm-favorite-snippet{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;margin-top:6px}.dpm-favorite-detail{overflow:auto;padding:16px 24px;min-width:0}.dpm-favorite-content{margin:20px 0;overflow-wrap:anywhere;font-size:14px;line-height:1.7}.dpm-favorite-content pre{overflow:auto;white-space:pre-wrap}.dpm-favorite-content table{display:block;overflow:auto}.dpm-favorite-content img{max-width:100%}.dpm-favorite-detail textarea{box-sizing:border-box;width:100%;min-height:88px;resize:vertical;font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:8px;padding:8px}.dpm-favorite-highlight{outline:2px solid #c2ad44;outline-offset:4px}.dpm-favorite-button{font:inherit;color:var(--dsw-alias-label-secondary,#aaa);background:transparent;border:0;border-radius:6px;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px}.dpm-favorite-button[aria-pressed=true]{color:#c2ad44}.dpm-favorite-button:disabled{opacity:.4;cursor:default}.dpm-favorite-button:focus-visible,.dpm-favorite-detail textarea:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}@media(max-width:700px){.dpm-favorite-columns{display:flex;flex-direction:column;overflow:auto}.dpm-favorite-list{max-height:35vh;flex:none;border-right:0;border-bottom:1px solid var(--dsw-alias-border-l3,#555);padding:4px 0}.dpm-favorite-detail{overflow:visible;padding:16px 4px}}";
+  const favoriteCss = "\n.dpm-page .dpm-tabs{flex-wrap:wrap}\n.dpm-favorite-content article p{opacity:1;font:inherit}.dpm-favorite-content a{color:var(--dsw-alias-state-business-primary);text-decoration:underline}\n.dpm-favorite-content :is(th,td){border:1px solid var(--dsw-alias-border-l3);padding:4px 8px}\n.dpm-code{background:var(--dsw-alias-interactive-bg-hover);padding:10px;border-radius:8px}.dpm-code .dpm-row{justify-content:flex-end}.dpm-code .dpm-row span{margin-right:auto}.dpm-code pre{margin-bottom:0}\n.dpm-tabs{display:flex;gap:8px;margin-bottom:16px}.dpm-tabs button[aria-pressed=true]{border-color:var(--dsw-alias-state-business-primary,#8bb6ed);background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-favorites{display:flex;flex-direction:column;flex:1;min-height:0}.dpm-favorite-columns{display:grid;grid-template-columns:minmax(220px,32%) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--dsw-alias-border-l3,#555)}.dpm-favorite-list{overflow:auto;padding:8px 12px 8px 0;border-right:1px solid var(--dsw-alias-border-l3,#555)}.dpm .dpm-favorite-item{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:12px;margin-bottom:4px}.dpm-favorite-item[aria-current=true]{background:var(--dsw-alias-interactive-bg-hover,#ffffff15);box-shadow:inset 3px 0 #c2ad44}.dpm-favorite-item strong{display:block;overflow-wrap:anywhere}.dpm-favorite-meta{display:block;font-size:12px;opacity:.65;line-height:1.6;overflow-wrap:anywhere}.dpm-favorite-snippet{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;margin-top:6px}.dpm-favorite-detail{overflow:auto;padding:16px 24px;min-width:0}.dpm-favorite-content{margin:20px 0;overflow-wrap:anywhere;font-size:14px;line-height:1.7}.dpm-favorite-content pre{overflow:auto;white-space:pre-wrap}.dpm-favorite-content table{display:block;overflow:auto}.dpm-favorite-content img{max-width:100%}.dpm-favorite-detail textarea{box-sizing:border-box;width:100%;min-height:88px;resize:vertical;font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:8px;padding:8px}.dpm-favorite-highlight{outline:2px solid #c2ad44;outline-offset:4px}.dpm-favorite-button{font:inherit;color:var(--dsw-alias-label-secondary,#aaa);background:transparent;border:0;border-radius:6px;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px}.dpm-favorite-button[aria-pressed=true]{color:#c2ad44}.dpm-favorite-button:disabled{opacity:.4;cursor:default}.dpm-favorite-button:focus-visible,.dpm-favorite-detail textarea:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}@media(max-width:700px){.dpm-favorite-columns{display:flex;flex-direction:column;overflow:auto}.dpm-favorite-list{max-height:35vh;flex:none;border-right:0;border-bottom:1px solid var(--dsw-alias-border-l3,#555);padding:4px 0}.dpm-favorite-detail{overflow:visible;padding:16px 4px}}";
   const css = baseCss + folderCss + compactCss + pageCss + colorCss + turnCss + directoryCss + favoriteCss;
   const zh = { title: "\u9879\u76EE\u7BA1\u7406", edit: "\u7F16\u8F91\u9879\u76EE", add: "\u6DFB\u52A0\u9879\u76EE", name: "\u9879\u76EE\u540D\u79F0", folders: "\u6E90\u6587\u4EF6\u5939", primary: "\u4E3B\u8981\u76EE\u5F55", addFolder: "\u6DFB\u52A0\u6587\u4EF6\u5939", path: "\u8F93\u5165\u7EDD\u5BF9\u76EE\u5F55\u8DEF\u5F84", save: "\u4FDD\u5B58", cancel: "\u53D6\u6D88", close: "\u5173\u95ED", remove: "\u79FB\u9664\u672C\u5730\u9879\u76EE", removeFolder: "\u79FB\u9664", bind: "\u7528\u4E8E\u5F53\u524D\u804A\u5929", active: "\u5F53\u524D\u9879\u76EE", pin: "\u7F6E\u9876", unpin: "\u53D6\u6D88\u7F6E\u9876", newChat: "\u65B0\u5EFA\u4F1A\u8BDD", empty: "\u6682\u65E0\u9879\u76EE\uFF0C\u6DFB\u52A0\u9879\u76EE\u540E\u53EF\u8BBE\u7F6E\u591A\u4E2A\u6E90\u76EE\u5F55\u3002", needSession: "\u8BF7\u5148\u6253\u5F00\u6216\u521B\u5EFA\u4E00\u4E2A\u804A\u5929\uFF0C\u518D\u7BA1\u7406\u9879\u76EE\u3002", note: "\u4FDD\u5B58\u540E\u7ACB\u5373\u7528\u4E8E\u5F53\u524D\u804A\u5929\u3002\u540E\u7EED\u4FEE\u6539\u4E0E\u65B0\u547D\u4EE4\u9ED8\u8BA4\u4F7F\u7528\u4E3B\u8981\u76EE\u5F55\uFF1B\u5176\u4ED6\u6E90\u76EE\u5F55\u4F5C\u4E3A\u53EA\u8BFB\u53C2\u8003\u3002\u5DF2\u8FD0\u884C\u7684\u7EC8\u7AEF\u8FDB\u7A0B\u4FDD\u7559\u539F\u76EE\u5F55\u3002", removeConfirm: "\u4EC5\u79FB\u9664\u9879\u76EE\u914D\u7F6E\uFF0C\u4E0D\u5220\u9664\u78C1\u76D8\u6587\u4EF6\u3002\u786E\u8BA4\u79FB\u9664\uFF1F", reload: "\u5237\u65B0", conflict: "\u64CD\u4F5C\u5931\u8D25", browse: "\u9009\u62E9\u76EE\u5F55" };
   const en2 = { title: "Projects", edit: "Edit project", add: "Add project", name: "Project name", folders: "Source folders", primary: "Primary", addFolder: "Add folder", path: "Absolute directory path", save: "Save", cancel: "Cancel", close: "Close", remove: "Remove project", removeFolder: "Remove", bind: "Use in this chat", active: "Current project", pin: "Pin", unpin: "Unpin", newChat: "New session", empty: "No projects. Add one to configure its source folders.", needSession: "Open or create a chat before managing projects.", note: "Subsequent edits and new commands use the primary directory. Other folders are read-only references. Existing terminal processes keep their cwd.", removeConfirm: "Remove project settings? Files on disk will be kept.", reload: "Refresh", conflict: "Operation failed", browse: "Choose directory" };
@@ -2800,6 +3285,8 @@ function factory(require2) {
   Object.assign(en2, { favorites: "Saved replies", favorite: "Save reply", unfavorite: "Unsave reply", favoriteSaved: "Reply saved. Find it in Projects > Saved replies.", favoriteRemoved: "Reply unsaved", favoriteSearch: "Search content, title, notes or session", favoriteAll: "All projects", favoriteUnassigned: "No project", favoriteProject: "Project", favoriteEmpty: "No saved replies. Use the star in a reply action bar to save one.", favoriteNoResults: "No matching replies. Try other keywords or all projects.", favoriteSelect: "Select a saved reply to read it in full.", favoriteTitle: "Saved title", favoriteNote: "My notes", favoriteUpdated: "Saved reply updated", favoriteSource: "Back to original chat", favoriteMissing: "The source is unavailable or deleted. The saved snapshot is kept.", favoriteCopy: "Copy reply", favoriteCode: "Code", favoriteWrap: "Wrap lines", favoriteUnwrap: "Unwrap lines", favoriteFootnotes: "Footnotes", favoriteCopied: "Reply copied", favoriteLoading: "Loading saved replies\u2026", favoriteSnapshot: "Snapshot at save time. Attachment files are not backed up.", favoriteDiscard: "Discard unsaved title or notes?", favoritePending: "Save after generation completes", favoriteReload: "Reload saved replies" });
   Object.assign(zh, { copyCode: "\u590D\u5236\u4EE3\u7801", codeCopied: "\u4EE3\u7801\u5DF2\u590D\u5236" });
   Object.assign(en2, { copyCode: "Copy code", codeCopied: "Code copied" });
+  Object.assign(zh, archiveZh);
+  Object.assign(en2, archiveEn);
   function folderLabel(path, folders) {
     const parts = path.replace(/[\\/]+$/, "").split(/[\\/]/);
     for (let n = 1; n <= parts.length; n++) {
@@ -3097,6 +3584,8 @@ function factory(require2) {
         return () => hoverListeners.delete(listener);
       }, getSnapshot: () => hover };
       const matchingProject = (workspace) => projectCache.find((p) => p.primary === workspace.path) ?? projectCache.find((p) => p.sessionRoots.includes(workspace.path));
+      let syncWorkspaceMenu = () => {
+      };
       function publishHover(value) {
         hover = value;
         for (const listener of hoverListeners) listener();
@@ -3343,6 +3832,7 @@ function factory(require2) {
           for (const fn of colorListeners) fn();
         } else if (args.action === "save" && value.project) projectCache = [...projectCache.filter((p) => p.id !== value.project.id), value.project];
         else if (args.action === "remove") projectCache = projectCache.filter((p) => p.id !== args.id);
+        if (["list", "save", "remove"].includes(args.action)) syncWorkspaceMenu();
         if (args.action === "remove") {
           delete colorCache["project:".concat(args.id)];
           colorVersion++;
@@ -4052,12 +4542,14 @@ function factory(require2) {
         publishTree(null);
         ctx.layout.selectPanel(PAGE_ID);
       }
+      const { useArchive, ArchivePanel } = createArchive(React, ctx, t2, announce);
       function ProjectPage() {
-        return h2(Manager, { page: true, initialOpen: true, hiddenLauncher: true });
+        return h2(Manager, { page: true, archive: useArchive(), initialOpen: true, hiddenLauncher: true });
       }
-      function Manager({ sessionId: providedId, dock = false, page = false, initialProject = null, initialOpen = false, hiddenLauncher = false, workspaceId, onClose }) {
+      function Manager({ sessionId: providedId, dock = false, page = false, archive, initialProject = null, initialOpen = false, hiddenLauncher = false, workspaceId, onClose }) {
         const [tab, setTab] = useState("projects");
         const favoriteGuard = useRef2(null);
+        const [restoring, setRestoring] = useState(false);
         function changeTab(value) {
           if (value === tab) return;
           if (favoriteGuard.current && !favoriteGuard.current()) return;
@@ -4331,7 +4823,7 @@ function factory(require2) {
             }
           }
         }
-        const button = (text, onClick, props = {}) => h2("button", { type: "button", disabled: busy, onClick, ...props }, text);
+        const button = (text, onClick, props = {}) => h2("button", { type: "button", disabled: busy || restoring, onClick, ...props }, text);
         const active = state.projects.find((p) => p.id === state.activeProjectId);
         const query = search.trim().toLowerCase();
         const compare = (a, b) => a.localeCompare(b);
@@ -4351,11 +4843,18 @@ function factory(require2) {
           page && h2(
             "section",
             { className: "dpm-page-content", ref: draft ? void 0 : dialog, tabIndex: -1, "aria-label": t2("title"), inert: Boolean(draft) },
-            h2("header", { className: "dpm-page-header" }, h2("div", null, h2("h1", null, t2("title")), h2("p", null, t2("pageHint") + " \xB7 " + t2("projectCount") + ": " + state.projects.length)), button(t2("backToChat"), () => close())),
-            h2("nav", { className: "dpm-tabs", "aria-label": t2("title") }, button(t2("title"), () => changeTab("projects"), { "aria-pressed": tab === "projects" }), button(t2("favorites"), () => changeTab("favorites"), { "aria-pressed": tab === "favorites" })),
+            h2("header", { className: "dpm-page-header" }, h2("div", null, h2("h1", null, t2("title")), h2("p", null, tab === "archive" ? t2("archiveHint") : t2("pageHint") + " \xB7 " + t2("projectCount") + ": " + state.projects.length)), button(t2("backToChat"), () => close())),
+            h2(
+              "nav",
+              { className: "dpm-tabs", "aria-label": t2("title") },
+              button(t2("title"), () => changeTab("projects"), { "aria-pressed": tab === "projects" }),
+              button(t2("favorites"), () => changeTab("favorites"), { "aria-pressed": tab === "favorites" }),
+              button(t2("archived") + (archive && archive.phase !== "pending" && archive.state !== "error" ? " (".concat(archive.archivedSessionIds.length, ")") : ""), () => changeTab("archive"), { "aria-pressed": tab === "archive" })
+            ),
             tab === "favorites" && h2(FavoritesPanel, { projects: state.projects, activeProjectId: state.activeProjectId, onGuard: (value) => {
               favoriteGuard.current = value;
             } }),
+            tab === "archive" && h2(ArchivePanel, { archive, sessions, state, onBusy: setRestoring }),
             h2(
               "div",
               { className: "dpm-project-tab", style: { display: tab === "projects" ? "contents" : "none" } },
@@ -4694,6 +5193,64 @@ function factory(require2) {
         ctx.uiWorkspace.openSession(sessionId);
         publishTree({ sequence: ++requestSequence, sessionId, workspaceId, project: project ?? { title: workspace.title, folders: [workspace.path], primary: workspace.path } });
       }
+      if (ctx.contextMenus?.open) ctx.effect(() => {
+        const menus = ctx.contextMenus;
+        let gesture = null, point = null, disposed = false, clearGesture;
+        const redirected = /* @__PURE__ */ new WeakSet();
+        function rememberGesture(event) {
+          if (event.type === "keydown" && event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
+          const previous = menus.active.getSnapshot();
+          gesture = { event, previous: redirected.has(previous) ? previous.value.workspaceId : null, point };
+          clearTimeout(clearGesture);
+          clearGesture = setTimeout(() => {
+            gesture = null;
+          }, 0);
+        }
+        function sync() {
+          const target = menus.active.getSnapshot();
+          if (target?.kind !== "workspace" || !point) return;
+          queueMicrotask(() => {
+            if (disposed || menus.active.getSnapshot() !== target) return;
+            const workspace = ctx.workspaces.list.getSnapshot().items.find((w) => w.workspaceId === target.value.workspaceId);
+            if (!workspace) return;
+            const project = matchingProject(workspace);
+            if (!redirected.has(target) && (!project || target.value.path !== workspace.path)) return;
+            const path = project?.primary ?? workspace.path;
+            if (path === target.value.path) return;
+            const opener = menus.opener.getSnapshot();
+            const replacement = { ...target, value: { ...target.value, path } };
+            redirected.add(replacement);
+            menus.open(replacement, point, opener == null ? void 0 : { opener });
+          });
+        }
+        const unsubscribe = menus.active.subscribe(() => {
+          const target = menus.active.getSnapshot();
+          if (target?.kind !== "workspace" || redirected.has(target)) return;
+          const input = gesture?.event.eventPhase ? gesture : null;
+          const event = input?.event;
+          const rect = document.activeElement?.getBoundingClientRect();
+          point = event && (event.clientX || event.clientY) ? { x: event.clientX, y: event.clientY } : { x: rect?.left ?? 0, y: rect?.bottom ?? 0 };
+          if (input?.previous === target.value.workspaceId && Math.hypot(point.x - input.point.x, point.y - input.point.y) <= 4) {
+            queueMicrotask(() => {
+              if (!disposed && menus.active.getSnapshot() === target) menus.close();
+            });
+            return;
+          }
+          sync();
+        });
+        document.addEventListener("contextmenu", rememberGesture, true);
+        document.addEventListener("keydown", rememberGesture, true);
+        syncWorkspaceMenu = sync;
+        return () => {
+          disposed = true;
+          clearTimeout(clearGesture);
+          syncWorkspaceMenu = () => {
+          };
+          unsubscribe();
+          document.removeEventListener("contextmenu", rememberGesture, true);
+          document.removeEventListener("keydown", rememberGesture, true);
+        };
+      });
       if (ctx.contextMenus) ctx.effect(() => ctx.contextMenus.register({
         id: "dsh-workdock.workspace",
         target: "workspace",

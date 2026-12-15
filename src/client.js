@@ -1,4 +1,5 @@
 import { compiler } from 'markdown-to-jsx';
+import { archiveEn, archiveZh, createArchive } from './archive.js';
 
 export default function factory(require) {
     const React = require('react');
@@ -95,6 +96,7 @@ export default function factory(require) {
 .dpm-directory-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;padding:3px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary,#aaa);cursor:pointer;vertical-align:middle;flex:none}.dpm-directory-button .dpm-folder-icon{width:16px;height:16px;opacity:1}.dpm-directory-button[data-override=true]{color:var(--dsw-alias-state-business-primary,#8bb6ed)}.dpm-directory-button:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-directory-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-directory-button:disabled{opacity:.4;cursor:default}.dpm-directory-mode{display:flex;align-items:center;gap:9px;margin:12px 0;cursor:pointer}.dpm .dpm-directory-mode input{width:auto;margin:0;accent-color:var(--dsw-alias-state-business-primary,#8bb6ed)}.dpm-directory-summary{padding:10px 0;border-bottom:1px solid var(--dsw-alias-border-l3,#444);font-size:12px}.dpm-directory-path{display:block;overflow-wrap:anywhere;margin:6px 0;line-height:1.5}.dpm .dpm-directory-folders{width:100%;max-width:100%;margin:0 0 8px}.dpm-directory-selected{font-size:12px;overflow-wrap:anywhere;line-height:1.6}.dpm .dpm-directory-note{margin:12px 0 0;line-height:1.6}.dpm .dpm-directory-restore{margin-right:auto}.dpm .dpm-directory-policy{display:grid;gap:8px;margin-top:14px;font-size:12px}.dpm-directory-policy select{max-width:100%}
 `;
     const favoriteCss = `
+.dpm-page .dpm-tabs{flex-wrap:wrap}
 .dpm-favorite-content article p{opacity:1;font:inherit}.dpm-favorite-content a{color:var(--dsw-alias-state-business-primary);text-decoration:underline}
 .dpm-favorite-content :is(th,td){border:1px solid var(--dsw-alias-border-l3);padding:4px 8px}
 .dpm-code{background:var(--dsw-alias-interactive-bg-hover);padding:10px;border-radius:8px}.dpm-code .dpm-row{justify-content:flex-end}.dpm-code .dpm-row span{margin-right:auto}.dpm-code pre{margin-bottom:0}
@@ -126,6 +128,8 @@ export default function factory(require) {
     Object.assign(en,{favorites:'Saved replies',favorite:'Save reply',unfavorite:'Unsave reply',favoriteSaved:'Reply saved. Find it in Projects > Saved replies.',favoriteRemoved:'Reply unsaved',favoriteSearch:'Search content, title, notes or session',favoriteAll:'All projects',favoriteUnassigned:'No project',favoriteProject:'Project',favoriteEmpty:'No saved replies. Use the star in a reply action bar to save one.',favoriteNoResults:'No matching replies. Try other keywords or all projects.',favoriteSelect:'Select a saved reply to read it in full.',favoriteTitle:'Saved title',favoriteNote:'My notes',favoriteUpdated:'Saved reply updated',favoriteSource:'Back to original chat',favoriteMissing:'The source is unavailable or deleted. The saved snapshot is kept.',favoriteCopy:'Copy reply',favoriteCode:'Code',favoriteWrap:'Wrap lines',favoriteUnwrap:'Unwrap lines',favoriteFootnotes:'Footnotes',favoriteCopied:'Reply copied',favoriteLoading:'Loading saved replies…',favoriteSnapshot:'Snapshot at save time. Attachment files are not backed up.',favoriteDiscard:'Discard unsaved title or notes?',favoritePending:'Save after generation completes',favoriteReload:'Reload saved replies'});
     Object.assign(zh,{copyCode:'复制代码',codeCopied:'代码已复制'});
     Object.assign(en,{copyCode:'Copy code',codeCopied:'Code copied'});
+    Object.assign(zh,archiveZh);
+    Object.assign(en,archiveEn);
     function folderLabel(path, folders) {
       const parts = path.replace(/[\\/]+$/,'').split(/[\\/]/);
       for(let n=1;n<=parts.length;n++) {
@@ -296,6 +300,7 @@ export default function factory(require) {
         const hoverListeners = new Set();
         const hoverSource = {subscribe(listener){hoverListeners.add(listener);return()=>hoverListeners.delete(listener);},getSnapshot:()=>hover};
         const matchingProject = workspace => projectCache.find(p=>p.primary===workspace.path) ?? projectCache.find(p=>p.sessionRoots.includes(workspace.path));
+        let syncWorkspaceMenu=()=>{};
         function publishHover(value){hover=value;for(const listener of hoverListeners)listener();}
         let treeRequest = null;
         let requestSequence = 0;
@@ -488,6 +493,7 @@ export default function factory(require) {
           if(args.action==='list'||args.action==='set_color') {colorCache=value.colors||{};colorVersion++;for(const fn of colorListeners)fn();}
           else if(args.action==='save'&&value.project)projectCache=[...projectCache.filter(p=>p.id!==value.project.id),value.project];
           else if(args.action==='remove')projectCache=projectCache.filter(p=>p.id!==args.id);
+          if(['list','save','remove'].includes(args.action))syncWorkspaceMenu();
           if(args.action==='remove'){delete colorCache[`project:${args.id}`];colorVersion++;for(const fn of colorListeners)fn();}
           if(['save','bind','remove'].includes(args.action)){projectVersion++;for(const fn of projectListeners)fn();}
           refreshNativeCards();
@@ -810,9 +816,11 @@ export default function factory(require) {
         }
         // owned by Harness, rather than being covered by a fullscreen overlay.
         function openProjects(){publishTree(null);ctx.layout.selectPanel(PAGE_ID);}
-        function ProjectPage(){return h(Manager,{page:true,initialOpen:true,hiddenLauncher:true});}
-        function Manager({ sessionId: providedId, dock = false, page = false, initialProject = null, initialOpen = false, hiddenLauncher = false, workspaceId, onClose }) {
+        const {useArchive,ArchivePanel}=createArchive(React,ctx,t,announce);
+        function ProjectPage(){return h(Manager,{page:true,archive:useArchive(),initialOpen:true,hiddenLauncher:true});}
+        function Manager({ sessionId: providedId, dock = false, page = false, archive, initialProject = null, initialOpen = false, hiddenLauncher = false, workspaceId, onClose }) {
           const [tab,setTab]=useState('projects');const favoriteGuard=useRef(null);
+          const [restoring,setRestoring]=useState(false);
           function changeTab(value){if(value===tab)return;if(favoriteGuard.current&&!favoriteGuard.current())return;setTab(value);}
           const version = useSyncExternalStore(projectSource.subscribe, projectSource.getSnapshot);
           useSyncExternalStore(colorSource.subscribe,colorSource.getSnapshot);
@@ -955,7 +963,7 @@ export default function factory(require) {
               else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
             }
           }
-          const button=(text,onClick,props={})=>h('button',{type:'button',disabled:busy,onClick,...props},text);
+          const button=(text,onClick,props={})=>h('button',{type:'button',disabled:busy||restoring,onClick,...props},text);
           const active=state.projects.find(p=>p.id===state.activeProjectId);
           const query=search.trim().toLowerCase();
           const compare=(a,b)=>a.localeCompare(b);
@@ -970,9 +978,11 @@ export default function factory(require) {
           return h('div',{className:page?'dpm dpm-page':'dpm'},h('style',null,css),
             !hiddenLauncher&&h('button',{type:'button',className:dock?'dpm-dock':'dpm-launch',onClick:dock?openCurrentProject:openProjects,disabled:dock&&(loading||busy||launching||!sessionId),title:dock?(active?t('edit')+': '+active.title+'\n'+active.primary:t('add')):active?.primary,'aria-label':dock?(active?t('edit')+': '+active.title:t('add')):undefined,'aria-haspopup':dock?'dialog':undefined},dock?h('svg',{viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,strokeLinejoin:'round',strokeLinecap:'round','aria-hidden':true},h('path',{d:'m12 3-9 5 9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5'})):'▱ '+t('title')),
             page&&h('section',{className:'dpm-page-content',ref:draft?undefined:dialog,tabIndex:-1,'aria-label':t('title'),inert:Boolean(draft)},
-              h('header',{className:'dpm-page-header'},h('div',null,h('h1',null,t('title')),h('p',null,t('pageHint')+' · '+t('projectCount')+': '+state.projects.length)),button(t('backToChat'),()=>close())),
-              h('nav',{className:'dpm-tabs','aria-label':t('title')},button(t('title'),()=>changeTab('projects'),{'aria-pressed':tab==='projects'}),button(t('favorites'),()=>changeTab('favorites'),{'aria-pressed':tab==='favorites'})),
+              h('header',{className:'dpm-page-header'},h('div',null,h('h1',null,t('title')),h('p',null,tab==='archive'?t('archiveHint'):t('pageHint')+' · '+t('projectCount')+': '+state.projects.length)),button(t('backToChat'),()=>close())),
+              h('nav',{className:'dpm-tabs','aria-label':t('title')},button(t('title'),()=>changeTab('projects'),{'aria-pressed':tab==='projects'}),button(t('favorites'),()=>changeTab('favorites'),{'aria-pressed':tab==='favorites'}),
+                button(t('archived')+(archive&&archive.phase!=='pending'&&archive.state!=='error'?` (${archive.archivedSessionIds.length})`:''),()=>changeTab('archive'),{'aria-pressed':tab==='archive'})),
               tab==='favorites'&&h(FavoritesPanel,{projects:state.projects,activeProjectId:state.activeProjectId,onGuard:value=>{favoriteGuard.current=value;}}),
+              tab==='archive'&&h(ArchivePanel,{archive,sessions,state,onBusy:setRestoring}),
               h('div',{className:'dpm-project-tab',style:{display:tab==='projects'?'contents':'none'}},
               h('div',{className:'dpm-page-toolbar'},h('input',{value:search,type:'search',placeholder:t('search'),'aria-label':t('search'),onChange:e=>{setSearch(e.target.value);setPageNumber(1);}}),
                 h('label',null,t('sort'),h('select',{'aria-label':t('sort'),value:sort,onChange:e=>{setSort(e.target.value);setPageNumber(1);try{localStorage.setItem('dsh-workdock-sort',e.target.value);}catch{}}},...['name','recent'].map(key=>h('option',{key,value:key},t('order'+key[0].toUpperCase()+key.slice(1)))))),
@@ -1140,6 +1150,60 @@ export default function factory(require) {
           ctx.uiWorkspace.openSession(sessionId);
           publishTree({sequence:++requestSequence,sessionId,workspaceId,project:project??{title:workspace.title,folders:[workspace.path],primary:workspace.path}});
         }
+        // Native Reveal captures path during resolution, before active is published.
+        // Replace the pending popup, never mutate its target or the Workspace itself.
+        if(ctx.contextMenus?.open)ctx.effect(()=>{
+          const menus=ctx.contextMenus;
+          let gesture=null,point=null,disposed=false,clearGesture;
+          const redirected=new WeakSet();
+          function rememberGesture(event){
+            if(event.type==='keydown'&&event.key!=='ContextMenu'&&!(event.key==='F10'&&event.shiftKey))return;
+            const previous=menus.active.getSnapshot();
+            gesture={event,previous:redirected.has(previous)?previous.value.workspaceId:null,point};
+            clearTimeout(clearGesture);
+            clearGesture=setTimeout(()=>{gesture=null;},0);
+          }
+          function sync(){
+            const target=menus.active.getSnapshot();
+            if(target?.kind!=='workspace'||!point)return;
+            // show() sets the opener only after it has notified active subscribers.
+            queueMicrotask(()=>{
+              if(disposed||menus.active.getSnapshot()!==target)return;
+              const workspace=ctx.workspaces.list.getSnapshot().items.find(w=>w.workspaceId===target.value.workspaceId);
+              if(!workspace)return;
+              const project=matchingProject(workspace);
+              if(!redirected.has(target)&&(!project||target.value.path!==workspace.path))return;
+              const path=project?.primary??workspace.path;
+              if(path===target.value.path)return;
+              const opener=menus.opener.getSnapshot();
+              const replacement={...target,value:{...target.value,path}};
+              redirected.add(replacement);
+              menus.open(replacement,point,opener==null?undefined:{opener});
+            });
+          }
+          const unsubscribe=menus.active.subscribe(()=>{
+            const target=menus.active.getSnapshot();
+            if(target?.kind!=='workspace'||redirected.has(target))return;
+            const input=gesture?.event.eventPhase?gesture:null;
+            const event=input?.event;
+            const rect=document.activeElement?.getBoundingClientRect();
+            point=event&&(event.clientX||event.clientY)?{x:event.clientX,y:event.clientY}:{x:rect?.left??0,y:rect?.bottom??0};
+            // Preserve the host's same-position toggle despite the changed path.
+            if(input?.previous===target.value.workspaceId&&Math.hypot(point.x-input.point.x,point.y-input.point.y)<=4){
+              queueMicrotask(()=>{if(!disposed&&menus.active.getSnapshot()===target)menus.close();});
+              return;
+            }
+            sync();
+          });
+          document.addEventListener('contextmenu',rememberGesture,true);
+          document.addEventListener('keydown',rememberGesture,true);
+          syncWorkspaceMenu=sync;
+          return()=>{
+            disposed=true;clearTimeout(clearGesture);syncWorkspaceMenu=()=>{};unsubscribe();
+            document.removeEventListener('contextmenu',rememberGesture,true);
+            document.removeEventListener('keydown',rememberGesture,true);
+          };
+        });
         // Extend the host menu between Rename (100) and Reveal (200). The host owns all triggers.
         if(ctx.contextMenus)ctx.effect(()=>ctx.contextMenus.register({
           id:'dsh-workdock.workspace',target:'workspace',order:150,

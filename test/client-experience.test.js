@@ -94,7 +94,7 @@ test('project browsing, draft protection, shortcuts, folder recovery and global 
     for(const button of card('Zulu').querySelectorAll('.dpm-actions button')){
       const style=dom.window.getComputedStyle(button);assert.equal(style.flexShrink,'0');assert.equal(style.whiteSpace,'nowrap');
     }
-    await context();assert.ok(!ctx.contextMenus.items.some(item=>item.id==='copy'),'native copy already uses the primary path');
+    await context();assert.ok(!ctx.contextMenus.items.some(item=>item.id.startsWith('copy')),'no copy item on the workspace menu');
     ctx.contextMenus.close();
     const historical={workspaceId:'w',title:'Zulu',path:'D:/old',sessionIds:[]};
     ctx.workspaces.list.getSnapshot=()=>({items:[historical]});
@@ -102,7 +102,8 @@ test('project browsing, draft protection, shortcuts, folder recovery and global 
     await click('New session',card('Zulu'));assert.deepEqual(started,['workspace-chat']);
     assert.equal(created.length,1,'explicit new-session action creates one session');
     assert.equal(calls.find(c=>c.args.action==='touch').sessionId,undefined);
-    await context();await click('Edit project');
+    await context();assert.ok(!ctx.contextMenus.items.some(item=>item.id.startsWith('copy')),'no copy item after changing primary');
+    await click('Edit project');
     assert.deepEqual(JSON.parse(JSON.stringify(created)),[{workspaceId:'w'},{workspaceId:'w'}]);
     assert.ok(document.getElementById('dpm-name'));
     const copyPrimary=()=>act(async()=>document.querySelector('[data-primary=true] button[aria-label="Copy primary path"]').click());
