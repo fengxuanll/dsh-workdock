@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { ProjectManager, projectContext, LABEL_COLORS, HEX_COLOR } from '../core.js';
 import { openDirectory } from '../folder-opener.js';
 import { favoriteSchema, favoriteActions, favoriteInput, operateFavorite, FAVORITE_CONTENT_BYTES } from '../favorites.js';
+import { archiveDeletionBackend, deleteSessions, deleteUnavailable } from './archive-delete.js';
 
-export const inject = ['storageDomain', 'commands', 'tools', 'systemPrompt', 'workspaceRegistry', 'connection', 'agents'];
+export const inject = ['storageDomain', 'commands', 'tools', 'systemPrompt', 'workspaceRegistry', 'connection', 'agents', 'sessionPersistence'];
 const project = z.object({ id: z.string(), title: z.string(), folders: z.array(z.string()).min(1), primary: z.string(), sessionRoots: z.array(z.string()), pinned: z.boolean(), revision: z.number(), lastUsedAt: z.number().nonnegative().optional() });
 const labelColor = z.union([z.enum(LABEL_COLORS), z.string().length(7).regex(HEX_COLOR)]);
 const spec = defineDomain({ name: 'dsh_project_manager', version: 1, tables: {}, global: {
@@ -106,6 +107,7 @@ export async function apply(ctx) {
     }
     const result = await operate(args, agent, signal);
     if (args.action === 'list') {
+      result.canDeleteArchivedSessions = Boolean(archiveDeletionBackend(ctx));
       result.directoryWarnings = (await Promise.all(result.projects.map(async project =>
         (await checkDirectories(project.folders)).map(warning => ({ ...warning, projectId: project.id }))
       ))).flat();
@@ -115,8 +117,9 @@ export async function apply(ctx) {
   const apiSchema = z.object({
     sessionId:z.string().min(1).max(500).optional(),
     args:z.object({
-      action:z.enum(['list','save','bind','remove','pin','open_folder','check_directories','touch','set_color','get_session_directory','set_session_directory', ...favoriteActions]),
-      ...favoriteInput,
+       action:z.enum(['list','save','bind','remove','pin','open_folder','check_directories','touch','set_color','get_session_directory','set_session_directory','delete_archived_sessions','delete_session', ...favoriteActions]),
+       ...favoriteInput,
+       sessionIds:z.array(z.string().min(1).max(500)).min(1).optional(),
        path:z.string().max(32768).nullable().optional(), directoryRevision:z.number().int().nonnegative().optional(),
        directoryPolicy:z.enum(['keep','follow']).optional(),
       target:z.enum(['project','workspace','session']).optional(),color:labelColor.nullable().optional(),
@@ -142,6 +145,24 @@ export async function apply(ctx) {
         if(raw?.args?.action!=='favorite_save' && text.length>131072)return json(413,{ok:false,error:'项目配置过大'});
         let payload;
         try{payload=apiSchema.parse(raw);}catch{return json(400,{ok:false,error:'项目管理请求参数无效'});}
+        if (['delete_archived_sessions','delete_session'].includes(payload.args.action)) {
+          const archivedOnly = payload.args.action === 'delete_archived_sessions';
+          const {sessionIds} = payload.args;
+          if (payload.sessionId || !sessionIds || (!archivedOnly && sessionIds.length !== 1)) {
+            return json(400,{ok:false,error:'请明确指定要删除的会话'});
+          }
+          const backend=archiveDeletionBackend(ctx);
+          if (!backend) return json(501,{ok:false,error:deleteUnavailable});
+          const value=await deleteSessions(ctx,backend,sessionIds,id=>manager.run(async()=>{
+            const snapshot=manager.snapshot();
+            const entries=[[snapshot.bindings,id],[snapshot.sessionDirectories,id],[snapshot.colors,`session:${id}`]];
+            const present=entries.filter(([record,key])=>record && Object.hasOwn(record,key));
+            if (!present.length) return;
+            for (const [record,key] of present) delete record[key];
+            await domain.global.set(snapshot);
+          }),{archivedOnly});
+          return json(200,{ok:true,value});
+        }
         const agent=payload.sessionId?ctx.agents.get(payload.sessionId):undefined;
         // Owner-only favorites do not mutate live session state or require idle
         // agents. Only saving a source snapshot needs a verified live session.
@@ -200,4 +221,3 @@ export async function apply(ctx) {
     return next();
   }, { prepend: true });
 }
-

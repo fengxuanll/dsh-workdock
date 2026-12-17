@@ -27585,8 +27585,106 @@ function operateFavorite(manager, args, session) {
   });
 }
 
+// src/archive-delete.js
+import { createHash } from "node:crypto";
+import { lstat, readdir, realpath as realpath2, rm, unlink } from "node:fs/promises";
+import { basename, dirname, isAbsolute as isAbsolute2, join, relative, sep } from "node:path";
+var generation = /^session(?:\.v[1-9][0-9]*)?\.jsonl(?:\.zstd)?$/;
+var deleteUnavailable = "\u5F53\u524D\u4F1A\u8BDD\u5B58\u50A8\u4E0D\u652F\u6301\u5B89\u5168\u7684\u6C38\u4E45\u5220\u9664";
+function archiveDeletionBackend(ctx) {
+  const store = ctx.get?.("sessionPersistence");
+  const registry2 = ctx.workspaceRegistry;
+  if (isAbsolute2(store?.root ?? "") && ["stat", "locate", "findLog", "acquireLease"].every((key) => typeof store[key] === "function") && typeof registry2.enqueueOperation === "function" && typeof registry2.requireState === "function" && typeof registry2.setState === "function") return store;
+}
+function lstatIfPresent(path) {
+  return lstat(path).catch((error62) => {
+    if (error62.code !== "ENOENT") throw error62;
+  });
+}
+async function deleteTranscript(store, id, assertClosed) {
+  const snapshot2 = await store.stat(id);
+  const source = snapshot2?.location?.path ?? (await store.findLog(id))?.sourcePath;
+  if (!snapshot2 && !source) return;
+  const expected = snapshot2 && store.locate(snapshot2.header);
+  if (!isAbsolute2(source ?? "") || snapshot2?.header.id !== id || expected?.kind !== "jsonl" || !isAbsolute2(expected.path ?? "") || snapshot2.location && snapshot2.location.kind !== "jsonl" || !generation.test(basename(source))) {
+    throw new Error("\u65E0\u6CD5\u9A8C\u8BC1\u4F1A\u8BDD\u65E5\u5FD7\u7684\u4F4D\u7F6E");
+  }
+  const dir = dirname(source), project2 = dirname(dir);
+  const parts = relative(store.root, dir).split(sep);
+  if (parts.length !== 2 || parts.includes("..") || dirname(project2) !== store.root || !(await lstat(project2)).isDirectory() || !(await lstat(dir)).isDirectory() || await realpath2(dir) !== await realpath2(dirname(expected.path))) {
+    throw new Error("\u4F1A\u8BDD\u5B58\u50A8\u76EE\u5F55\u4E0D\u7B26\u5408\u539F\u751F JSONL \u5E03\u5C40");
+  }
+  const lock = await lstatIfPresent(join(dir, "session.lock"));
+  if (lock && (!lock.isFile() || lock.nlink !== 1)) throw new Error("\u4F1A\u8BDD\u9501\u6587\u4EF6\u4E0D\u5B89\u5168");
+  const lease = await store.acquireLease(id, snapshot2.header.cwd, dir);
+  try {
+    const current = await store.stat(id);
+    if (!current || current.revision !== snapshot2.revision || current.location?.path !== snapshot2.location?.path) {
+      throw new Error("\u4F1A\u8BDD\u5DF2\u53D1\u751F\u53D8\u5316\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5");
+    }
+    const { origin, parentSession } = current.header;
+    if (origin === "subagent" && parentSession && (await store.stat(parentSession))?.formatStatus === "migration-required") {
+      throw new Error("\u7236\u4F1A\u8BDD\u8FC1\u79FB\u4ECD\u9700\u8BFB\u53D6\u6B64\u5B50\u4EE3\u7406\u65E5\u5FD7\uFF0C\u8BF7\u5148\u8FC1\u79FB\u7236\u4F1A\u8BDD");
+    }
+    const paths = (await readdir(dir, { withFileTypes: true })).filter((entry) => generation.test(entry.name));
+    if (!paths.some((entry) => entry.name === basename(source)) || paths.some((entry) => !entry.isFile())) {
+      throw new Error("\u4F1A\u8BDD\u76EE\u5F55\u5305\u542B\u4E0D\u5B89\u5168\u7684\u65E5\u5FD7\u5DE5\u4EF6");
+    }
+    assertClosed();
+    for (const entry of paths) if (entry.name !== basename(source)) await unlink(join(dir, entry.name));
+    await unlink(source);
+  } finally {
+    await lease.release();
+  }
+}
+function deleteSessions(ctx, store, ids, forgetWorkdockSession, { archivedOnly }) {
+  const registry2 = ctx.workspaceRegistry;
+  return registry2.enqueueOperation(async () => {
+    const deletedSessionIds = [], skippedSessionIds = [], failures = [];
+    for (const sessionId of new Set(ids)) {
+      if (archivedOnly && !registry2.requireState().archivedSessionIds.includes(sessionId)) {
+        skippedSessionIds.push(sessionId);
+        continue;
+      }
+      const assertClosed = () => {
+        if (ctx.agents.get(sessionId) || ctx.get?.("sessions")?.get(sessionId)) {
+          throw new Error("\u4F1A\u8BDD\u4ECD\u5728\u6253\u5F00\u6216\u8FD0\u884C\uFF0C\u8BF7\u5173\u95ED\u540E\u91CD\u8BD5");
+        }
+      };
+      try {
+        assertClosed();
+        await deleteTranscript(store, sessionId, assertClosed);
+        const spill = ctx.get?.("spillStore");
+        if (spill?.constructor.name === "LocalSpillStore" && isAbsolute2(spill.root)) {
+          const hash2 = createHash("sha256").update(sessionId).digest("hex").slice(0, 12);
+          await rm(join(spill.root, `session-${hash2}`), { recursive: true, force: true });
+        }
+        await ctx.get?.("sessionProjectionCache")?.requireTable().delete(sessionId);
+        for (const workspace of registry2.list()) await workspace.detachSession(sessionId);
+        await forgetWorkdockSession(sessionId);
+        for (const key of ["headers", "sessionPaths", "missingSessionPaths", "invalidSessionPaths"]) registry2[key]?.delete(sessionId);
+        const state = registry2.requireState();
+        await registry2.setState({
+          ...state,
+          archivedSessionIds: state.archivedSessionIds.filter((id) => id !== sessionId),
+          pinnedSessionIds: state.pinnedSessionIds.filter((id) => id !== sessionId)
+        });
+        deletedSessionIds.push(sessionId);
+        try {
+          ctx.emit("api-session/removed", sessionId);
+        } catch (error62) {
+          ctx.logger?.warn(`Workdock: deleted session ${sessionId}, but notification failed: ${error62}`);
+        }
+      } catch (error62) {
+        failures.push({ sessionId, message: error62.message ?? String(error62) });
+      }
+    }
+    return { deletedSessionIds, skippedSessionIds, failures };
+  });
+}
+
 // src/index.js
-var inject = ["storageDomain", "commands", "tools", "systemPrompt", "workspaceRegistry", "connection", "agents"];
+var inject = ["storageDomain", "commands", "tools", "systemPrompt", "workspaceRegistry", "connection", "agents", "sessionPersistence"];
 var project = external_exports.object({ id: external_exports.string(), title: external_exports.string(), folders: external_exports.array(external_exports.string()).min(1), primary: external_exports.string(), sessionRoots: external_exports.array(external_exports.string()), pinned: external_exports.boolean(), revision: external_exports.number(), lastUsedAt: external_exports.number().nonnegative().optional() });
 var labelColor = external_exports.union([external_exports.enum(LABEL_COLORS), external_exports.string().length(7).regex(HEX_COLOR)]);
 var spec = defineDomain({ name: "dsh_project_manager", version: 1, tables: {}, global: {
@@ -27681,6 +27779,7 @@ async function apply(ctx) {
     }
     const result = await operate(args, agent, signal);
     if (args.action === "list") {
+      result.canDeleteArchivedSessions = Boolean(archiveDeletionBackend(ctx));
       result.directoryWarnings = (await Promise.all(result.projects.map(
         async (project2) => (await checkDirectories(project2.folders)).map((warning) => ({ ...warning, projectId: project2.id }))
       ))).flat();
@@ -27690,8 +27789,9 @@ async function apply(ctx) {
   const apiSchema = external_exports.object({
     sessionId: external_exports.string().min(1).max(500).optional(),
     args: external_exports.object({
-      action: external_exports.enum(["list", "save", "bind", "remove", "pin", "open_folder", "check_directories", "touch", "set_color", "get_session_directory", "set_session_directory", ...favoriteActions]),
+      action: external_exports.enum(["list", "save", "bind", "remove", "pin", "open_folder", "check_directories", "touch", "set_color", "get_session_directory", "set_session_directory", "delete_archived_sessions", "delete_session", ...favoriteActions]),
       ...favoriteInput,
+      sessionIds: external_exports.array(external_exports.string().min(1).max(500)).min(1).optional(),
       path: external_exports.string().max(32768).nullable().optional(),
       directoryRevision: external_exports.number().int().nonnegative().optional(),
       directoryPolicy: external_exports.enum(["keep", "follow"]).optional(),
@@ -27727,6 +27827,24 @@ async function apply(ctx) {
           payload = apiSchema.parse(raw);
         } catch {
           return json2(400, { ok: false, error: "\u9879\u76EE\u7BA1\u7406\u8BF7\u6C42\u53C2\u6570\u65E0\u6548" });
+        }
+        if (["delete_archived_sessions", "delete_session"].includes(payload.args.action)) {
+          const archivedOnly = payload.args.action === "delete_archived_sessions";
+          const { sessionIds } = payload.args;
+          if (payload.sessionId || !sessionIds || !archivedOnly && sessionIds.length !== 1) {
+            return json2(400, { ok: false, error: "\u8BF7\u660E\u786E\u6307\u5B9A\u8981\u5220\u9664\u7684\u4F1A\u8BDD" });
+          }
+          const backend = archiveDeletionBackend(ctx);
+          if (!backend) return json2(501, { ok: false, error: deleteUnavailable });
+          const value2 = await deleteSessions(ctx, backend, sessionIds, (id) => manager.run(async () => {
+            const snapshot2 = manager.snapshot();
+            const entries = [[snapshot2.bindings, id], [snapshot2.sessionDirectories, id], [snapshot2.colors, `session:${id}`]];
+            const present = entries.filter(([record2, key]) => record2 && Object.hasOwn(record2, key));
+            if (!present.length) return;
+            for (const [record2, key] of present) delete record2[key];
+            await domain2.global.set(snapshot2);
+          }), { archivedOnly });
+          return json2(200, { ok: true, value: value2 });
         }
         const agent = payload.sessionId ? ctx.agents.get(payload.sessionId) : void 0;
         if (favoriteActions.includes(payload.args.action)) {

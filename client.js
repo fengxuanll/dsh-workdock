@@ -2954,6 +2954,20 @@ var archiveZh = {
   archiveLoading: "\u6B63\u5728\u8BFB\u53D6\u5F52\u6863\u4F1A\u8BDD\u2026",
   archiveUnavailable: "\u65E0\u6CD5\u8BFB\u53D6\u5F52\u6863\u5217\u8868\uFF0C\u8BF7\u68C0\u67E5\u8FDE\u63A5\u540E\u5237\u65B0\u9875\u9762\u3002",
   archiveUnsupported: "\u5F53\u524D\u5BBF\u4E3B\u4E0D\u652F\u6301\u6062\u590D\u4F1A\u8BDD\u3002",
+  archiveDelete: "\u6C38\u4E45\u5220\u9664",
+  sessionMenuDelete: "\u5220\u9664\u4F1A\u8BDD",
+  sessionMenuDeleteOne: "\u5220\u9664\u4F1A\u8BDD\u300C{title}\u300D\uFF1F",
+  archiveDeleteBatch: "\u5220\u9664\u6240\u9009",
+  archiveDeleting: "\u6B63\u5728\u6C38\u4E45\u5220\u9664\u2026",
+  archiveDeleteOne: "\u6C38\u4E45\u5220\u9664\u300C{title}\u300D\uFF1F",
+  archiveDeleteMany: "\u6C38\u4E45\u5220\u9664\u6240\u9009\u7684 {count} \u4E2A\u4F1A\u8BDD\uFF1F",
+  archiveDeleteWarning: "\u6B64\u64CD\u4F5C\u65E0\u6CD5\u64A4\u9500\uFF0C\u53EA\u5220\u9664\u660E\u786E\u9009\u4E2D\u7684\u4F1A\u8BDD\u3002",
+  archiveDeleted: "\u5DF2\u5220\u9664 {count} \u4E2A\u4F1A\u8BDD",
+  archiveDeleteFailed: "{count} \u4E2A\u4F1A\u8BDD\u672A\u80FD\u5B8C\u6210\u5220\u9664",
+  archiveDeleteUnavailable: "\u5F53\u524D\u4F1A\u8BDD\u5B58\u50A8\u4E0D\u652F\u6301\u5B89\u5168\u7684\u6C38\u4E45\u5220\u9664\u3002",
+  archiveDeleteChecking: "\u6B63\u5728\u68C0\u67E5\u6C38\u4E45\u5220\u9664\u662F\u5426\u53EF\u7528\u2026",
+  archiveDeleteCheckFailed: "\u65E0\u6CD5\u68C0\u67E5\u6C38\u4E45\u5220\u9664\u662F\u5426\u53EF\u7528\u3002\u8BF7\u91CD\u8BD5\u3002",
+  archiveDeleteHostOutdated: "Workdock \u540E\u7AEF\u672A\u62A5\u544A\u6C38\u4E45\u5220\u9664\u80FD\u529B\u3002\u8BF7\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u542F Harness\uFF0C\u8BA9\u524D\u7AEF\u548C\u540E\u7AEF\u540C\u65F6\u52A0\u8F7D\u66F4\u65B0\u3002",
   autoTitle: "\u81EA\u52A8\u5F52\u6863",
   autoOff: "\u5DF2\u5173\u95ED",
   autoRule: "\u95F2\u7F6E\u8D85\u8FC7 {days} \u5929",
@@ -2991,6 +3005,20 @@ var archiveEn = {
   archiveLoading: "Loading archived sessions\u2026",
   archiveUnavailable: "Cannot load archived sessions. Check your connection and reload the page.",
   archiveUnsupported: "This host cannot restore sessions.",
+  archiveDelete: "Delete permanently",
+  sessionMenuDelete: "Delete session",
+  sessionMenuDeleteOne: "Delete session \u201C{title}\u201D?",
+  archiveDeleteBatch: "Delete selected",
+  archiveDeleting: "Deleting permanently\u2026",
+  archiveDeleteOne: "Permanently delete \u201C{title}\u201D?",
+  archiveDeleteMany: "Permanently delete the {count} selected sessions?",
+  archiveDeleteWarning: "This cannot be undone. Only the selected sessions will be deleted.",
+  archiveDeleted: "Deleted: {count}",
+  archiveDeleteFailed: "Deletion incomplete: {count}",
+  archiveDeleteUnavailable: "The current session storage does not support safe permanent deletion.",
+  archiveDeleteChecking: "Checking whether permanent deletion is available\u2026",
+  archiveDeleteCheckFailed: "Could not check whether permanent deletion is available. Try again.",
+  archiveDeleteHostOutdated: "The Workdock host did not report whether permanent deletion is available. Fully quit and restart Harness to reload both the host and client.",
   autoTitle: "Auto-archive",
   autoOff: "Off",
   autoRule: "Inactive for over {days} days",
@@ -3007,7 +3035,7 @@ var archiveEn = {
   autoFailed: "Auto-archive failed: {count}. Will retry on the next check.",
   autoStorage: "Cannot access auto-archive settings. Check browser storage permissions."
 };
-var styles = "\n.dpm-archive{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto;container-type:inline-size}\n.dpm-archive select{min-width:0;max-width:100%}\n.dpm-archive .dpm-page-toolbar{margin-bottom:8px}\n.dpm-archive .dpm-page-toolbar input{min-width:min(180px,100%)}\n.dpm-archive input[type=checkbox]{width:15px;height:15px;padding:0;margin:0;flex:none;cursor:pointer;accent-color:var(--dsw-alias-state-business-primary)}\n.dpm-archive-actions,.dpm-archive label{display:flex;align-items:center;gap:10px;font-size:13px}\n.dpm-archive-actions{flex-wrap:wrap;justify-content:space-between;padding:8px 4px}\n.dpm-archive label{cursor:pointer;min-width:0}\n.dpm-archive-list{margin:0;padding:0;list-style:none;overflow:auto;min-height:min(140px,30vh);border-block:1px solid var(--dsw-alias-border-l3)}\n.dpm-archive-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:12px 4px;font-size:13px}\n.dpm-archive-list li+li{border-top:1px solid var(--dsw-alias-border-l3)}\n.dpm-archive-list li:hover,.dpm-archive-list li:has(:checked){background:var(--dsw-alias-interactive-bg-hover)}\n.dpm-archive-list label span{overflow-wrap:anywhere;font-weight:500}\n.dpm-archive-list small,.dpm-archive-list time{display:block;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary)}\n.dpm-archive-list small{margin-top:4px}\n.dpm-archive [role=status],.dpm-archive [role=alert]{font-size:13px;overflow-wrap:anywhere;padding:6px 4px}\n.dpm-archive [role=alert]{max-height:25vh;overflow:auto;flex:none}\n.dpm-auto{font-size:13px;margin-bottom:12px;border-block:1px solid var(--dsw-alias-border-l3);padding:10px 4px}\n.dpm-auto summary{cursor:pointer;font-weight:500}.dpm-auto summary span{font-weight:400;color:var(--dsw-alias-label-secondary);margin-left:10px}\n.dpm-auto .dpm-row{margin-top:12px}.dpm-auto input[type=number]{width:86px;padding:7px}.dpm-auto p{margin:8px 0 0}\n@container (max-width:560px){.dpm-archive-list li{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}.dpm-archive-list button{grid-column:2;grid-row:1/3}.dpm-archive-list time{padding-left:25px}.dpm-archive .dpm-page-toolbar input{flex-basis:100%}.dpm-archive select{flex:1}}\n";
+var styles = "\n.dpm-archive{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto;container-type:inline-size}\n.dpm-archive select{min-width:0;max-width:100%}\n.dpm-archive .dpm-page-toolbar{margin-bottom:8px}\n.dpm-archive .dpm-page-toolbar input{min-width:min(180px,100%)}\n.dpm-archive input[type=checkbox]{width:15px;height:15px;padding:0;margin:0;flex:none;cursor:pointer;accent-color:var(--dsw-alias-state-business-primary)}\n.dpm-archive-actions,.dpm-archive label{display:flex;align-items:center;gap:10px;font-size:13px}\n.dpm-archive-actions{flex-wrap:wrap;justify-content:space-between;padding:8px 4px}\n.dpm-archive-buttons{display:flex;gap:8px;flex-wrap:wrap}\n.dpm .dpm-archive :is(.dpm-danger,.dpm-error){color:var(--dsw-alias-state-error-primary)}\n.dpm-archive label{cursor:pointer;min-width:0}\n.dpm-archive-list{margin:0;padding:0;list-style:none;overflow:auto;min-height:min(140px,30vh);border-block:1px solid var(--dsw-alias-border-l3)}\n.dpm-archive-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:12px 4px;font-size:13px}\n.dpm-archive-list li+li{border-top:1px solid var(--dsw-alias-border-l3)}\n.dpm-archive-list li:hover,.dpm-archive-list li:has(:checked){background:var(--dsw-alias-interactive-bg-hover)}\n.dpm-archive-list label span{overflow-wrap:anywhere;font-weight:500}\n.dpm-archive-list small,.dpm-archive-list time{display:block;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary)}\n.dpm-archive-list small{margin-top:4px}\n.dpm-archive [role=status],.dpm-archive [role=alert]{font-size:13px;overflow-wrap:anywhere;padding:6px 4px}\n.dpm-archive [role=alert]{max-height:25vh;overflow:auto;flex:none}\n.dpm-auto{font-size:13px;margin-bottom:12px;border-block:1px solid var(--dsw-alias-border-l3);padding:10px 4px}\n.dpm-auto summary{cursor:pointer;font-weight:500}.dpm-auto summary span{font-weight:400;color:var(--dsw-alias-label-secondary);margin-left:10px}\n.dpm-auto .dpm-row{margin-top:12px}.dpm-auto input[type=number]{width:86px;padding:7px}.dpm-auto p{margin:8px 0 0}\n@container (max-width:560px){.dpm-archive-list li{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}.dpm-archive-list .dpm-archive-buttons{grid-column:2;grid-row:1/3;justify-content:end}.dpm-archive-list time{padding-left:25px}.dpm-archive .dpm-page-toolbar input{flex-basis:100%}.dpm-archive select{flex:1}}\n";
 function archiveRows(workspaces, sessions, { projects, bindings = {} }, t2) {
   const byProject = new Map(projects.map((p) => [p.id, p]));
   const byRoot = /* @__PURE__ */ new Map(), bySession = /* @__PURE__ */ new Map();
@@ -3031,7 +3059,11 @@ function archiveRows(workspaces, sessions, { projects, bindings = {} }, t2) {
     };
   });
 }
-function createArchive(React, ctx, t2, announce) {
+function confirmSessionDeletion(t2, titles, singlePrompt = "archiveDeleteOne") {
+  const prompt = titles.length === 1 ? t2(singlePrompt).replace("{title}", () => titles[0]) : t2("archiveDeleteMany").replace("{count}", titles.length);
+  return window.confirm("".concat(prompt, "\n\n").concat(t2("archiveDeleteWarning")));
+}
+function createArchive(React, ctx, t2, announce, deleteArchived) {
   const { workspaces } = ctx;
   const auto = createAutoArchive(ctx, window, (archived, failed) => {
     const messages = [];
@@ -3091,11 +3123,11 @@ function createArchive(React, ctx, t2, announce) {
       failed || rule.error ? h2("div", { role: "alert" }, t2("autoStorage")) : !valid ? h2("div", { role: "alert" }, t2("autoInvalid")) : days !== rule.days && h2("div", { role: "status" }, pending ? t2("archiveLoading") : t2("autoPreview").replace("{count}", auto.count(sessions, archive, days)))
     );
   }
-  function ArchivePanel({ archive, sessions, state, onBusy }) {
+  function ArchivePanel({ archive, sessions, state, onBusy, checkingProjects, projectError, retryProjects }) {
     const [query, setQuery] = useState(""), [group, setGroup] = useState(null);
     const [order, setOrder] = useState("newest"), [selection, setSelection] = useState(/* @__PURE__ */ new Set());
     const [progress, setProgress] = useState(""), [result, setResult] = useState(null);
-    const job = useRef2(null), selectAll = useRef2(null);
+    const job = useRef2(null), selectAll = useRef2(null), searchInput = useRef2(null);
     useEffect(() => () => {
       job.current = null;
     }, []);
@@ -3111,7 +3143,12 @@ function createArchive(React, ctx, t2, announce) {
     const unavailable = !archive || archive.state === "error";
     const loading = archive?.phase === "pending" || sessions.phase === "pending";
     const supported = typeof workspaces.unarchiveSession === "function";
-    const disabled = busy || rule.busy || !supported || unavailable || loading;
+    const canDelete = state.canDeleteArchivedSessions === true;
+    const disabled = busy || rule.busy || unavailable || loading;
+    const selectionDisabled = disabled || !(supported || canDelete);
+    useEffect(() => {
+      if (result?.deleting && document.activeElement === document.body) searchInput.current?.focus();
+    }, [result]);
     useEffect(() => {
       if (selectAll.current) selectAll.current.indeterminate = selected.length > 0 && selected.length < visible.length;
       if (selection.size !== selected.length) setSelection(new Set(selected.map((row) => row.id)));
@@ -3127,35 +3164,52 @@ function createArchive(React, ctx, t2, announce) {
       if (!next.delete(id)) next.add(id);
       setSelection(next);
     }
-    async function restore(targets) {
-      if (job.current || disabled || auto.getSnapshot().busy || !targets.length) return;
+    async function mutate(targets, deleting = false) {
+      if (job.current || disabled || auto.getSnapshot().busy || !targets.length || !(deleting ? canDelete : supported)) return;
+      if (deleting && !confirmSessionDeletion(t2, targets.map((row) => row.title))) return;
       const token = job.current = {};
       auto.setRestoring(true);
       onBusy(true);
       const failures = [];
-      let restored = 0, skipped = 0;
+      let completed = 0, skipped = 0, requestError = "";
       setResult(null);
-      for (const [index, row] of targets.entries()) {
-        if (job.current !== token) break;
-        setProgress(t2("archiveRestoring").replace("{current}", index + 1).replace("{total}", targets.length));
+      if (deleting) {
+        setProgress(t2("archiveDeleting"));
         try {
-          const current = snapshot();
-          if (!current || current.phase === "pending" || current.state === "error") throw new Error(t2("archiveUnavailable"));
-          if (!current.archivedSessionIds.includes(row.id)) {
-            skipped++;
-            continue;
+          const { deletedSessionIds, failures: errors } = await deleteArchived(targets.map((row) => row.id));
+          const failed = new Map(errors.map((error) => [error.sessionId, error.message]));
+          const deleted = new Set(deletedSessionIds);
+          for (const row of targets) {
+            if (failed.has(row.id)) failures.push({ ...row, message: failed.get(row.id) });
+            else if (deleted.has(row.id)) completed++;
+            else skipped++;
           }
-          await workspaces.unarchiveSession(row.id);
-          restored++;
         } catch (error) {
-          failures.push({ id: row.id, title: row.title, message: error?.message || t2("conflict") });
+          requestError = error?.message || t2("conflict");
+        }
+      } else {
+        for (const [index, row] of targets.entries()) {
+          if (job.current !== token) break;
+          setProgress(t2("archiveRestoring").replace("{current}", index + 1).replace("{total}", targets.length));
+          try {
+            const current = snapshot();
+            if (!current || current.phase === "pending" || current.state === "error") throw new Error(t2("archiveUnavailable"));
+            if (!current.archivedSessionIds.includes(row.id)) {
+              skipped++;
+              continue;
+            }
+            await workspaces.unarchiveSession(row.id);
+            completed++;
+          } catch (error) {
+            failures.push({ id: row.id, title: row.title, message: error?.message || t2("conflict") });
+          }
         }
       }
       auto.setRestoring(false);
       if (job.current !== token) return;
       job.current = null;
       onBusy(false);
-      setResult({ restored, skipped, failures });
+      setResult({ deleting, completed, skipped, failures, requestError });
       setProgress("");
     }
     const button = (text, onClick, props) => h2("button", { type: "button", onClick, disabled, ...props }, text);
@@ -3170,6 +3224,7 @@ function createArchive(React, ctx, t2, announce) {
         "div",
         { className: "dpm-page-toolbar" },
         h2("input", {
+          ref: searchInput,
           type: "search",
           value: query,
           disabled: busy,
@@ -3191,17 +3246,24 @@ function createArchive(React, ctx, t2, announce) {
         )
       ),
       !supported && h2("div", { role: "alert" }, t2("archiveUnsupported")),
+      !canDelete && (checkingProjects ? h2("p", { role: "status" }, t2("archiveDeleteChecking")) : projectError ? h2(
+        "div",
+        { role: "alert" },
+        h2("p", null, t2("archiveDeleteCheckFailed"), " ", projectError),
+        button(t2("reload"), retryProjects, { disabled: busy || rule.busy })
+      ) : h2("p", null, t2(state.canDeleteArchivedSessions === false ? "archiveDeleteUnavailable" : "archiveDeleteHostOutdated"))),
       progress && h2("div", { role: "status" }, progress),
-      result && h2(
+      result?.requestError && h2("div", { role: "alert", className: "dpm-error" }, result.requestError),
+      result && !result.requestError && h2(
         "div",
         { role: "status" },
-        count("archiveRestored", result.restored),
+        count(result.deleting ? "archiveDeleted" : "archiveRestored", result.completed),
         result.skipped > 0 && " \xB7 ".concat(count("archiveSkipped", result.skipped))
       ),
       result?.failures.length > 0 && h2(
         "div",
         { role: "alert", className: "dpm-error" },
-        count("archiveFailed", result.failures.length),
+        count(result.deleting ? "archiveDeleteFailed" : "archiveFailed", result.failures.length),
         result.failures.map((f) => h2("div", { key: f.id }, "".concat(f.title, ": ").concat(f.message)))
       ),
       visible.length > 0 ? h2(
@@ -3213,11 +3275,16 @@ function createArchive(React, ctx, t2, announce) {
           h2("label", null, h2("input", {
             ref: selectAll,
             type: "checkbox",
-            disabled,
+            disabled: selectionDisabled,
             checked: selected.length === visible.length,
             onChange: (e2) => setSelection(new Set(e2.target.checked ? visible.map((row) => row.id) : []))
           }), "".concat(t2("archiveSelect"), " (").concat(visible.length, ")")),
-          button("".concat(t2("archiveBatch"), " (").concat(selected.length, ")"), () => restore(selected), { disabled: disabled || !selected.length, className: "dpm-save" })
+          h2(
+            "div",
+            { className: "dpm-archive-buttons" },
+            button("".concat(t2("archiveBatch"), " (").concat(selected.length, ")"), () => mutate(selected), { disabled: disabled || !supported || !selected.length, className: "dpm-save" }),
+            canDelete && button("".concat(t2("archiveDeleteBatch"), " (").concat(selected.length, ")"), () => mutate(selected, true), { disabled: disabled || !selected.length, className: "dpm-danger" })
+          )
         ),
         h2("ul", { className: "dpm-archive-list", "aria-busy": busy }, visible.map((row) => h2(
           "li",
@@ -3225,11 +3292,16 @@ function createArchive(React, ctx, t2, announce) {
           h2(
             "label",
             null,
-            h2("input", { type: "checkbox", checked: selection.has(row.id), disabled, onChange: () => toggle(row.id) }),
+            h2("input", { type: "checkbox", checked: selection.has(row.id), disabled: selectionDisabled, onChange: () => toggle(row.id) }),
             h2("span", { title: row.id }, row.title, h2("small", null, row.label))
           ),
           row.updated ? h2("time", { dateTime: new Date(row.updated).toISOString(), title: t2("archiveUpdated") }, new Date(row.updated).toLocaleString()) : h2("span", null, "\u2014"),
-          button(t2("archiveRestore"), () => restore([row]), { "aria-label": "".concat(t2("archiveRestore"), ": ").concat(row.title) })
+          h2(
+            "div",
+            { className: "dpm-archive-buttons" },
+            button(t2("archiveRestore"), () => mutate([row]), { disabled: disabled || !supported, "aria-label": "".concat(t2("archiveRestore"), ": ").concat(row.title) }),
+            canDelete && button(t2("archiveDelete"), () => mutate([row], true), { className: "dpm-danger", "aria-label": "".concat(t2("archiveDelete"), ": ").concat(row.title) })
+          )
         )))
       ) : !busy && h2(
         "div",
@@ -4542,7 +4614,7 @@ function factory(require2) {
         publishTree(null);
         ctx.layout.selectPanel(PAGE_ID);
       }
-      const { useArchive, ArchivePanel } = createArchive(React, ctx, t2, announce);
+      const { useArchive, ArchivePanel } = createArchive(React, ctx, t2, announce, (sessionIds) => call(void 0, { action: "delete_archived_sessions", sessionIds }));
       function ProjectPage() {
         return h2(Manager, { page: true, archive: useArchive(), initialOpen: true, hiddenLauncher: true });
       }
@@ -4854,7 +4926,15 @@ function factory(require2) {
             tab === "favorites" && h2(FavoritesPanel, { projects: state.projects, activeProjectId: state.activeProjectId, onGuard: (value) => {
               favoriteGuard.current = value;
             } }),
-            tab === "archive" && h2(ArchivePanel, { archive, sessions, state, onBusy: setRestoring }),
+            tab === "archive" && h2(ArchivePanel, {
+              archive,
+              sessions,
+              state,
+              onBusy: setRestoring,
+              checkingProjects: loading,
+              projectError: error,
+              retryProjects: () => action({ action: "list" })
+            }),
             h2(
               "div",
               { className: "dpm-project-tab", style: { display: tab === "projects" ? "contents" : "none" } },
@@ -5276,6 +5356,33 @@ function factory(require2) {
         order: 250,
         observe: () => [ctx.locale],
         resolve: ({ sessionId }) => [{ id: "set-working-directory", label: t2("setSessionDirectory"), separatorBefore: true, run: () => openSessionDirectory(sessionId) }]
+      }));
+      const deletingSessions = /* @__PURE__ */ new Set();
+      if (ctx.contextMenus) ctx.effect(() => ctx.contextMenus.register({
+        id: "dsh-workdock.delete-session",
+        target: "session",
+        order: Number.MAX_SAFE_INTEGER,
+        observe: () => [ctx.locale],
+        resolve: ({ sessionId, displayTitle }) => [{
+          id: "delete-session",
+          label: t2("sessionMenuDelete"),
+          danger: true,
+          separatorBefore: true,
+          async run() {
+            const title = displayTitle || ctx.sessions.list.getSnapshot().byId[sessionId]?.displayTitle || sessionId;
+            if (deletingSessions.has(sessionId) || !confirmSessionDeletion(t2, [title], "sessionMenuDeleteOne")) return;
+            deletingSessions.add(sessionId);
+            try {
+              const result = await call(void 0, { action: "delete_session", sessionIds: [sessionId] });
+              if (!result.deletedSessionIds.includes(sessionId)) throw Error(result.failures[0]?.message || t2("conflict"));
+              announce(t2("archiveDeleted").replace("{count}", 1));
+            } catch (error) {
+              announce(error.message || t2("conflict"), true);
+            } finally {
+              deletingSessions.delete(sessionId);
+            }
+          }
+        }]
       }));
       ctx.slots.inject("conversation.composer.dock", () => ctx.slots.register({ name: "conversation.composer.dock", id: "dsh-workdock-session-directory", order: 10.5, inject: (sessionId) => ({ sessionId }) }, SessionDirectoryButton));
       ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-session-directory-dialog", order: 24 }, SessionDirectoryOverlay));

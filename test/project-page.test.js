@@ -42,13 +42,15 @@ async function harness(t,{storage={},projects=fixtures(),session=true,activeProj
     if(args.action===fail)return {ok:false,json:async()=>({ok:false,error:'Injected failure'})};
     let value={};
     if(args.action==='list'){
-      value={projects,bindings,activeProjectId,directoryWarnings:[]};
+      value={projects,bindings,activeProjectId,directoryWarnings:[],canDeleteArchivedSessions:typeof ctx.deleteArchived==='function'};
+      if(ctx.legacyHost)delete value.canDeleteArchivedSessions;
       const gate=listGate;listGate=null;if(gate)await gate;
     }
     if(args.action==='check_directories')value={directoryWarnings:[]};
     if(args.action==='save'){const project={...args};projects=projects.map(p=>p.id===args.id?project:p);value={project};}
     if(args.action==='remove')projects=projects.filter(p=>p.id!==args.id);
     if(args.action==='pin')projects=projects.map(p=>p.id===args.id?{...p,pinned:!p.pinned}:p);
+    if(args.action==='delete_archived_sessions')value=await ctx.deleteArchived(args.sessionIds);
     return {ok:true,json:async()=>({ok:true,value})};
   };
   setup?.(ctx,dom.window);
@@ -72,7 +74,7 @@ async function harness(t,{storage={},projects=fixtures(),session=true,activeProj
     dispose(){for(const fn of disposers.splice(0))fn?.();}};
 }
 
-async function archivedPage(t) {
+async function archivedPage(t, setup) {
   const projects=fixtures().slice(0,2);
   projects[1].sessionRoots=['E:/two'];
   const h=await harness(t,{session:false,projects,bindings:{a:'p00',parent:'p00'}});
@@ -88,6 +90,7 @@ async function archivedPage(t) {
   const remove=id=>push({archivedSessionIds:workspace.archivedSessionIds.filter(key=>key!==id)});
   h.ctx.workspaces.list={getSnapshot:()=>workspace,subscribe:listener=>{listeners.add(listener);return()=>listeners.delete(listener);}};
   h.ctx.workspaces.unarchiveSession=async id=>{calls.push(id);remove(id);};
+  setup?.(h.ctx,remove);
   await h.open();await h.click('Archived (5)');
   const panel=()=>document.querySelector('.dpm-archive');
   const rows=()=>[...document.querySelectorAll('.dpm-archive-list li')];
@@ -151,6 +154,37 @@ test('archive distinguishes unavailable, pending and read-only states from an em
   delete h.ctx.workspaces.unarchiveSession;
   await act(async()=>h.push({state:'idle'}));assert.match(h.panel().textContent,/cannot restore sessions/);
   assert.ok(h.selectAll().disabled);assert.ok(h.button('Restore',h.rows()[0]).disabled);assert.deepEqual(h.calls,[]);
+  assert.match(h.panel().textContent,/storage does not support safe permanent deletion/);
+});
+
+test('archive deletion requires confirmation and sends only the selected filtered IDs',async t=>{
+  const h=await archivedPage(t,(ctx,remove)=>{
+    ctx.deleteArchived=async ids=>{
+      if(ids.includes('a'))remove('a');
+      remove('c'); // Restored in another client before the Host locked the batch.
+      return {deletedSessionIds:ids.filter(id=>id==='a'),failures:[{sessionId:'b',message:'Storage unavailable'}]};
+    };
+  });
+  const prompts=[];h.dom.window.confirm=message=>{prompts.push(message);return prompts.length>1;};
+  await h.click('Delete permanently',h.rows()[0]);
+  assert.match(prompts[0],/Login bug.*Only the selected sessions/s);
+  assert.ok(h.requests.every(req=>req.args.action==='list'));
+  await h.input(h.panel().querySelector('input[type=search]'),'login');
+  await h.check(h.selectAll());await h.click('Delete selected (3)');
+  assert.match(prompts[1],/3 selected sessions.*cannot be undone/s);
+  assert.deepEqual(h.requests.at(-1),{args:{action:'delete_archived_sessions',sessionIds:['a','b','c']}});
+  assert.deepEqual(h.names(),['Login tests']);
+  assert.match(h.panel().textContent,/Deleted: 1.*Skipped .*: 1/);
+  assert.match(h.panel().querySelector('[role=alert]').textContent,/Login tests: Storage unavailable/);
+  assert.ok(h.button('Delete selected (1)'));
+});
+
+test('archive prompts for a restart when an older host omits the deletion capability',async t=>{
+  const h=await archivedPage(t,ctx=>{ctx.legacyHost=true;});
+  assert.match(h.panel().textContent,/Fully quit and restart Harness/);
+  assert.doesNotMatch(h.panel().textContent,/storage does not support safe permanent deletion/);
+  assert.equal(h.panel().querySelector('.dpm-danger'),null);
+  assert.equal(h.button('Restore',h.rows()[0]).disabled,false);
 });
 
 test('auto-archive previews all projects, validates days and runs outside the archive tab',async t=>{

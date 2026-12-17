@@ -29,6 +29,7 @@ async function harness({initial=directory(),get,set}={}){
     current=set?await set(request):directory({...current,path:args.path,source:args.path?'session':'project',effectivePath:args.path||'D:/project',revision:current.revision+1});value={sessionDirectory:current};
    }
    if(args.action==='save')value={project:{...args,id:args.id||'new',sessionRoots:[]}};
+   if(args.action==='delete_session')value={deletedSessionIds:args.sessionIds,failures:[]};
    return {ok:true,json:async()=>({ok:true,value})};
   }catch(error){return {ok:false,json:async()=>({ok:false,error:error.message})};}
  };
@@ -83,8 +84,26 @@ test('load failures and stale revisions stay in dialog and can reload before sav
 test('official session menu captures a noncurrent session and preserves native contributions',async()=>{
  const app=await harness();try{
   const contribution=app.menus.get('dsh-workdock.set-working-directory');assert.equal(contribution.target,'session');assert.equal(contribution.order,250);
-  const actions=await app.menu('s2');assert.deepEqual(actions.map(a=>a.id),['rename','set-working-directory']);assert.deepEqual(app.opened,['s2']);assert.equal(app.calls.filter(c=>c.args.action==='get_session_directory').at(-1).sessionId,'s2');
+  const actions=await app.menu('s2');assert.deepEqual(actions.map(a=>a.id),['rename','set-working-directory','delete-session']);assert.deepEqual(app.opened,['s2']);assert.equal(app.calls.filter(c=>c.args.action==='get_session_directory').at(-1).sessionId,'s2');
   await app.click('input[value=custom]');await app.button('Save');assert.equal(app.calls.filter(c=>c.args.action==='set_session_directory').at(-1).sessionId,'s2');assert.equal(document.querySelector('[data-row-key]'),null,'no fabricated session row required');assert.ok(document.querySelector('#native'));
+ }finally{await app.close();}
+});
+
+test('session menu marks deletion red and submits only the confirmed session',async()=>{
+ const app=await harness();try{
+  const menu=app.menus.get('dsh-workdock.delete-session');
+  assert.equal(menu.order,Number.MAX_SAFE_INTEGER);
+  const [action]=menu.resolve({sessionId:'s2',displayTitle:'Captured session'});
+  assert.equal(menu.target,'session');assert.equal(action.label,'Delete session');assert.equal(action.danger,true);
+  const prompts=[];
+  app.dom.window.confirm=prompt=>{prompts.push(prompt);return prompts.length===2;};
+  await app.flush(()=>action.run());
+  assert.ok(app.calls.every(call=>call.args.action!=='delete_session'));
+  await app.flush(()=>action.run());
+  assert.match(prompts[1],/^Delete session “Captured session”\?.*cannot be undone/s);
+  assert.deepEqual(app.calls.filter(call=>call.args.action==='delete_session'),[
+   {args:{action:'delete_session',sessionIds:['s2']}},
+  ]);
  }finally{await app.close();}
 });
 

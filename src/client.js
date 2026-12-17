@@ -1,5 +1,5 @@
 import { compiler } from 'markdown-to-jsx';
-import { archiveEn, archiveZh, createArchive } from './archive.js';
+import { archiveEn, archiveZh, confirmSessionDeletion, createArchive } from './archive.js';
 
 export default function factory(require) {
     const React = require('react');
@@ -816,7 +816,7 @@ export default function factory(require) {
         }
         // owned by Harness, rather than being covered by a fullscreen overlay.
         function openProjects(){publishTree(null);ctx.layout.selectPanel(PAGE_ID);}
-        const {useArchive,ArchivePanel}=createArchive(React,ctx,t,announce);
+        const {useArchive,ArchivePanel}=createArchive(React,ctx,t,announce,sessionIds=>call(undefined,{action:'delete_archived_sessions',sessionIds}));
         function ProjectPage(){return h(Manager,{page:true,archive:useArchive(),initialOpen:true,hiddenLauncher:true});}
         function Manager({ sessionId: providedId, dock = false, page = false, archive, initialProject = null, initialOpen = false, hiddenLauncher = false, workspaceId, onClose }) {
           const [tab,setTab]=useState('projects');const favoriteGuard=useRef(null);
@@ -982,7 +982,8 @@ export default function factory(require) {
               h('nav',{className:'dpm-tabs','aria-label':t('title')},button(t('title'),()=>changeTab('projects'),{'aria-pressed':tab==='projects'}),button(t('favorites'),()=>changeTab('favorites'),{'aria-pressed':tab==='favorites'}),
                 button(t('archived')+(archive&&archive.phase!=='pending'&&archive.state!=='error'?` (${archive.archivedSessionIds.length})`:''),()=>changeTab('archive'),{'aria-pressed':tab==='archive'})),
               tab==='favorites'&&h(FavoritesPanel,{projects:state.projects,activeProjectId:state.activeProjectId,onGuard:value=>{favoriteGuard.current=value;}}),
-              tab==='archive'&&h(ArchivePanel,{archive,sessions,state,onBusy:setRestoring}),
+              tab==='archive'&&h(ArchivePanel,{archive,sessions,state,onBusy:setRestoring,
+                checkingProjects:loading,projectError:error,retryProjects:()=>action({action:'list'})}),
               h('div',{className:'dpm-project-tab',style:{display:tab==='projects'?'contents':'none'}},
               h('div',{className:'dpm-page-toolbar'},h('input',{value:search,type:'search',placeholder:t('search'),'aria-label':t('search'),onChange:e=>{setSearch(e.target.value);setPageNumber(1);}}),
                 h('label',null,t('sort'),h('select',{'aria-label':t('sort'),value:sort,onChange:e=>{setSort(e.target.value);setPageNumber(1);try{localStorage.setItem('dsh-workdock-sort',e.target.value);}catch{}}},...['name','recent'].map(key=>h('option',{key,value:key},t('order'+key[0].toUpperCase()+key.slice(1)))))),
@@ -1224,6 +1225,27 @@ export default function factory(require) {
         if(ctx.contextMenus)ctx.effect(()=>ctx.contextMenus.register({
           id:'dsh-workdock.set-working-directory',target:'session',order:250,observe:()=>[ctx.locale],
           resolve:({sessionId})=>[{id:'set-working-directory',label:t('setSessionDirectory'),separatorBefore:true,run:()=>openSessionDirectory(sessionId)}],
+        }));
+        const deletingSessions = new Set();
+        if(ctx.contextMenus)ctx.effect(()=>ctx.contextMenus.register({
+          id:'dsh-workdock.delete-session',target:'session',order:Number.MAX_SAFE_INTEGER,observe:()=>[ctx.locale],
+          resolve:({sessionId,displayTitle})=>[{
+            id:'delete-session',label:t('sessionMenuDelete'),danger:true,separatorBefore:true,
+            async run(){
+              const title = displayTitle || ctx.sessions.list.getSnapshot().byId[sessionId]?.displayTitle || sessionId;
+              if(deletingSessions.has(sessionId) || !confirmSessionDeletion(t,[title],'sessionMenuDeleteOne'))return;
+              deletingSessions.add(sessionId);
+              try {
+                const result = await call(undefined,{action:'delete_session',sessionIds:[sessionId]});
+                if(!result.deletedSessionIds.includes(sessionId))throw Error(result.failures[0]?.message || t('conflict'));
+                announce(t('archiveDeleted').replace('{count}',1));
+              } catch(error) {
+                announce(error.message || t('conflict'),true);
+              } finally {
+                deletingSessions.delete(sessionId);
+              }
+            },
+          }],
         }));
         ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({name:'conversation.composer.dock',id:'dsh-workdock-session-directory',order:10.5,inject:sessionId=>({sessionId})}, SessionDirectoryButton));
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({name:'shell.overlay',id:'dsh-workdock-session-directory-dialog',order:24}, SessionDirectoryOverlay));
