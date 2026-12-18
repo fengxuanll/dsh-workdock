@@ -1141,6 +1141,8 @@ export default function factory(require) {
         ctx.slots.inject('contextMenu.icon',()=>ctx.slots.register({name:'contextMenu.icon',key:'dsh-workdock.edit'},()=>
           h('svg',{width:16,height:16,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},
             h('path',{d:'M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5'}))));
+        ctx.slots.inject('contextMenu.icon',()=>ctx.slots.register({name:'contextMenu.icon',key:'dsh-workdock.delete-session-spacer'},()=>
+          h('span',{'aria-hidden':true,style:{display:'inline-block',width:16,height:16}})));
         async function editWorkspaceProject(workspaceId) {
           const workspace=ctx.workspaces.list.getSnapshot().items.find(item=>item.workspaceId===workspaceId);
           if(!workspace)throw new Error(t('treeProjectUnavailable'));
@@ -1230,7 +1232,7 @@ export default function factory(require) {
         if(ctx.contextMenus)ctx.effect(()=>ctx.contextMenus.register({
           id:'dsh-workdock.delete-session',target:'session',order:Number.MAX_SAFE_INTEGER,observe:()=>[ctx.locale],
           resolve:({sessionId,displayTitle})=>[{
-            id:'delete-session',label:t('sessionMenuDelete'),danger:true,separatorBefore:true,
+            id:'delete-session',label:t('sessionMenuDelete'),icon:{key:'dsh-workdock.delete-session-spacer'},danger:true,separatorBefore:true,
             async run(){
               const title = displayTitle || ctx.sessions.list.getSnapshot().byId[sessionId]?.displayTitle || sessionId;
               if(deletingSessions.has(sessionId) || !confirmSessionDeletion(t,[title],'sessionMenuDeleteOne'))return;

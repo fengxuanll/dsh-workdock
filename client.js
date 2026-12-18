@@ -5263,6 +5263,7 @@ function factory(require2) {
         { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true },
         h2("path", { d: "M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5" })
       )));
+      ctx.slots.inject("contextMenu.icon", () => ctx.slots.register({ name: "contextMenu.icon", key: "dsh-workdock.delete-session-spacer" }, () => h2("span", { "aria-hidden": true, style: { display: "inline-block", width: 16, height: 16 } })));
       async function editWorkspaceProject(workspaceId) {
         const workspace = ctx.workspaces.list.getSnapshot().items.find((item) => item.workspaceId === workspaceId);
         if (!workspace) throw new Error(t2("treeProjectUnavailable"));
@@ -5366,6 +5367,7 @@ function factory(require2) {
         resolve: ({ sessionId, displayTitle }) => [{
           id: "delete-session",
           label: t2("sessionMenuDelete"),
+          icon: { key: "dsh-workdock.delete-session-spacer" },
           danger: true,
           separatorBefore: true,
           async run() {

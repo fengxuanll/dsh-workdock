@@ -95,6 +95,9 @@ test('session menu marks deletion red and submits only the confirmed session',as
   assert.equal(menu.order,Number.MAX_SAFE_INTEGER);
   const [action]=menu.resolve({sessionId:'s2',displayTitle:'Captured session'});
   assert.equal(menu.target,'session');assert.equal(action.label,'Delete session');assert.equal(action.danger,true);
+  const spacer=app.entries.get(action.icon.key).component();
+  assert.equal(spacer.props.style.width,16);
+  assert.equal(spacer.props['aria-hidden'],true);
   const prompts=[];
   app.dom.window.confirm=prompt=>{prompts.push(prompt);return prompts.length===2;};
   await app.flush(()=>action.run());
