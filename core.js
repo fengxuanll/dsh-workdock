@@ -107,12 +107,22 @@ export class ProjectManager {
         await this.commit(state, session, applyDirectory);
         return { sessionDirectory: await this.readableDirectory(session) };
       }
-      const bindDirectoryPolicy = projectId => {
+      const moving = args.moveFrom !== undefined && ['save','bind'].includes(args.action);
+      if (moving && (!id || args.moveFrom !== (this.projectFor(session,state)?.id ?? null) || args.directoryPolicy !== 'follow' ||
+          args.directoryRevision !== (state.sessionDirectories?.[id]?.revision ?? 0) || (args.action === 'save' && args.id))) {
+        throw new Error('会话项目或目录已变化，请重新选择目标项目');
+      }
+      const bindDirectoryPolicy = (projectId, primaryChanged = false) => {
+        if (moving) {
+          state.movedSessions = { ...state.movedSessions, [id]: true };
+          state.sessionDirectories = { ...state.sessionDirectories, [id]: { path:null, revision:args.directoryRevision+1 } };
+          return;
+        }
         if (args.directoryRevision !== undefined && args.directoryRevision !== (state.sessionDirectories?.[id]?.revision ?? 0)) throw new Error('会话目录已更新，请刷新后重试');
-        if (this.projectFor(session, state)?.id === projectId || state.sessionDirectories?.[id]?.path == null) return;
+        if (state.sessionDirectories?.[id]?.path == null || (!primaryChanged && this.projectFor(session, state)?.id === projectId)) return;
         if (args.directoryRevision !== state.sessionDirectories[id].revision) throw new Error('会话目录已更新，请刷新后重试');
-        if (!['keep', 'follow'].includes(args.directoryPolicy)) throw new Error('切换项目时必须明确 directoryPolicy: keep 或 follow');
-        if (args.directoryPolicy === 'follow') state.sessionDirectories[id] = { path: null, revision: state.sessionDirectories[id].revision + 1 };
+        if (!primaryChanged && !['keep', 'follow'].includes(args.directoryPolicy)) throw new Error('切换项目时必须明确 directoryPolicy: keep 或 follow');
+        if (primaryChanged || args.directoryPolicy === 'follow') state.sessionDirectories[id] = { path: null, revision: state.sessionDirectories[id].revision + 1 };
       };
       const get = () => {
         const project = state.projects.find(p => p.id === args.id);
@@ -144,7 +154,7 @@ export class ProjectManager {
         const project = { id: previous?.id ?? randomUUID(), title: args.title.trim(), folders, primary, sessionRoots: [...new Set([...(previous?.sessionRoots ?? []), primary])],
           pinned: previous?.pinned ?? false, lastUsedAt: Date.now(), revision: (previous?.revision ?? 0) + 1 };
         if (previous && args.revision !== previous.revision) throw new Error('项目已在其他窗口更新，请刷新后重试');
-        bindDirectoryPolicy(project.id);
+        bindDirectoryPolicy(project.id, previous !== null && previous.primary !== primary);
         state.projects = previous ? state.projects.map(p => p.id === project.id ? project : p) : [...state.projects, project];
         state.bindings[session.header.id ?? session.id] = project.id;
         await this.commit(state, session, applyDirectory);
@@ -152,11 +162,13 @@ export class ProjectManager {
       }
       const project = get();
       if (args.action === 'bind') {
+        if (moving && args.revision !== project.revision) throw new Error('目标项目已更新，请重新选择');
         bindDirectoryPolicy(project.id);
         await this.canonical(project.primary); // Do not silently fall back if it disappeared.
         state.bindings[session.header.id ?? session.id] = project.id;
         project.lastUsedAt = Date.now();
       } else if (args.action === 'remove') {
+        if (state.movedSessions) for (const key of Object.keys(state.movedSessions)) if (state.bindings[key] === project.id) delete state.movedSessions[key];
         state.projects = state.projects.filter(p => p.id !== project.id);
         state.bindings = Object.fromEntries(Object.entries(state.bindings).filter(([, id]) => id !== project.id));
         if (state.colors) delete state.colors[`project:${project.id}`];
@@ -164,7 +176,7 @@ export class ProjectManager {
       else if (args.action === 'pin') project.pinned = !project.pinned;
       else throw new Error('未知操作');
       await this.commit(state, session, ['bind', 'remove'].includes(args.action) ? applyDirectory : undefined);
-      return { project, removed: args.action === 'remove' };
+      return { project, removed: args.action === 'remove', ...(moving ? {sessionDirectory:await this.readableDirectory(session)} : {}) };
     });
   }
 }

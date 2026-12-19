@@ -59,8 +59,32 @@ async function deleteTranscript(store, id, assertClosed) {
   }
 }
 
-export function deleteSessions(ctx, store, ids, forgetWorkdockSession, { archivedOnly }) {
+async function closeIdleSession(ctx, id) {
+  const agent = ctx.agents.get(id);
+  if (!agent) return;
+  if (agent.status === 'running') throw new Error('会话正在执行任务，请停止任务或等待完成后重试');
+  if (agent.status !== 'idle' || agent.phase?.kind !== 'idle') throw new Error('会话暂时无法关闭，请等待会话就绪后重试');
+  if (agent.inbox?.nextTurn?.length !== 0 || agent.inbox?.nextStep?.length !== 0)
+    throw new Error('会话有待处理的消息，请清空队列或等待处理完毕后重试');
+  // DSH 0.3: the Session controller owns the Web agent's lifecycle effect.
+  // Only use its exact per-session teardown; never dispose the shared fiber or bypass a lease.
+  const effects = ctx.get?.('sessionController')?.agents?.ctx?.fiber?._disposables;
+  const matches = [...(effects ?? [])].filter(fn => fn[Symbol.for('cordis.effect')]?.label === `agentLoop.lifecycle(${id})`);
+  if (agent.session.header.id !== id || agent.session.header.origin === 'subagent' || matches.length !== 1) {
+    throw new Error('无法安全关闭此会话，请关闭后重试');
+  }
+  await matches[0]();
+}
+
+export async function deleteSessions(ctx, store, ids, forgetWorkdockSession, { archivedOnly }) {
   const registry = ctx.workspaceRegistry;
+  // Disposal listeners may themselves queue workspace changes. Recheck closure inside the queue.
+  const closeErrors = new Map();
+  for (const id of new Set(ids)) {
+    if (archivedOnly && !registry.requireState().archivedSessionIds.includes(id)) continue;
+    try { await closeIdleSession(ctx, id); }
+    catch (error) { closeErrors.set(id, error); }
+  }
   // Use the same queue as native archive/restore, not a second plugin-local lock.
   return registry.enqueueOperation(async () => {
     const deletedSessionIds = [], skippedSessionIds = [], failures = [];
@@ -71,10 +95,11 @@ export function deleteSessions(ctx, store, ids, forgetWorkdockSession, { archive
       }
       const assertClosed = () => {
         if (ctx.agents.get(sessionId) || ctx.get?.('sessions')?.get(sessionId)) {
-          throw new Error('会话仍在打开或运行，请关闭后重试');
+          throw new Error('会话写入尚未释放或已被重新打开，本次未删除，请重试');
         }
       };
       try {
+        if (closeErrors.has(sessionId)) throw closeErrors.get(sessionId);
         assertClosed();
         await deleteTranscript(store, sessionId, assertClosed);
         const spill = ctx.get?.('spillStore');

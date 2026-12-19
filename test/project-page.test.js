@@ -123,6 +123,31 @@ test('archive view follows native IDs and Workdock bindings, filters only visibl
   assert.match(h.panel().textContent,/No archived sessions/);
 });
 
+test('archive preview reads only visible messages, pages backwards and preserves selection without restoring',async t=>{
+  const requests=[];
+  const user=(seq,text,kind='user')=>({event:{seq,type:'user/message',surfaceOp:'append',data:{source:{kind},content:[{type:'text',text}]}}});
+  const h=await archivedPage(t,ctx=>{
+    ctx.remote.session={page:async request=>{
+      requests.push(request);
+      if(requests.length===2)return {ok:false};
+      if(request.beforeSeq===8)return {ok:true,value:{hasMore:false,records:[user(1,'Earlier question')]}};
+      return {ok:true,value:{hasMore:true,records:[user(8,'Current question'),user(9,'injected','notice'),
+        {event:{seq:10,type:'assistant/message',surfaceOp:'append',data:{message:{content:[{type:'thinking',text:'private'},{type:'text',text:'**Answer**'}]}}}}]}};
+    }};
+  });
+  assert.equal(requests.length,0);
+  const row=h.rows()[0], check=row.querySelector('input');
+  await h.check(check);await h.click('View',row);
+  assert.equal(requests[0].address.sessionId,'a');
+  const chat=row.querySelector('.dpm-chat');
+  assert.match(chat.textContent,/Current question.*Answer/);assert.doesNotMatch(chat.textContent,/private|injected/);
+  await h.click('Load earlier messages');assert.ok(chat.querySelector('[role=alert]'));
+  await act(async()=>chat.querySelector('[role=alert] button').click());
+  assert.match(chat.textContent,/Earlier question.*Current question/);
+  await h.click('Collapse',row);assert.ok(check.checked);assert.equal(row.querySelector('.dpm-chat'),null);
+  assert.deepEqual(h.calls,[]);assert.deepEqual(h.opened,[]);
+});
+
 test('batch restore serializes calls, skips external changes and keeps failures selected for retry',async t=>{
   const h=await archivedPage(t);
   let release;const gate=new Promise(resolve=>{release=resolve;});

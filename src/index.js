@@ -10,7 +10,7 @@ export const inject = ['storageDomain', 'commands', 'tools', 'systemPrompt', 'wo
 const project = z.object({ id: z.string(), title: z.string(), folders: z.array(z.string()).min(1), primary: z.string(), sessionRoots: z.array(z.string()), pinned: z.boolean(), revision: z.number(), lastUsedAt: z.number().nonnegative().optional() });
 const labelColor = z.union([z.enum(LABEL_COLORS), z.string().length(7).regex(HEX_COLOR)]);
 const spec = defineDomain({ name: 'dsh_project_manager', version: 1, tables: {}, global: {
-  schema: z.object({ favorites: z.array(favoriteSchema).optional(), projects: z.array(project), bindings: z.record(z.string(), z.string()), colors: z.record(z.string(), labelColor).optional(), sessionDirectories: z.record(z.string(), z.object({ path: z.string().nullable(), revision: z.number().int().nonnegative() })).optional() }),
+  schema: z.object({ movedSessions: z.record(z.string(), z.boolean()).optional(), favorites: z.array(favoriteSchema).optional(), projects: z.array(project), bindings: z.record(z.string(), z.string()), colors: z.record(z.string(), labelColor).optional(), sessionDirectories: z.record(z.string(), z.object({ path: z.string().nullable(), revision: z.number().int().nonnegative() })).optional() }),
   initial: { projects: [], bindings: {} }
 } });
 
@@ -121,7 +121,8 @@ export async function apply(ctx) {
        ...favoriteInput,
        sessionIds:z.array(z.string().min(1).max(500)).min(1).optional(),
        path:z.string().max(32768).nullable().optional(), directoryRevision:z.number().int().nonnegative().optional(),
-       directoryPolicy:z.enum(['keep','follow']).optional(),
+        directoryPolicy:z.enum(['keep','follow']).optional(),
+        moveFrom:z.string().max(500).nullable().optional(),
       target:z.enum(['project','workspace','session']).optional(),color:labelColor.nullable().optional(),
       id:z.string().max(500).optional(),title:z.string().max(500).optional(),
       folders:z.array(z.string().max(32768)).max(128).optional(),primary:z.string().max(32768).optional(),
@@ -155,7 +156,7 @@ export async function apply(ctx) {
           if (!backend) return json(501,{ok:false,error:deleteUnavailable});
           const value=await deleteSessions(ctx,backend,sessionIds,id=>manager.run(async()=>{
             const snapshot=manager.snapshot();
-            const entries=[[snapshot.bindings,id],[snapshot.sessionDirectories,id],[snapshot.colors,`session:${id}`]];
+            const entries=[[snapshot.bindings,id],[snapshot.movedSessions,id],[snapshot.sessionDirectories,id],[snapshot.colors,`session:${id}`]];
             const present=entries.filter(([record,key])=>record && Object.hasOwn(record,key));
             if (!present.length) return;
             for (const [record,key] of present) delete record[key];
@@ -194,7 +195,7 @@ export async function apply(ctx) {
       } catch (error) { return { kind: 'error', text: error.message }; }
     }
   });
-  ctx.tools.register(defineTool({ name: 'project_manager', description: 'List, save, bind, pin or remove projects; get_session_directory or set_session_directory manages this session working directory. Set path=null to explicitly follow project primary, otherwise use a canonical absolute existing directory. Set requires directoryRevision from get/list. Switching projects with a session override requires explicit user choice directoryPolicy keep/follow and matching directoryRevision; editing the same project preserves it. Directory selection grants no extra permissions. Only change configuration with normal user authorization. Removing a project never deletes files or session overrides.',
+  ctx.tools.register(defineTool({ name: 'project_manager', description: 'List, save, bind, pin or remove projects; get_session_directory or set_session_directory manages this session working directory. Set path=null to explicitly follow project primary, otherwise use a canonical absolute existing directory. Set requires directoryRevision from get/list. Changing an existing primary clears this session override and follows the new primary; supply matching directoryRevision when overridden. Otherwise switching projects with an override requires explicit user choice directoryPolicy keep/follow and matching directoryRevision. Directory selection grants no extra permissions. Only change configuration with normal user authorization. Removing a project never deletes files or session overrides.',
     parameters: {
       action: { type: 'string', required: true, enum: ['list', 'save', 'bind', 'remove', 'pin', 'get_session_directory', 'set_session_directory'] },
       id: { type: 'string' }, title: { type: 'string' }, folders: { type: 'array', items: { type: 'string' } },

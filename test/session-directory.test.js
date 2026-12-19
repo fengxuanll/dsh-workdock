@@ -19,6 +19,20 @@ function coreFixture() {
 const save = (m, s, primary, extra = {}) => m.execute({ action: 'save', title: primary, folders: [primary], primary, ...extra }, s);
 const set = (m, s, path, directoryRevision, applyDirectory) => m.execute({ action: 'set_session_directory', path, directoryRevision }, s, applyDirectory);
 
+test('move follows destination atomically without changing the stored session header',async()=>{
+  const {manager:m,store}=coreFixture(),s=session('s','/a');
+  const {project:a}=await save(m,s,'/a'),{project:b}=await save(m,session('other'),'/b');
+  await set(m,s,'/override',0);
+  const move={action:'bind',id:b.id,revision:b.revision,moveFrom:a.id,directoryRevision:1,directoryPolicy:'follow'};
+  await assert.rejects(m.execute(move,s,async()=>{throw Error('blocked');}),/blocked/);
+  assert.equal(store.get().movedSessions,undefined);
+  const {sessionDirectory:d}=await m.execute(move,s);
+  assert.equal(d.effectivePath,'/b');assert.equal(d.path,null);assert.equal(d.revision,2);
+  assert.equal(store.get().movedSessions.s,true);assert.equal(s.header.cwd,'/a');
+  await assert.rejects(m.execute(move,s),/已变化/);
+  await m.execute({action:'remove',id:b.id},s);assert.equal(store.get().movedSessions.s,undefined);
+});
+
 test('resolver precedence, explicit follow, revisions, project switching and removal', async () => {
   const { manager: m, store } = coreFixture();
   const s = session('s');
@@ -38,7 +52,7 @@ test('resolver precedence, explicit follow, revisions, project switching and rem
   await save(m, s, '/new-primary', { id: p.id, revision: p.revision });
   assert.equal(m.directoryFor(s).effectivePath, '/new-primary');
   await set(m, s, '/override', 2);
-  await save(m, s, '/edited', { id: p.id, revision: 2 });
+  await save(m, s, '/new-primary', { id: p.id, revision: 2, title: 'Renamed' });
   assert.equal(m.directoryFor(s).effectivePath, '/override');
   await m.execute({ action: 'remove', id: p.id }, s);
   assert.equal(new ProjectManager(store).directoryFor(s).effectivePath, '/override');
@@ -170,10 +184,15 @@ test('source apply: real schema, live-only API, directory application, hooks and
     failStore = true;
     assert.equal((await post({ action: 'set_session_directory', path: a, directoryRevision: 2 })).status, 400);
     assert.equal(parent.cwd(), await realpath(b)); failStore = false;
-    assert.equal((await post({ action: 'set_session_directory', path: null, directoryRevision: 2 })).status, 200);
-    assert.equal(parent.cwd(), await realpath(a));
-    assert.equal((await post({ action: 'save', id: p.id, revision: 1, title: 'P', folders: [a,b], primary: b })).status, 200);
+    const change = { action: 'save', id: p.id, revision: 1, title: 'P', folders: [a,b], primary: b };
+    assert.equal((await post({ ...change, directoryRevision: 1 })).status, 400);
+    assert.equal((await post({ ...change, directoryRevision: 2 })).status, 200);
+    assert.deepEqual(state.sessionDirectories.parent, {path:null, revision:3});
     assert.equal(parent.cwd(), await realpath(b));
+    assert.equal((await post({ action:'set_session_directory', path:override, directoryRevision:3 })).status, 200);
+    assert.equal((await post({ ...change, revision:2, primary:a, directoryRevision:4 })).status, 200);
+    assert.equal(parent.cwd(), await realpath(a));
+    assert.deepEqual(state.sessionDirectories.parent, {path:null, revision:5});
     await rm(override, { recursive: true });
     const invalid = await post({ action: 'get_session_directory' }, 'child');
     assert.equal(invalid.status, 200); assert.ok(invalid.value.sessionDirectory.validationError);

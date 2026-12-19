@@ -1,6 +1,7 @@
 import { createAutoArchive, MAX_DAYS, ready, validDays } from './auto-archive.js';
 
 export const archiveZh = {
+  viewChat:'查看', hideChat:'收起', olderChat:'加载更早的消息', chatLoading:'正在读取会话…', chatFailed:'无法读取会话内容。', chatEmpty:'暂无可显示的消息。', chatUser:'你', chatAssistant:'助手', chatImage:'[图片]',
   archived:'已归档', archiveSearch:'搜索会话名称', archiveSort:'按最后更新时间排序',
   archiveHint:'恢复会话不会打开聊天。列表显示最后更新时间，不是归档时间。',
   archiveNewest:'最近更新在前', archiveOldest:'最早更新在前', archiveUpdated:'最后更新',
@@ -27,6 +28,7 @@ export const archiveZh = {
 };
 
 export const archiveEn = {
+  viewChat:'View', hideChat:'Collapse', olderChat:'Load earlier messages', chatLoading:'Loading conversation…', chatFailed:'Could not load conversation.', chatEmpty:'No messages to display.', chatUser:'You', chatAssistant:'Assistant', chatImage:'[Image]',
   archived:'Archived', archiveSearch:'Search session titles', archiveSort:'Sort by last update',
   archiveHint:'Restoring a session does not open it. Dates show the last update, not the archive date.',
   archiveNewest:'Last updated: newest first', archiveOldest:'Last updated: oldest first', archiveUpdated:'Last updated',
@@ -64,9 +66,12 @@ const styles = `
 .dpm .dpm-archive :is(.dpm-danger,.dpm-error){color:var(--dsw-alias-state-error-primary)}
 .dpm-archive label{cursor:pointer;min-width:0}
 .dpm-archive-list{margin:0;padding:0;list-style:none;overflow:auto;min-height:min(140px,30vh);border-block:1px solid var(--dsw-alias-border-l3)}
-.dpm-archive-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:12px 4px;font-size:13px}
-.dpm-archive-list li+li{border-top:1px solid var(--dsw-alias-border-l3)}
-.dpm-archive-list li:hover,.dpm-archive-list li:has(:checked){background:var(--dsw-alias-interactive-bg-hover)}
+.dpm-archive-list>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:12px 4px;font-size:13px}
+.dpm-archive-list>li+li{border-top:1px solid var(--dsw-alias-border-l3)}
+.dpm-archive-list>li:hover:not(:has(.dpm-chat)),.dpm-archive-list>li:has(:checked){background:var(--dsw-alias-interactive-bg-hover)}
+.dpm-chat{grid-column:1/-1;min-width:0;max-height:55vh;overflow:auto;padding:8px 16px;border-left:2px solid var(--dsw-alias-state-business-primary);user-select:text}
+.dpm-chat .dpm-favorite-content{max-width:76ch;margin:8px 0 20px}
+.dpm-chat .dpm-prompt{white-space:pre-wrap}
 .dpm-archive-list label span{overflow-wrap:anywhere;font-weight:500}
 .dpm-archive-list small,.dpm-archive-list time{display:block;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary)}
 .dpm-archive-list small{margin-top:4px}
@@ -75,7 +80,7 @@ const styles = `
 .dpm-auto{font-size:13px;margin-bottom:12px;border-block:1px solid var(--dsw-alias-border-l3);padding:10px 4px}
 .dpm-auto summary{cursor:pointer;font-weight:500}.dpm-auto summary span{font-weight:400;color:var(--dsw-alias-label-secondary);margin-left:10px}
 .dpm-auto .dpm-row{margin-top:12px}.dpm-auto input[type=number]{width:86px;padding:7px}.dpm-auto p{margin:8px 0 0}
-@container (max-width:560px){.dpm-archive-list li{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}.dpm-archive-list .dpm-archive-buttons{grid-column:2;grid-row:1/3;justify-content:end}.dpm-archive-list time{padding-left:25px}.dpm-archive .dpm-page-toolbar input{flex-basis:100%}.dpm-archive select{flex:1}}
+@container (max-width:560px){.dpm-archive-list>li{grid-template-columns:minmax(0,1fr) auto;gap:6px 8px}.dpm-archive-list .dpm-archive-buttons{grid-column:1/-1;justify-content:end}.dpm-archive .dpm-page-toolbar input{flex-basis:100%}.dpm-archive select{flex:1}}
 `;
 
 // Workdock can bind a session to a different project from its sidebar workspace.
@@ -110,7 +115,7 @@ export function confirmSessionDeletion(t, titles, singlePrompt = 'archiveDeleteO
   return window.confirm(`${prompt}\n\n${t('archiveDeleteWarning')}`);
 }
 
-export function createArchive(React, ctx, t, announce, deleteArchived) {
+export function createArchive(React, ctx, t, announce, deleteArchived, SavedMarkdown) {
   const {workspaces} = ctx;
   const auto = createAutoArchive(ctx, window, (archived, failed) => {
     const messages = [];
@@ -127,6 +132,49 @@ export function createArchive(React, ctx, t, announce, deleteArchived) {
   };
   function useArchive() {
     return React.useSyncExternalStore(subscribe, snapshot);
+  }
+
+  function Chat({id, title}) {
+    const [messages, setMessages] = useState([]), [status, setStatus] = useState('loading');
+    const request = useRef(null), cursor = useRef(undefined);
+    async function load() {
+      const controller = request.current = new AbortController();
+      setStatus('loading');
+      try {
+        // Read a cold page: retaining a main view would activate the archived session.
+        const address = ctx.sessions.subagentAddress?.(id) ?? {kind:'session', sessionId:id};
+        const result = await ctx.remote.session.page({address, maxMessages:40,
+          ...(cursor.current === undefined ? {} : {beforeSeq:cursor.current})}, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!result.ok) throw result.error;
+        const {records, hasMore} = result.value;
+        const first = records[0]?.event.seq;
+        if (hasMore && (!Number.isSafeInteger(first) || first >= cursor.current)) throw Error('Invalid page cursor');
+        const page = [];
+        for (const {event} of records) {
+          if (event.surfaceOp !== 'append') continue;
+          const user = event.type === 'user/message';
+          if (user ? event.data.source?.kind !== 'user' : event.type !== 'assistant/message') continue;
+          const message = user ? event.data : event.data.message;
+          const text = message.content.map(block => block.type === 'text' ? block.text : block.type === 'image' ? t('chatImage') : '').join('');
+          if (text.trim()) page.push({seq:event.seq, user, text});
+        }
+        cursor.current = first;
+        setMessages(previous => [...page, ...previous]);
+        setStatus(hasMore ? 'more' : 'done');
+      } catch {
+        if (!controller.signal.aborted) setStatus('error');
+      }
+    }
+    useEffect(() => { load(); return () => request.current?.abort(); }, [id]);
+    return h('section', {className:'dpm-chat', 'aria-label':title, tabIndex:0},
+      status === 'loading' && h('div', {role:'status'}, t('chatLoading')),
+      status === 'error' && h('div', {role:'alert'}, t('chatFailed'), ' ', h('button', {type:'button', onClick:load}, t('reload'))),
+      status === 'more' && h('button', {type:'button', onClick:load}, t('olderChat')),
+      status === 'done' && !messages.length && h('div', {role:'status'}, t('chatEmpty')),
+      messages.map(({seq,user,text}) => h('div', {key:seq},
+        h('strong', null, t(user?'chatUser':'chatAssistant')),
+        h('div', {className:'dpm-favorite-content'+(user?' dpm-prompt':'')}, user ? text : h(SavedMarkdown,{text})))));
   }
 
   function AutoSettings({archive, sessions, rule, busy}) {
@@ -154,6 +202,7 @@ export function createArchive(React, ctx, t, announce, deleteArchived) {
 
   function ArchivePanel({archive, sessions, state, onBusy, checkingProjects, projectError, retryProjects}) {
     const [query, setQuery] = useState(''), [group, setGroup] = useState(null);
+    const [expanded, setExpanded] = useState(null);
     const [order, setOrder] = useState('newest'), [selection, setSelection] = useState(new Set());
     const [progress, setProgress] = useState(''), [result, setResult] = useState(null);
     const job = useRef(null), selectAll = useRef(null), searchInput = useRef(null);
@@ -185,6 +234,7 @@ export function createArchive(React, ctx, t, announce, deleteArchived) {
     }, [selection, selected.length, visible.length, disabled]);
 
     function changeFilters(search, projectId) {
+      setExpanded(null);
       setQuery(search); setGroup(projectId ? {id:projectId, label:groups.get(projectId)} : null);
       setSelection(new Set()); setResult(null);
     }
@@ -277,8 +327,11 @@ export function createArchive(React, ctx, t, announce, deleteArchived) {
               h('span', {title:row.id}, row.title, h('small', null, row.label))),
             row.updated ? h('time', {dateTime:new Date(row.updated).toISOString(), title:t('archiveUpdated')}, new Date(row.updated).toLocaleString()) : h('span', null, '—'),
              h('div', {className:'dpm-archive-buttons'},
+               button(t(expanded===row.id?'hideChat':'viewChat'), () => setExpanded(expanded===row.id?null:row.id),
+                 {'aria-expanded':expanded===row.id, 'aria-label':`${t(expanded===row.id?'hideChat':'viewChat')}: ${row.title}`}),
                button(t('archiveRestore'), () => mutate([row]), {disabled:disabled || !supported, 'aria-label':`${t('archiveRestore')}: ${row.title}`}),
-               canDelete && button(t('archiveDelete'), () => mutate([row], true), {className:'dpm-danger', 'aria-label':`${t('archiveDelete')}: ${row.title}`}))))))
+               canDelete && button(t('archiveDelete'), () => mutate([row], true), {className:'dpm-danger', 'aria-label':`${t('archiveDelete')}: ${row.title}`})),
+             expanded===row.id && h(Chat, {id:row.id, title:row.title})))))
         : !busy && h('div', {className:'dpm-table-empty', role:'status'}, t(rows.length?'archiveNoResults':'archiveEmpty'),
           (query || filter) && button(t('archiveReset'), () => changeFilters('', ''), {disabled:false})));
   }

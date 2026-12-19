@@ -7,6 +7,17 @@ import { pathToFileURL } from 'node:url';
 import { apply } from '../src/index.js';
 import { archiveDeletionBackend, deleteSessions } from '../src/archive-delete.js';
 
+test('archive deletion closes only the selected idle archived agent before taking the workspace queue',async()=>{
+  const state={archivedSessionIds:['a'],pinnedSessionIds:[]};
+  const live=new Set(['a','b']);
+  const effects=[...live].map(id=>Object.assign(async()=>{live.delete(id);},{[Symbol.for('cordis.effect')]:{label:`agentLoop.lifecycle(${id})`}}));
+  const ctx={agents:{get:id=>live.has(id)?{session:{header:{id}},status:'idle',phase:{kind:'idle'},inbox:{nextTurn:[],nextStep:[]}}:undefined},
+    get:key=>key==='sessionController'?{agents:{ctx:{fiber:{_disposables:effects}}}}:undefined,
+    workspaceRegistry:{requireState:()=>state,enqueueOperation:fn=>{assert.deepEqual([...live],['b']);return fn();},list:()=>[],setState:()=>{}},emit(){}};
+  const result=await deleteSessions(ctx,{stat:async()=>undefined,findLog:async()=>undefined},['a','b'],async()=>{},{archivedOnly:true});
+  assert.deepEqual(result,{deletedSessionIds:['a'],skippedSessionIds:['b'],failures:[]});
+});
+
 test('background route reads and saves projects without executing commands or appending chat events',async()=>{
   const root=await mkdtemp(join(tmpdir(),'dpm-background-'));
   const disposers=[];
@@ -18,9 +29,13 @@ test('background route reads and saves projects without executing commands or ap
     const primary=join(root,'primary');await mkdir(primary);
     const workspaceRegistry={list:()=>workspaces,create:async(path,title)=>{const workspace={id:'native',path,title};workspaces.push(workspace);return workspace;}};
     const removed=[];
+    let live={session:{header:{id:'restored'}},status:'running',phase:{kind:'idle'},inbox:{nextTurn:[],nextStep:[]}};
+    const dispose=async()=>{assert.equal(held,false);assert.equal(queued,false);live=undefined;};
+    dispose[Symbol.for('cordis.effect')]={label:'agentLoop.lifecycle(restored)'};
+    const controller={agents:{ctx:{fiber:{_disposables:new Set([dispose])}}}};
     await apply({
-      connection:{fetch:{register:value=>{route=value;return()=>{route=null;};}}},agents:{get:id=>id==='chat'?agent:undefined},
-      get:key=>key==='sessionPersistence'?persistence:undefined,emit:(name,id)=>removed.push([name,id]),
+      connection:{fetch:{register:value=>{route=value;return()=>{route=null;};}}},agents:{get:id=>id==='chat'?agent:id==='restored'?live:undefined},
+      get:key=>key==='sessionPersistence'?persistence:key==='sessionController'?controller:undefined,emit:(name,id)=>removed.push([name,id]),
       storageDomain:{open:async spec=>{
         state=spec.global.schema.parse(spec.global.initial);
         return {global:{get:()=>state,set:async value=>{state=spec.global.schema.parse(value);}},close(){}};
@@ -95,8 +110,13 @@ test('background route reads and saves projects without executing commands or ap
     const deleteOne=sessionIds=>post({args:{action:'delete_session',sessionIds}});
     assert.equal((await deleteOne(['restored','chat'])).status,400);
     const openSession=(await (await deleteOne(['chat'])).json()).value;
-    assert.match(openSession.failures[0].message,/仍在打开或运行/);
+    assert.match(openSession.failures[0].message,/会话暂时无法关闭/);
     assert.equal(await readFile(log('chat'),'utf8'),'chat');
+    assert.match((await (await deleteOne(['restored'])).json()).value.failures[0].message,/执行任务/);
+    live.status='idle';live.inbox.nextTurn.push('pending');
+    assert.match((await (await deleteOne(['restored'])).json()).value.failures[0].message,/待处理的消息/);
+    assert.equal(await readFile(log('restored'),'utf8'),'restored');
+    live.inbox.nextTurn=[];
     assert.deepEqual((await (await deleteOne(['restored'])).json()).value,
       {deletedSessionIds:['restored'],skippedSessionIds:[],failures:[]});
     assert.deepEqual(removed.at(-1),['api-session/removed','restored']);

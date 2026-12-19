@@ -2757,6 +2757,771 @@ function hr(e2 = "", r = {}) {
 }
 var Wo = hr;
 
+// src/session-move.js
+var moveZh = { moveProject: "\u79FB\u52A8\u5230\u9879\u76EE", moveHint: "\u4FDD\u7559\u804A\u5929\u8BB0\u5F55\uFF0C\u5E76\u6539\u7528\u76EE\u6807\u9879\u76EE\u7684\u4E3B\u8981\u76EE\u5F55\u3002\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55\u5C06\u88AB\u6E05\u9664\uFF0C\u5DF2\u542F\u52A8\u7684\u8FDB\u7A0B\u4E0D\u53D7\u5F71\u54CD\u3002", moveNative: "\u540C\u65F6\u5C06\u6B64\u5DE5\u4F5C\u533A\u6DFB\u52A0\u5230 Workdock\u3002", moveDone: "\u4F1A\u8BDD\u5DF2\u79FB\u52A8", moveUnsupported: "\u5F53\u524D\u7248\u672C\u65E0\u6CD5\u540C\u6B65\u4FA7\u680F\u5206\u7EC4", moveBatch: "\u6B64\u5206\u7EC4\u5305\u542B\u8DE8\u9879\u76EE\u79FB\u52A8\uFF0C\u8BF7\u9010\u4E2A\u5F52\u6863\u4F1A\u8BDD\u3002", moveChoose: "\u9009\u62E9\u76EE\u6807\u9879\u76EE", moveEmpty: "\u6CA1\u6709\u5176\u4ED6\u53EF\u7528\u9879\u76EE", moveLoading: "\u6B63\u5728\u8BFB\u53D6\u9879\u76EE\u2026" };
+var moveEn = { moveProject: "Move to project", moveHint: "Keep the conversation and follow the target project directory. This clears the session override without changing running processes.", moveNative: "This workspace will also be added to Workdock.", moveDone: "Session moved", moveUnsupported: "Sidebar grouping is unavailable in this version", moveBatch: "This group has moved sessions. Archive sessions individually.", moveChoose: "Choose a destination", moveEmpty: "No other projects available", moveLoading: "Loading projects\u2026" };
+function workspaceFor(items, p) {
+  return items.find((w) => w.path === p.primary) ?? items.find((w) => p.sessionRoots?.includes(w.path));
+}
+function projectRows(items, targets) {
+  if (!targets.size) return items;
+  const byId = new Map(items.map((w) => [w.workspaceId, w])), incoming = /* @__PURE__ */ new Map();
+  for (const [id2, target] of targets) {
+    const row = byId.get(target);
+    if (!row || row.sessionIds.includes(id2)) continue;
+    if (!incoming.has(target)) incoming.set(target, []);
+    incoming.get(target).push(id2);
+  }
+  if (!incoming.size) return items;
+  const rows = items.map((w) => {
+    const ids = w.sessionIds.filter((id2) => {
+      const target = targets.get(id2);
+      if (!target || target === w.workspaceId || !byId.has(target)) return true;
+      return false;
+    });
+    return ids.length === w.sessionIds.length ? w : { ...w, sessionIds: ids };
+  });
+  return rows.map((w) => incoming.has(w.workspaceId) ? { ...w, sessionIds: [...incoming.get(w.workspaceId), ...w.sessionIds] } : w);
+}
+function installMoves(ctx, React, t2, call, announce) {
+  const h2 = React.createElement, model = ctx.workspaces.list;
+  let moves = /* @__PURE__ */ new Map(), available = false, request = null, version = 0;
+  const listeners = /* @__PURE__ */ new Set(), subscribe = (fn) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  };
+  const publish = (value) => {
+    request = value;
+    version++;
+    for (const fn of listeners) fn();
+  };
+  ctx.effect(() => {
+    const build = model.buildSnapshot, batch = model.archiveAllSessions;
+    if (typeof build !== "function" || typeof model.invalidate !== "function" || !Object.isExtensible(model)) return;
+    const affected = /* @__PURE__ */ new Set();
+    function snapshot() {
+      const raw = build.call(this), targets = /* @__PURE__ */ new Map();
+      for (const [id2, p] of moves) targets.set(id2, workspaceFor(raw.items, p)?.workspaceId);
+      const items = projectRows(raw.items, targets);
+      affected.clear();
+      items.forEach((row, i) => {
+        if (row !== raw.items[i]) affected.add(row.workspaceId);
+      });
+      return items === raw.items ? raw : { ...raw, items };
+    }
+    async function archive(id2, ...rest) {
+      this.getSnapshot();
+      if (affected.has(id2)) {
+        announce(t2("moveBatch"), true);
+        throw new Error(t2("moveBatch"));
+      }
+      return batch.call(this, id2, ...rest);
+    }
+    model.buildSnapshot = snapshot;
+    if (batch) model.archiveAllSessions = archive;
+    available = true;
+    return () => {
+      available = false;
+      if (model.buildSnapshot === snapshot) model.buildSnapshot = build;
+      if (model.archiveAllSessions === archive) model.archiveAllSessions = batch;
+      if (moves.size) model.invalidate(true);
+    };
+  });
+  function update(args, value, sessionId) {
+    if (!available) return;
+    const prior = moves.size;
+    if (args.action === "list") {
+      const projects = new Map(value.projects.map((p) => [p.id, p]));
+      moves = /* @__PURE__ */ new Map();
+      for (const id2 of Object.keys(value.movedSessions || {})) {
+        const p = projects.get(value.bindings?.[id2]);
+        if (p) moves.set(id2, p);
+      }
+    } else if (value.deletedSessionIds) {
+      for (const id2 of value.deletedSessionIds) moves.delete(id2);
+    } else if (args.action === "remove") {
+      for (const [id2, p] of moves) if (p.id === args.id) moves.delete(id2);
+    } else if (["bind", "save"].includes(args.action) && value.project) {
+      for (const [id2, p] of moves) if (p.id === value.project.id) moves.set(id2, value.project);
+      if (args.moveFrom !== void 0 || moves.has(sessionId)) moves.set(sessionId, value.project);
+    } else return;
+    if (prior || moves.size) model.invalidate(true);
+  }
+  function Dialog({ target }) {
+    const [data, setData] = React.useState(null), [choice, choose] = React.useState(""), [error, fail] = React.useState(""), [busy, setBusy] = React.useState(false);
+    const lock = React.useRef(false), dialog = React.useRef(null), id2 = target.sessionId;
+    React.useEffect(() => {
+      let live = true, ref;
+      dialog.current?.showModal?.();
+      (async () => {
+        if (!available) throw Error(t2("moveUnsupported"));
+        if (!ctx.sessions.list.getSnapshot().byId[id2]?.retainedBy?.mainView) {
+          ref = ctx.sessions.retain(id2, { source: "mainView", facets: { conversation: true } });
+          await ref.ready;
+        }
+        if (!live) return;
+        const result = await call(id2, { action: "list" });
+        if (!live) return;
+        if (!result.sessionDirectory) throw Error(t2("needSession"));
+        const items = model.getSnapshot().items, used = /* @__PURE__ */ new Set(), options = [];
+        for (const p of result.projects) {
+          const w = workspaceFor(items, p);
+          if (w) used.add(w.workspaceId);
+          if (p.id !== result.activeProjectId) options.push(p);
+        }
+        for (const w of items) if (!used.has(w.workspaceId) && !w.sessionIds.includes(id2)) options.push({ title: w.title || w.path, primary: w.path });
+        setData({ result, options });
+      })().catch((e2) => {
+        if (live) fail(e2.message);
+      });
+      return () => {
+        live = false;
+        ref?.release();
+      };
+    }, [target]);
+    const selected = data?.options[choice], close = () => {
+      if (!lock.current) publish(null);
+    };
+    async function move() {
+      if (!selected || lock.current) return;
+      lock.current = true;
+      setBusy(true);
+      fail("");
+      try {
+        const { result } = data;
+        const action = selected.id ? { action: "bind", id: selected.id, revision: selected.revision } : { action: "save", title: selected.title, folders: [selected.primary], primary: selected.primary };
+        const value = await call(id2, { ...action, moveFrom: result.activeProjectId ?? null, directoryPolicy: "follow", directoryRevision: result.sessionDirectory.revision });
+        publish(null);
+        announce(t2("moveDone") + " \xB7 " + value.project.title);
+      } catch (e2) {
+        fail(e2.message);
+        lock.current = false;
+        setBusy(false);
+      }
+    }
+    return h2(
+      "dialog",
+      { ref: dialog, className: "dpm dpm-dialog", role: "dialog", "aria-label": t2("moveProject"), onCancel: (e2) => {
+        e2.preventDefault();
+        close();
+      }, onKeyDown: (e2) => {
+        if (e2.key === "Escape") {
+          e2.preventDefault();
+          close();
+        }
+      } },
+      h2("h2", null, t2("moveProject")),
+      h2("p", null, target.displayTitle || id2),
+      data ? h2(
+        "select",
+        { className: "dpm-directory-folders", "aria-label": t2("moveChoose"), disabled: busy, value: choice, onChange: (e2) => choose(e2.target.value) },
+        h2("option", { value: "" }, t2(data.options.length ? "moveChoose" : "moveEmpty")),
+        ...data.options.map((p, i) => h2("option", { key: i, value: i }, p.title + " \u2014 " + p.primary))
+      ) : !error && h2("p", { role: "status" }, t2("moveLoading")),
+      selected && h2("p", null, t2("moveHint"), " ", !selected.id && t2("moveNative")),
+      error && h2("div", { role: "alert", className: "dpm-error" }, error),
+      h2("div", { className: "dpm-foot" }, h2("button", { disabled: busy, onClick: close }, t2("cancel")), h2("button", { className: "dpm-save", disabled: busy || !selected, onClick: move }, t2("moveProject")))
+    );
+  }
+  function Overlay() {
+    React.useSyncExternalStore(subscribe, () => version);
+    return request ? h2(Dialog, { key: version, target: request }) : null;
+  }
+  ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-move", order: 25 }, Overlay));
+  return { update, open: (target) => publish(target) };
+}
+
+// src/model-picker.js
+var id = "dsh-workdock-model-picker";
+var slot = "conversation.input.model";
+var toolbarSlot = "conversation.input.right";
+var sameModel = (a, b) => !!a && !!b && a.provider === b.provider && a.model === b.model;
+var providerRank = (id2) => id2 === "deepseek-account" ? 0 : id2 === "deepseek-official" ? 1 : 2;
+var selection = (provider, model, effort) => ({ provider, model, ...effort === void 0 ? {} : { reasoningEffort: effort } });
+var orderKey = "dsh-workdock.model-provider-order.v1";
+function readOrder() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(orderKey));
+    if (Array.isArray(ids)) return [...new Set(ids.filter((id2) => typeof id2 === "string" && id2))];
+  } catch {
+  }
+  return [];
+}
+function moveProvider(ordered, saved, from, to2) {
+  const ids = ordered.map((group) => group.id);
+  const start = ids.indexOf(from), end = ids.indexOf(to2);
+  if (start < 0 || end < 0 || start === end) return saved;
+  ids.splice(start, 1);
+  ids.splice(end, 0, from);
+  const visible = new Set(ids);
+  let index = 0;
+  const merged = saved.map((id2) => visible.has(id2) ? ids[index++] : id2);
+  return merged.concat(ids.slice(index));
+}
+function browse(groups, source, current, query, providerName, order = []) {
+  const ranks = new Map(order.map((id2, index) => [id2, index]));
+  const rank = (group) => ranks.get(group.id) ?? order.length + providerRank(group.id);
+  const ordered = groups.filter((group) => group.models.length).sort((a, b) => rank(a) - rank(b));
+  const active = ordered.find((g) => g.id === source) ?? ordered.find((g) => g.id === current?.provider) ?? ordered[0];
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const searching = terms.length > 0;
+  const rows = (searching ? ordered : active ? [active] : []).flatMap((group) => {
+    const provider = { id: group.id, name: providerName(group) };
+    return group.models.flatMap((model) => {
+      const fields = [model.name, model.id, model.description, provider.name, provider.id].map((text) => (text ?? "").toLowerCase());
+      return terms.every((term) => fields.some((field) => field.includes(term))) ? [{ provider, model }] : [];
+    });
+  });
+  return { ordered, active, searching, rows };
+}
+function effortChoices(provider, reasoning, defaultLabel) {
+  if (!reasoning) return [];
+  const hideOff = provider === "deepseek-account" || provider === "deepseek-official";
+  return [
+    ...reasoning.defaultEffort === void 0 ? [{ id: void 0, name: defaultLabel }] : [],
+    ...reasoning.efforts.filter((e2) => !hideOff || e2.id !== "off" || reasoning.defaultEffort === "off")
+  ];
+}
+function placement(rect, width, height) {
+  const edge = 8;
+  const menuWidth = Math.max(0, Math.min(556, width - edge * 2));
+  const left = Math.max(edge, Math.min(rect.right - menuWidth, width - menuWidth - edge));
+  const above = Math.max(0, rect.top - edge * 2);
+  const below = Math.max(0, height - rect.bottom - edge * 2);
+  const up = above >= 320 || above >= below;
+  return {
+    width: menuWidth,
+    left,
+    height: Math.min(390, up ? above : below),
+    top: up ? "auto" : rect.bottom + edge,
+    bottom: up ? height - rect.top + edge : "auto"
+  };
+}
+function currentReasoning(state, defaultLabel) {
+  const currentGroup = state.groups.find((group) => group.id === state.current?.provider);
+  const activeModel = currentGroup?.models.find((model) => model.id === state.current.model);
+  const reasoning = activeModel?.reasoning;
+  const effort = state.current?.reasoningEffort ?? reasoning?.defaultEffort;
+  const choices = effortChoices(state.current?.provider, reasoning, defaultLabel);
+  const effortName = choices.find((e2) => e2.id === effort)?.name ?? state.retainedEffort ?? effort;
+  return { currentGroup, activeModel, reasoning, effort, choices, effortName };
+}
+function registerModelPicker(ctx, React) {
+  let order = readOrder();
+  const listeners = /* @__PURE__ */ new Set();
+  const subscribe = (fn) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  };
+  const snapshot = () => order;
+  const { createElement: h2, useId, useLayoutEffect, useRef: useRef2, useState, useSyncExternalStore } = React;
+  const copy = {
+    open: ["Choose model", "\u9009\u62E9\u6A21\u578B"],
+    search: ["Search models or providers\u2026", "\u641C\u7D22\u6A21\u578B\u6216\u6765\u6E90\u2026"],
+    clear: ["Clear search", "\u6E05\u9664\u641C\u7D22"],
+    sources: ["Providers", "\u6A21\u578B\u6765\u6E90"],
+    models: ["Models", "\u6A21\u578B"],
+    reorder: ["Drag to reorder or press Alt + \u2191/\u2193", "\u62D6\u52A8\u6392\u5E8F\uFF0C\u6216\u6309 Alt + \u2191/\u2193 \u8C03\u6574"],
+    unsaved: ["Order changed for this page only. Check browser storage permissions.", "\u987A\u5E8F\u4EC5\u5728\u5F53\u524D\u9875\u9762\u751F\u6548\uFF0C\u8BF7\u68C0\u67E5\u6D4F\u89C8\u5668\u5B58\u50A8\u6743\u9650\u3002"],
+    results: ["Search results", "\u641C\u7D22\u7ED3\u679C"],
+    none: ["No matching models", "\u6CA1\u6709\u5339\u914D\u7684\u6A21\u578B"],
+    empty: ["No models available", "\u6682\u65E0\u53EF\u7528\u6A21\u578B"],
+    effort: ["Reasoning", "\u63A8\u7406\u5F3A\u5EA6"],
+    fixed: ["No adjustable reasoning effort", "\u6B64\u6A21\u578B\u4E0D\u652F\u6301\u8C03\u6574\u63A8\u7406\u5F3A\u5EA6"],
+    default: ["Default", "\u9ED8\u8BA4"],
+    done: ["Done", "\u5B8C\u6210"],
+    providerDefault: ["Provider default", "\u6765\u6E90\u9ED8\u8BA4"],
+    loading: ["Loading models\u2026", "\u6B63\u5728\u52A0\u8F7D\u6A21\u578B\u2026"],
+    saving: ["Saving selection\u2026", "\u6B63\u5728\u4FDD\u5B58\u9009\u62E9\u2026"],
+    retry: ["Retry", "\u91CD\u8BD5"],
+    failed: ["Could not change the selection", "\u672A\u80FD\u5207\u6362\u9009\u62E9"],
+    original: ["Original picker", "\u539F\u7248\u9009\u9879"],
+    back: ["Use three-column picker", "\u5207\u56DE\u4E09\u680F"],
+    account: ["DeepSeek Account", "DeepSeek \u8D26\u53F7"]
+  };
+  const css = "\n    .dsh-smp-trigger,.dsh-smp button{font:inherit;color:inherit;cursor:pointer}\n    .dsh-smp-trigger{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;padding:4px 6px;border:0;border-radius:7px;background:transparent;font-size:13px;text-align:left}\n    .dsh-smp-trigger:hover,.dsh-smp button:not(.dsh-smp-row):hover{background:var(--dsw-alias-interactive-bg-hover)}\n    .dsh-smp-trigger:disabled,.dsh-smp button:disabled,.dsh-smp button[aria-disabled=true]{cursor:default;opacity:.6}\n    .dsh-smp-trigger:focus-visible,.dsh-smp :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}\n    .dsh-smp-caption{display:var(--dsh-composer-model-text-display,block);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n    .dsh-smp-icon{display:var(--dsh-composer-model-icon-display,none);flex:none}\n    .dsh-smp-muted{color:var(--dsw-alias-label-secondary)}\n    .dsh-smp{position:fixed;z-index:1000;box-sizing:border-box;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;border-radius:12px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.4}\n    .dsh-smp[data-menu-material]{background:var(--dsw-menu-surface-fill,var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1)));backdrop-filter:var(--dsw-menu-backdrop-filter,none);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent,0 0 0 1px var(--dsw-alias-border-l1))}\n    .dsh-smp-search,.dsh-smp-heading{box-sizing:border-box;display:flex;align-items:center;gap:6px;height:43px;margin:0 12px;border-bottom:1px solid var(--dsw-alias-border-l1);flex:none;color:var(--dsw-alias-label-secondary)}\n    .dsh-smp-search svg{flex:none}.dsh-smp-search input[type=search]{color:var(--dsw-alias-label-primary)}\n    .dsh-smp-search input{width:100%;min-width:0;border:0;border-radius:5px;padding:5px 4px;background:transparent;color:inherit;font:inherit}\n    .dsh-smp-search input::-webkit-search-cancel-button{display:none}\n    .dsh-smp :where(.dsh-smp-row,.dsh-smp-plain){box-sizing:border-box;border:0;border-radius:6px;background:transparent}\n    .dsh-smp-grid{display:grid;grid-template-columns:46px minmax(0,1fr) 34.5%;grid-template-rows:minmax(0,1fr);min-height:142px;flex:1 1 346px;overflow:hidden}\n    .dsh-smp-column{display:flex;flex-direction:column;min-width:0;min-height:0;border-inline-start:1px solid var(--dsw-alias-border-l1)}\n    .dsh-smp-scroll{overflow:auto;overscroll-behavior:contain;padding:9px;min-width:0;scrollbar-width:thin}\n    .dsh-smp-sources{padding:4px}\n    .dsh-smp-heading{justify-content:space-between;font-size:14px;white-space:nowrap}\n    .dsh-smp-heading small,.dsh-smp-footer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}\n    .dsh-smp .dsh-smp-row{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;padding:5px 7px;text-align:start;font-size:14px;font-weight:500}\n    .dsh-smp .dsh-smp-source{position:relative;justify-content:center;min-height:40px;margin-block-end:3px;padding:2px;text-align:center}\n    .dsh-smp .dsh-smp-source[draggable=true]{cursor:grab;user-select:none;position:relative}\n    .dsh-smp-source[draggable=true]>*{pointer-events:none}\n    .dsh-smp-source[data-dragging=true]{opacity:.45;cursor:grabbing}\n    .dsh-smp-source[data-drop]::after{content:'';position:absolute;inset-inline:0;height:2px;background:var(--dsw-alias-brand-primary);border-radius:2px}\n    .dsh-smp-source[data-drop=before]::after{top:-3px}\n    .dsh-smp-source[data-drop=after]::after{bottom:-3px}\n    .dsh-smp .dsh-smp-row:hover:where(:not(:disabled,[aria-disabled=true])){background:var(--dsw-alias-interactive-bg-hover)}\n    .dsh-smp-source[aria-pressed=true]::before{content:'';position:absolute;inset-inline-end:0;width:3px;height:20px;border-radius:3px;background:var(--dsw-alias-brand-primary)}\n    .dsh-smp-source-mark{display:grid;place-items:center;width:30px;height:30px;font-size:11px;font-weight:700}\n    .dsh-smp-source-mark svg{width:18px;height:18px}\n    .dsh-smp-row span{min-width:0;overflow-wrap:anywhere}\n    .dsh-smp-row svg{flex:none}\n    .dsh-smp-check{flex:none;width:14px;height:14px}\n    .dsh-smp-model-icon{color:var(--dsw-alias-label-secondary);width:16px;height:16px}\n    .dsh-smp-row kbd{margin-inline-start:auto;flex:none;font-family:inherit;font-size:11px;line-height:20px;border-radius:4px;padding:0 4px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}\n    .dsh-smp-efforts .dsh-smp-row>span{margin-inline-end:auto}\n    .dsh-smp-row small{display:block;font-size:11px;color:var(--dsw-alias-label-secondary)}\n    .dsh-smp-footer{display:flex;align-items:center;gap:5px;padding:6px 9px;border-top:1px solid var(--dsw-alias-border-l1);flex:none}\n    .dsh-smp-footer span{flex:1;min-width:0;color:var(--dsw-alias-label-secondary)}\n    .dsh-smp-footer button{flex:none;white-space:nowrap}\n    .dsh-smp-footer button{min-height:30px}.dsh-smp-footer .dsh-smp-done{background:var(--dsw-alias-interactive-bg-hover);padding-inline:12px}\n    @media(max-width:500px){\n      .dsh-smp-grid{grid-template-columns:43px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;min-height:196px}\n      .dsh-smp-sources{grid-row:1/3}.dsh-smp-efforts{border-top:1px solid var(--dsw-alias-border-l1)}\n      .dsh-smp-efforts .dsh-smp-heading{height:30px;border:0}.dsh-smp-efforts .dsh-smp-scroll{box-sizing:border-box;height:42px;display:flex;align-items:center;padding:2px 8px 6px}\n      .dsh-smp-efforts .dsh-smp-row{width:auto;flex:none;white-space:nowrap}.dsh-smp-row kbd{display:none}\n    }\n    .dsh-smp-plain{padding:4px 7px}\n    .dsh-smp-status{padding:6px 9px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}\n    .dsh-smp-alert{max-height:88px;overflow:auto;border-top:1px solid var(--dsw-alias-border-l1);flex:none}\n  ";
+  const icon = (path, className) => h2("svg", {
+    className,
+    width: 14,
+    height: 14,
+    viewBox: "0 0 16 16",
+    "aria-hidden": true,
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.4,
+    strokeLinecap: "round",
+    strokeLinejoin: "round"
+  }, h2("path", { d: path }));
+  const sourceIcons = /* @__PURE__ */ new Map([
+    ["deepseek-account", "M10.5 5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM3 14v-1a5 5 0 0 1 10 0v1Z"],
+    ["deepseek-official", "M8 2 13 4v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4l5-2Zm-2 6 1.5 1.5 3-3"],
+    ["codex-cli", "M2 3h12v10H2zM4.5 6l2 2-2 2M8.5 10h3"]
+  ]);
+  const check = () => icon("m3.5 8 3 3 6-6");
+  const modelCheck = (selected) => h2("span", { className: "dsh-smp-check", "aria-hidden": true }, selected && check());
+  const button = (text, props, ...children) => h2("button", { type: "button", ...props }, text, ...children);
+  function Picker({ locked, directory, available: available2, resolveText, showOriginal, t: t2, useDocumentPortal, useMobile }) {
+    const state = useSyncExternalStore(directory.store.subscribe, directory.store.getSnapshot);
+    const Portal = useDocumentPortal();
+    const mobile = useMobile();
+    const menuId = useId();
+    const trigger = useRef2(null), panel = useRef2(null), search = useRef2(null), rowList = useRef2(null);
+    const inFlight = useRef2(false), openToken = useRef2(0), needsFocus = useRef2(false);
+    const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [source, setSource] = useState(null);
+    const [error, setError] = useState(""), [coords, setCoords] = useState(null);
+    const [saving, setSaving] = useState(false);
+    const { currentGroup, activeModel, reasoning, effort, choices, effortName } = currentReasoning(state, t2("providerDefault"));
+    const providerName = (group) => group.id === "deepseek-account" ? t2("account") : group.name;
+    const modelName = activeModel?.name ?? state.current?.model ?? t2("open");
+    const busy = saving || state.pending !== null;
+    const saved = useSyncExternalStore(subscribe, snapshot);
+    const [dragging, setDragging] = useState(null), [target, setTarget] = useState(null);
+    const [unsaved, setUnsaved] = useState(false);
+    const { ordered, active, searching, rows } = browse(state.groups, source, state.current, query, providerName, saved);
+    const dragIndex = ordered.findIndex((group) => group.id === dragging);
+    const resetDrag = () => {
+      setDragging(null);
+      setTarget(null);
+    };
+    const move = (from, to2) => {
+      const next = moveProvider(ordered, saved, from, to2);
+      if (next === saved) return;
+      order = next;
+      try {
+        localStorage.setItem(orderKey, JSON.stringify(order));
+        setUnsaved(false);
+      } catch {
+        setUnsaved(true);
+      }
+      for (const notify of listeners) notify();
+    };
+    const close = (focus = false) => {
+      resetDrag();
+      openToken.current++;
+      setOpen(false);
+      if (focus) trigger.current?.focus();
+    };
+    const load = () => {
+      setError("");
+      void directory.load().catch(() => {
+      });
+    };
+    const show = () => {
+      openToken.current++;
+      setCoords(null);
+      setSource(null);
+      setQuery("");
+      setError("");
+      needsFocus.current = true;
+      setOpen(true);
+      load();
+    };
+    useLayoutEffect(() => {
+      if (!open || !available2 || !trigger.current || !panel.current) return;
+      const doc = trigger.current.ownerDocument;
+      const view = doc.defaultView;
+      const update = () => {
+        if (!trigger.current || !panel.current) return;
+        const surface = doc.documentElement;
+        const next = placement(trigger.current.getBoundingClientRect(), surface.clientWidth, surface.clientHeight);
+        setCoords((previous) => previous && Object.keys(next).every((k) => next[k] === previous[k]) ? previous : next);
+      };
+      const outside = (event) => {
+        if (!trigger.current?.contains(event.target) && !panel.current?.contains(event.target)) close();
+      };
+      const onScroll = (event) => {
+        if (event.target === doc || event.target instanceof view.Node && event.target.contains(trigger.current)) update();
+      };
+      update();
+      view.addEventListener("resize", update);
+      doc.addEventListener("scroll", onScroll, true);
+      doc.addEventListener("pointerdown", outside, true);
+      return () => {
+        view.removeEventListener("resize", update);
+        doc.removeEventListener("scroll", onScroll, true);
+        doc.removeEventListener("pointerdown", outside, true);
+      };
+    }, [open, available2]);
+    useLayoutEffect(() => {
+      if (!open || !coords || !needsFocus.current) return;
+      needsFocus.current = false;
+      (mobile ? panel.current : search.current)?.focus();
+    }, [open, coords, mobile]);
+    const visibleSource = searching ? null : active?.id;
+    useLayoutEffect(() => {
+      if (rowList.current) rowList.current.scrollTop = 0;
+    }, [visibleSource, query]);
+    if (!available2) return null;
+    const renderLabel = (model) => model.badge ? h2(
+      "span",
+      null,
+      model.name,
+      " ",
+      h2("small", { className: "dsh-smp-muted", style: { display: "inline" } }, resolveText(model.badge.text))
+    ) : model.name;
+    const submit = async (next, finish = true) => {
+      if (inFlight.current || locked || busy) return;
+      if (sameModel(state.current, next) && (state.current.reasoningEffort ?? reasoning?.defaultEffort) === (next.reasoningEffort ?? reasoning?.defaultEffort)) {
+        close(true);
+        return;
+      }
+      inFlight.current = true;
+      setSaving(true);
+      setError("");
+      const token = openToken.current;
+      try {
+        const result = await directory.select(next);
+        if (!result.ok) throw new Error(result.error.message);
+        if (token === openToken.current && finish) close(true);
+      } catch (failure) {
+        setError("".concat(t2("failed"), ": ").concat(failure instanceof Error ? failure.message : String(failure)));
+      } finally {
+        inFlight.current = false;
+        setSaving(false);
+      }
+    };
+    const choose = ({ provider, model }) => {
+      const next = selection(provider.id, model.id);
+      if (!sameModel(state.current, next)) void submit(next, false);
+    };
+    const onKeys = (event) => {
+      if (event.nativeEvent.isComposing || event.defaultPrevented) return;
+      if (event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && /^[1-9]$/.test(event.key)) {
+        const row = rows[Number(event.key) - 1];
+        if (row) {
+          event.preventDefault();
+          event.stopPropagation();
+          choose(row);
+        }
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        close(true);
+        return;
+      }
+      const focusable = Array.from(panel.current.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]')).filter((el) => el.getClientRects().length && el.tabIndex >= 0);
+      if (event.key === "Tab") {
+        const index2 = focusable.indexOf(event.target);
+        if (index2 < 0 || (event.shiftKey ? index2 === 0 : index2 === focusable.length - 1)) {
+          event.preventDefault();
+          (event.shiftKey ? focusable.at(-1) : focusable[0])?.focus();
+        }
+        return;
+      }
+      const lane = event.target.dataset?.smpLane;
+      if (lane === "source" && event.altKey && ["ArrowUp", "ArrowDown"].includes(event.key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        const id2 = event.target.dataset.provider;
+        const index2 = ordered.findIndex((group) => group.id === id2);
+        const next = ordered[index2 + (event.key === "ArrowUp" ? -1 : 1)];
+        if (next) {
+          const row = event.target;
+          move(id2, next.id);
+          row.ownerDocument.defaultView.requestAnimationFrame(() => {
+            if (row.isConnected) {
+              row.focus();
+              row.scrollIntoView({ block: "nearest" });
+            }
+          });
+        }
+        return;
+      }
+      if (event.target !== search.current && !lane) return;
+      const lanes = ["source", "model", "effort"];
+      const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+      const crossLane = lane && direction && lanes[lanes.indexOf(lane) + direction];
+      if (crossLane) {
+        const items2 = focusable.filter((el) => el.dataset.smpLane === crossLane);
+        const next = items2.find((el) => el.getAttribute("aria-current") === "true" || el.getAttribute("aria-pressed") === "true") ?? items2[0];
+        if (next) {
+          event.preventDefault();
+          event.stopPropagation();
+          next.focus();
+        }
+        return;
+      }
+      if (!["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) return;
+      if (lane && event.key === "Enter") return;
+      const items = focusable.filter((el) => el.dataset.smpLane === (lane ?? "model"));
+      if (event.key === "Enter" && event.target === search.current) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      if (!items.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const index = items.indexOf(event.target);
+      if (event.key === "Enter") {
+        (items.find((el) => el.getAttribute("aria-current") === "true") ?? items[0]).click();
+        return;
+      }
+      const delta = event.key === "ArrowDown" ? 1 : -1;
+      items[index < 0 ? delta === 1 ? 0 : items.length - 1 : (index + delta + items.length) % items.length].focus();
+    };
+    const searchBar = () => h2(
+      "div",
+      { className: "dsh-smp-search" },
+      icon("M11 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm-1 3 3 3"),
+      h2("input", {
+        ref: search,
+        type: "search",
+        autoComplete: "off",
+        "aria-label": t2("search"),
+        placeholder: t2("search"),
+        value: query,
+        onChange: (e2) => setQuery(e2.target.value)
+      }),
+      query && button("\xD7", { className: "dsh-smp-plain", "aria-label": t2("clear"), onClick: () => {
+        setQuery("");
+        search.current?.focus();
+      } })
+    );
+    const modelPanel = () => [
+      h2(
+        "div",
+        { className: "dsh-smp-grid", key: "columns" },
+        h2(
+          "div",
+          { className: "dsh-smp-scroll dsh-smp-sources", role: "group", "aria-label": t2("sources") },
+          ...ordered.map((group, index) => {
+            const name = providerName(group);
+            const sourceIcon = sourceIcons.get(group.id);
+            const mark = sourceIcon ? icon(sourceIcon) : Array.from(name.trim() || group.id).slice(0, 2).join("").toUpperCase();
+            return button(h2("span", { className: "dsh-smp-source-mark", "aria-hidden": true }, mark), {
+              key: group.id,
+              className: "dsh-smp-row dsh-smp-source",
+              "data-smp-lane": "source",
+              title: ordered.length > 1 ? "".concat(name, " \xB7 ").concat(t2("reorder")) : name,
+              "aria-label": name,
+              "aria-pressed": !searching && group.id === active?.id,
+              "aria-description": ordered.length > 1 ? "".concat(index + 1, "/").concat(ordered.length, " \xB7 ").concat(t2("reorder")) : void 0,
+              "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown",
+              "data-provider": group.id,
+              draggable: ordered.length > 1,
+              "data-dragging": dragging === group.id,
+              "data-drop": target === group.id && dragIndex >= 0 && dragIndex !== index ? dragIndex < index ? "after" : "before" : void 0,
+              onDragStart: (event) => {
+                event.stopPropagation();
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("application/x-workdock-provider", group.id);
+                setDragging(group.id);
+              },
+              onDragOver: (event) => {
+                if (dragIndex < 0) return;
+                event.preventDefault();
+                event.stopPropagation();
+                event.dataTransfer.dropEffect = "move";
+                setTarget(group.id);
+              },
+              onDragLeave: () => setTarget((previous) => previous === group.id ? null : previous),
+              onDragEnd: resetDrag,
+              onDrop: (event) => {
+                if (dragIndex < 0) return;
+                event.preventDefault();
+                event.stopPropagation();
+                resetDrag();
+                move(dragging, group.id);
+              },
+              onClick: () => {
+                setSource(group.id);
+                setQuery("");
+              }
+            });
+          })
+        ),
+        h2(
+          "div",
+          { className: "dsh-smp-column" },
+          searchBar(),
+          h2(
+            "div",
+            { className: "dsh-smp-scroll", ref: rowList, role: "group", "aria-label": t2(searching ? "results" : "models") },
+            ...rows.map(({ provider, model }, index) => {
+              const selected = sameModel(state.current, selection(provider.id, model.id));
+              const path = sourceIcons.get(provider.id) ?? "M8 1 14 4.5v7L8 15l-6-3.5v-7ZM2 4.5 8 8l6-3.5M8 8v7";
+              return button(
+                icon(path, "dsh-smp-model-icon"),
+                {
+                  key: JSON.stringify([provider.id, model.id]),
+                  className: "dsh-smp-row",
+                  "data-smp-lane": "model",
+                  "aria-current": selected,
+                  "aria-keyshortcuts": index < 9 ? "Control+".concat(index + 1) : void 0,
+                  title: "".concat(model.name, " (").concat(provider.name, ")"),
+                  "aria-disabled": busy || locked,
+                  onClick: () => choose({ provider, model })
+                },
+                h2("span", null, renderLabel(model), searching && h2("small", null, provider.name)),
+                modelCheck(selected),
+                index < 9 && h2("kbd", { "aria-hidden": true }, "Ctrl+".concat(index + 1))
+              );
+            }),
+            rows.length === 0 && h2(
+              "div",
+              { className: "dsh-smp-status", role: "status" },
+              t2(state.status === "loading" ? "loading" : searching ? "none" : "empty")
+            )
+          )
+        ),
+        h2(
+          "div",
+          { className: "dsh-smp-column dsh-smp-efforts", role: "group", "aria-label": t2("effort") },
+          h2("div", { className: "dsh-smp-heading" }, t2("effort"), h2("small", { title: modelName }, modelName)),
+          h2(
+            "div",
+            { className: "dsh-smp-scroll" },
+            ...choices.map((item) => button(
+              h2("span", null, item.name),
+              {
+                key: JSON.stringify([item.id]),
+                className: "dsh-smp-row",
+                "data-smp-lane": "effort",
+                "aria-current": item.id === effort,
+                disabled: busy || locked,
+                onClick: () => submit(selection(state.current.provider, state.current.model, item.id))
+              },
+              item.id !== void 0 && item.id === reasoning.defaultEffort && h2("small", null, t2("default")),
+              item.id === effort && check()
+            )),
+            !choices.length && h2(
+              "div",
+              { className: "dsh-smp-status" },
+              t2(state.status === "loading" ? "loading" : activeModel ? "fixed" : "open")
+            )
+          )
+        )
+      ),
+      h2(
+        "div",
+        { className: "dsh-smp-footer", key: "footer" },
+        h2("span", { role: "status" }, busy ? t2("saving") : [currentGroup && providerName(currentGroup), modelName, effortName].filter(Boolean).join(" \xB7 ")),
+        button(t2("original"), { className: "dsh-smp-plain", disabled: busy, onClick: showOriginal }),
+        button(t2("done"), { className: "dsh-smp-plain dsh-smp-done", disabled: busy, onClick: () => close(true) })
+      )
+    ];
+    const statuses = [
+      error || (state.status === "error" ? state.error : null),
+      ...state.failures.map((failure) => "".concat(providerName(failure), ": ").concat(failure.message))
+    ].filter(Boolean);
+    return h2(
+      "div",
+      null,
+      h2("style", null, css),
+      button(
+        icon("M3 3h10v10H3zM3 7h10M7 7v6", "dsh-smp-icon"),
+        {
+          ref: trigger,
+          className: "dsh-smp-trigger",
+          disabled: locked,
+          "aria-haspopup": "dialog",
+          "aria-expanded": open,
+          "aria-controls": open ? menuId : void 0,
+          "aria-busy": busy,
+          "aria-label": "".concat(t2("open"), ": ").concat(modelName).concat(effortName ? ", ".concat(effortName) : ""),
+          title: currentGroup ? "".concat(modelName, " (").concat(providerName(currentGroup), ")") : modelName,
+          onClick: () => open ? close(true) : show(),
+          onKeyDown: (event) => {
+            if (event.key === "ArrowDown" && !open) {
+              event.preventDefault();
+              show();
+            }
+          }
+        },
+        h2("span", { className: "dsh-smp-caption" }, activeModel ? renderLabel(activeModel) : modelName),
+        effortName && h2("span", { className: "dsh-smp-caption dsh-smp-muted" }, effortName),
+        icon(open ? "m4.5 9.5 3.5-3.5 3.5 3.5" : "m4.5 6.5 3.5 3.5 3.5-3.5")
+      ),
+      !open && error && h2("span", { className: "dsh-smp-status", role: "alert" }, error),
+      open && h2(Portal, null, h2(
+        "div",
+        {
+          className: "dsh-smp",
+          "data-menu-material": "",
+          ref: panel,
+          id: menuId,
+          tabIndex: -1,
+          role: "dialog",
+          "aria-label": t2("open"),
+          onKeyDown: onKeys,
+          style: coords ?? { visibility: "hidden" }
+        },
+        modelPanel(),
+        unsaved && h2("div", { className: "dsh-smp-status", role: "status" }, t2("unsaved")),
+        statuses.length > 0 && h2(
+          "div",
+          { className: "dsh-smp-status dsh-smp-alert", role: "status" },
+          ...statuses.map((message, i) => h2("div", { key: i }, message)),
+          (state.failures.length > 0 || !error) && button(t2("retry"), { className: "dsh-smp-plain", disabled: busy, onClick: load })
+        )
+      ))
+    );
+  }
+  for (const [i, locale] of ["en", "zh"].entries()) {
+    const dict = Object.fromEntries(Object.entries(copy).map(([key, values]) => [key, values[i]]));
+    ctx.effect(() => ctx.locale.register(id, locale, dict));
+  }
+  let native = false;
+  const available = (sessionId) => {
+    const address = ctx.sessions.subagentAddress(sessionId);
+    return !address || address.mode === "continuable";
+  };
+  const registerPicker = () => ctx.slots.register({
+    // SlotCore renders the lowest numeric priority. Do not redeclare
+    // the native entry's children; it keeps ownership for instant fallback.
+    name: slot,
+    priority: -10,
+    locale: id,
+    inject(sessionId) {
+      return {
+        directory: ctx.modelDirectories.directoryFor(sessionId),
+        available: available(sessionId),
+        resolveText: (text) => ctx.locale.resolveText(text),
+        showOriginal: () => setNative(true)
+      };
+    }
+  }, Picker);
+  const registerRestore = () => ctx.slots.register({
+    name: toolbarSlot,
+    id: "dsh-workdock-restore-model-picker",
+    order: 90,
+    locale: id,
+    inject: (sessionId) => ({ available: available(sessionId) })
+  }, function RestorePicker({ available: available2, t: t2 }) {
+    return available2 ? h2(
+      "span",
+      null,
+      h2("style", null, css),
+      button(t2("back"), { className: "dsh-smp-trigger", onClick: () => setNative(false) })
+    ) : null;
+  });
+  let refresh;
+  function setNative(next) {
+    native = next;
+    refresh?.();
+  }
+  ctx.slots.inject(toolbarSlot, () => {
+    let remove, active;
+    refresh = () => {
+      const standalone = ctx.slots.entries(toolbarSlot).some((entry) => entry.options.id === "restore-split-model-picker");
+      const next = standalone ? null : native ? registerRestore : registerPicker;
+      if (next === active) return;
+      active = next;
+      remove?.();
+      remove = next === registerPicker ? ctx.slots.inject(slot, registerPicker) : next?.();
+    };
+    refresh();
+    const unsubscribe = ctx.slots.subscribe(toolbarSlot, refresh);
+    return () => {
+      refresh = null;
+      unsubscribe();
+      remove?.();
+    };
+  });
+}
+
 // src/auto-archive.js
 var DAY = 864e5;
 var INTERVAL = DAY / 24;
@@ -2775,7 +3540,7 @@ function idle(row, restoredAt, cutoff) {
 function candidates(sessions, workspaces, days, restored, now) {
   if (!validDays(days) || !ready(sessions, workspaces)) return [];
   const exclude = /* @__PURE__ */ new Set([...workspaces.archivedSessionIds, ...workspaces.pinnedSessionIds]);
-  return sessions.ids.filter((id) => !exclude.has(id) && idle(sessions.byId[id], restored.get(id), now - days * DAY));
+  return sessions.ids.filter((id2) => !exclude.has(id2) && idle(sessions.byId[id2], restored.get(id2), now - days * DAY));
 }
 function createAutoArchive(ctx, browser, notify) {
   const { sessions, workspaces } = ctx;
@@ -2802,10 +3567,10 @@ function createAutoArchive(ctx, browser, notify) {
     if (ws.phase !== "ready" || ws.state !== "idle" || !Array.isArray(ws.archivedSessionIds)) return;
     if (previous && previous !== ws.archivedSessionIds) {
       const current = new Set(ws.archivedSessionIds);
-      const removed = previous.filter((id) => !current.has(id));
+      const removed = previous.filter((id2) => !current.has(id2));
       if (removed.length) {
         const now = Date.now();
-        for (const id of removed) restored.set(id, now);
+        for (const id2 of removed) restored.set(id2, now);
         try {
           if (state.days) browser.localStorage.setItem(RESTORED, JSON.stringify(Object.fromEntries(restored)));
           publish({});
@@ -2861,13 +3626,13 @@ function createAutoArchive(ctx, browser, notify) {
     const run = async () => {
       const now = Date.now();
       const ids = candidates(sessions.list.getSnapshot(), workspaces.list.getSnapshot(), days, restored, now);
-      for (const id of ids) {
+      for (const id2 of ids) {
         if (disposed || version !== token || restoring) break;
         const ws = workspaces.list.getSnapshot(), list = sessions.list.getSnapshot();
         if (!ready(list, ws)) break;
-        if (!list.ids.includes(id) || ws.archivedSessionIds.includes(id) || ws.pinnedSessionIds.includes(id) || !idle(list.byId[id], restored.get(id), now - days * DAY)) continue;
+        if (!list.ids.includes(id2) || ws.archivedSessionIds.includes(id2) || ws.pinnedSessionIds.includes(id2) || !idle(list.byId[id2], restored.get(id2), now - days * DAY)) continue;
         try {
-          await workspaces.archiveSession(id);
+          await workspaces.archiveSession(id2);
           archived++;
         } catch (error) {
           if (error?.rpcError?.code !== "workspace/session-active") failed++;
@@ -2934,6 +3699,15 @@ function createAutoArchive(ctx, browser, notify) {
 
 // src/archive.js
 var archiveZh = {
+  viewChat: "\u67E5\u770B",
+  hideChat: "\u6536\u8D77",
+  olderChat: "\u52A0\u8F7D\u66F4\u65E9\u7684\u6D88\u606F",
+  chatLoading: "\u6B63\u5728\u8BFB\u53D6\u4F1A\u8BDD\u2026",
+  chatFailed: "\u65E0\u6CD5\u8BFB\u53D6\u4F1A\u8BDD\u5185\u5BB9\u3002",
+  chatEmpty: "\u6682\u65E0\u53EF\u663E\u793A\u7684\u6D88\u606F\u3002",
+  chatUser: "\u4F60",
+  chatAssistant: "\u52A9\u624B",
+  chatImage: "[\u56FE\u7247]",
   archived: "\u5DF2\u5F52\u6863",
   archiveSearch: "\u641C\u7D22\u4F1A\u8BDD\u540D\u79F0",
   archiveSort: "\u6309\u6700\u540E\u66F4\u65B0\u65F6\u95F4\u6392\u5E8F",
@@ -2985,6 +3759,15 @@ var archiveZh = {
   autoStorage: "\u65E0\u6CD5\u8BFB\u5199\u81EA\u52A8\u5F52\u6863\u8BBE\u7F6E\uFF0C\u8BF7\u68C0\u67E5\u6D4F\u89C8\u5668\u5B58\u50A8\u6743\u9650\u3002"
 };
 var archiveEn = {
+  viewChat: "View",
+  hideChat: "Collapse",
+  olderChat: "Load earlier messages",
+  chatLoading: "Loading conversation\u2026",
+  chatFailed: "Could not load conversation.",
+  chatEmpty: "No messages to display.",
+  chatUser: "You",
+  chatAssistant: "Assistant",
+  chatImage: "[Image]",
   archived: "Archived",
   archiveSearch: "Search session titles",
   archiveSort: "Sort by last update",
@@ -3035,7 +3818,7 @@ var archiveEn = {
   autoFailed: "Auto-archive failed: {count}. Will retry on the next check.",
   autoStorage: "Cannot access auto-archive settings. Check browser storage permissions."
 };
-var styles = "\n.dpm-archive{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto;container-type:inline-size}\n.dpm-archive select{min-width:0;max-width:100%}\n.dpm-archive .dpm-page-toolbar{margin-bottom:8px}\n.dpm-archive .dpm-page-toolbar input{min-width:min(180px,100%)}\n.dpm-archive input[type=checkbox]{width:15px;height:15px;padding:0;margin:0;flex:none;cursor:pointer;accent-color:var(--dsw-alias-state-business-primary)}\n.dpm-archive-actions,.dpm-archive label{display:flex;align-items:center;gap:10px;font-size:13px}\n.dpm-archive-actions{flex-wrap:wrap;justify-content:space-between;padding:8px 4px}\n.dpm-archive-buttons{display:flex;gap:8px;flex-wrap:wrap}\n.dpm .dpm-archive :is(.dpm-danger,.dpm-error){color:var(--dsw-alias-state-error-primary)}\n.dpm-archive label{cursor:pointer;min-width:0}\n.dpm-archive-list{margin:0;padding:0;list-style:none;overflow:auto;min-height:min(140px,30vh);border-block:1px solid var(--dsw-alias-border-l3)}\n.dpm-archive-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:12px 4px;font-size:13px}\n.dpm-archive-list li+li{border-top:1px solid var(--dsw-alias-border-l3)}\n.dpm-archive-list li:hover,.dpm-archive-list li:has(:checked){background:var(--dsw-alias-interactive-bg-hover)}\n.dpm-archive-list label span{overflow-wrap:anywhere;font-weight:500}\n.dpm-archive-list small,.dpm-archive-list time{display:block;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary)}\n.dpm-archive-list small{margin-top:4px}\n.dpm-archive [role=status],.dpm-archive [role=alert]{font-size:13px;overflow-wrap:anywhere;padding:6px 4px}\n.dpm-archive [role=alert]{max-height:25vh;overflow:auto;flex:none}\n.dpm-auto{font-size:13px;margin-bottom:12px;border-block:1px solid var(--dsw-alias-border-l3);padding:10px 4px}\n.dpm-auto summary{cursor:pointer;font-weight:500}.dpm-auto summary span{font-weight:400;color:var(--dsw-alias-label-secondary);margin-left:10px}\n.dpm-auto .dpm-row{margin-top:12px}.dpm-auto input[type=number]{width:86px;padding:7px}.dpm-auto p{margin:8px 0 0}\n@container (max-width:560px){.dpm-archive-list li{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}.dpm-archive-list .dpm-archive-buttons{grid-column:2;grid-row:1/3;justify-content:end}.dpm-archive-list time{padding-left:25px}.dpm-archive .dpm-page-toolbar input{flex-basis:100%}.dpm-archive select{flex:1}}\n";
+var styles = "\n.dpm-archive{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto;container-type:inline-size}\n.dpm-archive select{min-width:0;max-width:100%}\n.dpm-archive .dpm-page-toolbar{margin-bottom:8px}\n.dpm-archive .dpm-page-toolbar input{min-width:min(180px,100%)}\n.dpm-archive input[type=checkbox]{width:15px;height:15px;padding:0;margin:0;flex:none;cursor:pointer;accent-color:var(--dsw-alias-state-business-primary)}\n.dpm-archive-actions,.dpm-archive label{display:flex;align-items:center;gap:10px;font-size:13px}\n.dpm-archive-actions{flex-wrap:wrap;justify-content:space-between;padding:8px 4px}\n.dpm-archive-buttons{display:flex;gap:8px;flex-wrap:wrap}\n.dpm .dpm-archive :is(.dpm-danger,.dpm-error){color:var(--dsw-alias-state-error-primary)}\n.dpm-archive label{cursor:pointer;min-width:0}\n.dpm-archive-list{margin:0;padding:0;list-style:none;overflow:auto;min-height:min(140px,30vh);border-block:1px solid var(--dsw-alias-border-l3)}\n.dpm-archive-list>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:12px 4px;font-size:13px}\n.dpm-archive-list>li+li{border-top:1px solid var(--dsw-alias-border-l3)}\n.dpm-archive-list>li:hover:not(:has(.dpm-chat)),.dpm-archive-list>li:has(:checked){background:var(--dsw-alias-interactive-bg-hover)}\n.dpm-chat{grid-column:1/-1;min-width:0;max-height:55vh;overflow:auto;padding:8px 16px;border-left:2px solid var(--dsw-alias-state-business-primary);user-select:text}\n.dpm-chat .dpm-favorite-content{max-width:76ch;margin:8px 0 20px}\n.dpm-chat .dpm-prompt{white-space:pre-wrap}\n.dpm-archive-list label span{overflow-wrap:anywhere;font-weight:500}\n.dpm-archive-list small,.dpm-archive-list time{display:block;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary)}\n.dpm-archive-list small{margin-top:4px}\n.dpm-archive [role=status],.dpm-archive [role=alert]{font-size:13px;overflow-wrap:anywhere;padding:6px 4px}\n.dpm-archive [role=alert]{max-height:25vh;overflow:auto;flex:none}\n.dpm-auto{font-size:13px;margin-bottom:12px;border-block:1px solid var(--dsw-alias-border-l3);padding:10px 4px}\n.dpm-auto summary{cursor:pointer;font-weight:500}.dpm-auto summary span{font-weight:400;color:var(--dsw-alias-label-secondary);margin-left:10px}\n.dpm-auto .dpm-row{margin-top:12px}.dpm-auto input[type=number]{width:86px;padding:7px}.dpm-auto p{margin:8px 0 0}\n@container (max-width:560px){.dpm-archive-list>li{grid-template-columns:minmax(0,1fr) auto;gap:6px 8px}.dpm-archive-list .dpm-archive-buttons{grid-column:1/-1;justify-content:end}.dpm-archive .dpm-page-toolbar input{flex-basis:100%}.dpm-archive select{flex:1}}\n";
 function archiveRows(workspaces, sessions, { projects, bindings = {} }, t2) {
   const byProject = new Map(projects.map((p) => [p.id, p]));
   const byRoot = /* @__PURE__ */ new Map(), bySession = /* @__PURE__ */ new Map();
@@ -3043,16 +3826,16 @@ function archiveRows(workspaces, sessions, { projects, bindings = {} }, t2) {
     for (const path of p.sessionRoots) byRoot.set(path, byRoot.has(path) ? null : p);
   }
   for (const w of workspaces.items) {
-    for (const id of w.sessionIds) bySession.set(id, w);
+    for (const id2 of w.sessionIds) bySession.set(id2, w);
   }
-  return workspaces.archivedSessionIds.map((id) => {
-    const session = sessions.byId[id], workspace = bySession.get(id);
-    const bound = bindings[id] ?? bindings[session?.parentId];
+  return workspaces.archivedSessionIds.map((id2) => {
+    const session = sessions.byId[id2], workspace = bySession.get(id2);
+    const bound = bindings[id2] ?? bindings[session?.parentId];
     const project = bound ? byProject.get(bound) : byRoot.get(session?.cwd) ?? byRoot.get(workspace?.path);
     const updated = session?.updatedAt;
     return {
-      id,
-      title: session?.displayTitle || session?.title || id,
+      id: id2,
+      title: session?.displayTitle || session?.title || id2,
       group: project ? "project:".concat(project.id) : workspace ? "workspace:".concat(workspace.workspaceId) : "none",
       label: project?.title || workspace?.title || t2("favoriteUnassigned"),
       updated: Number.isFinite(updated) && updated > 0 && updated <= 864e13 ? updated : null
@@ -3063,7 +3846,7 @@ function confirmSessionDeletion(t2, titles, singlePrompt = "archiveDeleteOne") {
   const prompt = titles.length === 1 ? t2(singlePrompt).replace("{title}", () => titles[0]) : t2("archiveDeleteMany").replace("{count}", titles.length);
   return window.confirm("".concat(prompt, "\n\n").concat(t2("archiveDeleteWarning")));
 }
-function createArchive(React, ctx, t2, announce, deleteArchived) {
+function createArchive(React, ctx, t2, announce, deleteArchived, SavedMarkdown) {
   const { workspaces } = ctx;
   const auto = createAutoArchive(ctx, window, (archived, failed) => {
     const messages = [];
@@ -3081,6 +3864,59 @@ function createArchive(React, ctx, t2, announce, deleteArchived) {
   };
   function useArchive() {
     return React.useSyncExternalStore(subscribe, snapshot);
+  }
+  function Chat({ id: id2, title }) {
+    const [messages, setMessages] = useState([]), [status, setStatus] = useState("loading");
+    const request = useRef2(null), cursor = useRef2(void 0);
+    async function load() {
+      const controller = request.current = new AbortController();
+      setStatus("loading");
+      try {
+        const address = ctx.sessions.subagentAddress?.(id2) ?? { kind: "session", sessionId: id2 };
+        const result = await ctx.remote.session.page({
+          address,
+          maxMessages: 40,
+          ...cursor.current === void 0 ? {} : { beforeSeq: cursor.current }
+        }, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!result.ok) throw result.error;
+        const { records, hasMore } = result.value;
+        const first = records[0]?.event.seq;
+        if (hasMore && (!Number.isSafeInteger(first) || first >= cursor.current)) throw Error("Invalid page cursor");
+        const page = [];
+        for (const { event } of records) {
+          if (event.surfaceOp !== "append") continue;
+          const user = event.type === "user/message";
+          if (user ? event.data.source?.kind !== "user" : event.type !== "assistant/message") continue;
+          const message = user ? event.data : event.data.message;
+          const text = message.content.map((block) => block.type === "text" ? block.text : block.type === "image" ? t2("chatImage") : "").join("");
+          if (text.trim()) page.push({ seq: event.seq, user, text });
+        }
+        cursor.current = first;
+        setMessages((previous) => [...page, ...previous]);
+        setStatus(hasMore ? "more" : "done");
+      } catch {
+        if (!controller.signal.aborted) setStatus("error");
+      }
+    }
+    useEffect(() => {
+      load();
+      return () => request.current?.abort();
+    }, [id2]);
+    return h2(
+      "section",
+      { className: "dpm-chat", "aria-label": title, tabIndex: 0 },
+      status === "loading" && h2("div", { role: "status" }, t2("chatLoading")),
+      status === "error" && h2("div", { role: "alert" }, t2("chatFailed"), " ", h2("button", { type: "button", onClick: load }, t2("reload"))),
+      status === "more" && h2("button", { type: "button", onClick: load }, t2("olderChat")),
+      status === "done" && !messages.length && h2("div", { role: "status" }, t2("chatEmpty")),
+      messages.map(({ seq, user, text }) => h2(
+        "div",
+        { key: seq },
+        h2("strong", null, t2(user ? "chatUser" : "chatAssistant")),
+        h2("div", { className: "dpm-favorite-content" + (user ? " dpm-prompt" : "") }, user ? text : h2(SavedMarkdown, { text }))
+      ))
+    );
   }
   function AutoSettings({ archive, sessions, rule, busy }) {
     const [draft, setDraft] = useState(null), [failed, setFailed] = useState(false);
@@ -3125,7 +3961,8 @@ function createArchive(React, ctx, t2, announce, deleteArchived) {
   }
   function ArchivePanel({ archive, sessions, state, onBusy, checkingProjects, projectError, retryProjects }) {
     const [query, setQuery] = useState(""), [group, setGroup] = useState(null);
-    const [order, setOrder] = useState("newest"), [selection, setSelection] = useState(/* @__PURE__ */ new Set());
+    const [expanded, setExpanded] = useState(null);
+    const [order, setOrder] = useState("newest"), [selection2, setSelection] = useState(/* @__PURE__ */ new Set());
     const [progress, setProgress] = useState(""), [result, setResult] = useState(null);
     const job = useRef2(null), selectAll = useRef2(null), searchInput = useRef2(null);
     useEffect(() => () => {
@@ -3137,7 +3974,7 @@ function createArchive(React, ctx, t2, announce, deleteArchived) {
     if (filter && !groups.has(filter)) groups.set(filter, group.label);
     const term = query.trim().toLowerCase();
     const visible = rows.filter((row) => (!filter || row.group === filter) && row.title.toLowerCase().includes(term)).sort((a, b) => Number(!a.updated) - Number(!b.updated) || (order === "newest" ? b.updated - a.updated : a.updated - b.updated) || a.id.localeCompare(b.id));
-    const selected = visible.filter((row) => selection.has(row.id));
+    const selected = visible.filter((row) => selection2.has(row.id));
     const busy = Boolean(progress);
     const rule = React.useSyncExternalStore(auto.subscribe, auto.getSnapshot);
     const unavailable = !archive || archive.state === "error";
@@ -3151,17 +3988,18 @@ function createArchive(React, ctx, t2, announce, deleteArchived) {
     }, [result]);
     useEffect(() => {
       if (selectAll.current) selectAll.current.indeterminate = selected.length > 0 && selected.length < visible.length;
-      if (selection.size !== selected.length) setSelection(new Set(selected.map((row) => row.id)));
-    }, [selection, selected.length, visible.length, disabled]);
+      if (selection2.size !== selected.length) setSelection(new Set(selected.map((row) => row.id)));
+    }, [selection2, selected.length, visible.length, disabled]);
     function changeFilters(search, projectId) {
+      setExpanded(null);
       setQuery(search);
       setGroup(projectId ? { id: projectId, label: groups.get(projectId) } : null);
       setSelection(/* @__PURE__ */ new Set());
       setResult(null);
     }
-    function toggle(id) {
-      const next = new Set(selection);
-      if (!next.delete(id)) next.add(id);
+    function toggle(id2) {
+      const next = new Set(selection2);
+      if (!next.delete(id2)) next.add(id2);
       setSelection(next);
     }
     async function mutate(targets, deleting = false) {
@@ -3236,7 +4074,7 @@ function createArchive(React, ctx, t2, announce, deleteArchived) {
           "select",
           { value: filter, disabled: busy, "aria-label": t2("favoriteProject"), onChange: (e2) => changeFilters(query, e2.target.value) },
           h2("option", { value: "" }, t2("favoriteAll")),
-          [...groups].sort((a, b) => a[1].localeCompare(b[1])).map(([id, label]) => h2("option", { key: id, value: id }, label))
+          [...groups].sort((a, b) => a[1].localeCompare(b[1])).map(([id2, label]) => h2("option", { key: id2, value: id2 }, label))
         ),
         h2(
           "select",
@@ -3292,16 +4130,22 @@ function createArchive(React, ctx, t2, announce, deleteArchived) {
           h2(
             "label",
             null,
-            h2("input", { type: "checkbox", checked: selection.has(row.id), disabled: selectionDisabled, onChange: () => toggle(row.id) }),
+            h2("input", { type: "checkbox", checked: selection2.has(row.id), disabled: selectionDisabled, onChange: () => toggle(row.id) }),
             h2("span", { title: row.id }, row.title, h2("small", null, row.label))
           ),
           row.updated ? h2("time", { dateTime: new Date(row.updated).toISOString(), title: t2("archiveUpdated") }, new Date(row.updated).toLocaleString()) : h2("span", null, "\u2014"),
           h2(
             "div",
             { className: "dpm-archive-buttons" },
+            button(
+              t2(expanded === row.id ? "hideChat" : "viewChat"),
+              () => setExpanded(expanded === row.id ? null : row.id),
+              { "aria-expanded": expanded === row.id, "aria-label": "".concat(t2(expanded === row.id ? "hideChat" : "viewChat"), ": ").concat(row.title) }
+            ),
             button(t2("archiveRestore"), () => mutate([row]), { disabled: disabled || !supported, "aria-label": "".concat(t2("archiveRestore"), ": ").concat(row.title) }),
             canDelete && button(t2("archiveDelete"), () => mutate([row], true), { className: "dpm-danger", "aria-label": "".concat(t2("archiveDelete"), ": ").concat(row.title) })
-          )
+          ),
+          expanded === row.id && h2(Chat, { id: row.id, title: row.title })
         )))
       ) : !busy && h2(
         "div",
@@ -3339,8 +4183,8 @@ function factory(require2) {
   Object.assign(en2, { removeTreeConfirm: "Remove the project settings and delete the selected workspace? Files and chat history will be kept." });
   Object.assign(zh, { manage: "\u9879\u76EE\u7BA1\u7406", openFolder: "\u6253\u5F00\u6587\u4EF6\u5939" });
   Object.assign(en2, { manage: "Project management", openFolder: "Open folder" });
-  Object.assign(zh, { setPrimaryButton: "\u8BBE\u4E3A\u4E3B\u8981\u76EE\u5F55", saveNote: "\u4FDD\u5B58\u540E\u5173\u8054\u5F53\u524D\u804A\u5929\uFF1B\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55\u4F18\u5148\u4E8E\u9879\u76EE\u4E3B\u8981\u76EE\u5F55\u3002" });
-  Object.assign(en2, { setPrimaryButton: "Set as primary", saveNote: "Saving associates this chat with the project. A session directory takes priority over the project primary." });
+  Object.assign(zh, { setPrimaryButton: "\u8BBE\u4E3A\u4E3B\u8981\u76EE\u5F55", saveNote: "\u4FDD\u5B58\u540E\u5173\u8054\u5F53\u524D\u804A\u5929\u3002\u5207\u6362\u4E3B\u8981\u76EE\u5F55\u4F1A\u6E05\u9664\u5F53\u524D\u804A\u5929\u7684\u4E13\u5C5E\u76EE\u5F55\uFF0C\u6539\u4E3A\u8DDF\u968F\u65B0\u4E3B\u8981\u76EE\u5F55\u3002" });
+  Object.assign(en2, { setPrimaryButton: "Set as primary", saveNote: "Saving links this chat to the project. Changing the primary directory clears this chat\u2019s override and follows the new primary." });
   Object.assign(en2, { discard: "Discard unsaved changes?", search: "Search projects", noResults: "No matching projects.", sort: "Sort projects", orderName: "Name", orderRecent: "Recently used", copy: "Copy primary path", copied: "Path copied", clipboardUnavailable: "Clipboard is unavailable.", undo: "Undo", removedFolder: "Folder removed", bound: "Project applied", syncWarning: "Sidebar sync needs attention", retrySync: "Retry sidebar sync" });
   Object.assign(zh, { discard: "\u653E\u5F03\u672A\u4FDD\u5B58\u7684\u4FEE\u6539\uFF1F", search: "\u641C\u7D22\u9879\u76EE", noResults: "\u6CA1\u6709\u5339\u914D\u7684\u9879\u76EE\u3002", sort: "\u9879\u76EE\u6392\u5E8F", orderName: "\u540D\u79F0", orderRecent: "\u6700\u8FD1\u4F7F\u7528", copy: "\u590D\u5236\u4E3B\u8981\u76EE\u5F55\u8DEF\u5F84", copied: "\u5DF2\u590D\u5236\u8DEF\u5F84", clipboardUnavailable: "\u526A\u8D34\u677F\u4E0D\u53EF\u7528\u3002", undo: "\u64A4\u9500", removedFolder: "\u5DF2\u79FB\u9664\u76EE\u5F55", bound: "\u5DF2\u5E94\u7528\u9879\u76EE", syncWarning: "\u4FA7\u8FB9\u680F\u540C\u6B65\u9700\u8981\u91CD\u8BD5", retrySync: "\u91CD\u8BD5\u4FA7\u8FB9\u680F\u540C\u6B65" });
   Object.assign(zh, { needSession: "\u8BF7\u5148\u6253\u5F00\u6216\u521B\u5EFA\u4E00\u4E2A\u804A\u5929\uFF0C\u518D\u6DFB\u52A0\u3001\u7F16\u8F91\u6216\u5207\u6362\u9879\u76EE\u3002" });
@@ -3377,9 +4221,10 @@ function factory(require2) {
     );
   }
   return {
-    inject: ["slots", "layout", "remote", "remote.directoryPicker", "sessions", "workspaces", "uiWorkspace", "locale", "contextMenus"],
+    inject: ["slots", "layout", "remote", "remote.directoryPicker", "remote.session", "sessions", "workspaces", "uiWorkspace", "locale", "contextMenus"],
     apply(ctx) {
-      ctx.effect(() => ctx.locale.register("dsh-workdock", { zh, en: en2 }));
+      ctx.effect(() => ctx.locale.register("dsh-workdock", { zh: { ...zh, ...moveZh }, en: { ...en2, ...moveEn } }));
+      ctx.inject?.(["modelDirectories"], (scope) => registerModelPicker(scope, React));
       const t2 = ctx.locale.bind("dsh-workdock");
       let notice = null, syncWarnings = [];
       const noticeListeners = /* @__PURE__ */ new Set();
@@ -3687,7 +4532,7 @@ function factory(require2) {
       function readWorkspaceIds(key) {
         try {
           const value = JSON.parse(localStorage.getItem(key) || "[]");
-          return Array.isArray(value) ? [...new Set(value.filter((id) => typeof id === "string" && id.length > 0 && id.length <= 500))] : [];
+          return Array.isArray(value) ? [...new Set(value.filter((id2) => typeof id2 === "string" && id2.length > 0 && id2.length <= 500))] : [];
         } catch {
           return [];
         }
@@ -3701,8 +4546,8 @@ function factory(require2) {
       }, getSnapshot: () => treePins };
       const workspaceIds = () => ctx.workspaces.list.getSnapshot().items.map((w) => w.workspaceId);
       function pinnedOrder(ids, pins) {
-        const valid = pins.filter((id) => ids.includes(id));
-        return [...valid, ...ids.filter((id) => !valid.includes(id))];
+        const valid = pins.filter((id2) => ids.includes(id2));
+        return [...valid, ...ids.filter((id2) => !valid.includes(id2))];
       }
       async function applyWorkspaceOrder(order) {
         if (typeof ctx.workspaces.insertBefore !== "function") throw new Error(t2("treeOrderUnavailable"));
@@ -3713,19 +4558,19 @@ function factory(require2) {
           await ctx.workspaces.insertBefore(order[i], current[i]);
         }
       }
-      async function setTreePin(id, pinned) {
+      async function setTreePin(id2, pinned) {
         if (treeOrderBusy || treeOrderDisposed) return;
         if (typeof ctx.workspaces.insertBefore !== "function") throw new Error(t2("treeOrderUnavailable"));
         const original = workspaceIds();
-        if (!original.includes(id)) throw new Error(t2("treeProjectUnavailable"));
-        const next = pinned ? [id, ...treePins.filter((value) => value !== id)] : treePins.filter((value) => value !== id);
+        if (!original.includes(id2)) throw new Error(t2("treeProjectUnavailable"));
+        const next = pinned ? [id2, ...treePins.filter((value) => value !== id2)] : treePins.filter((value) => value !== id2);
         const previousPins = localStorage.getItem(TREE_PINS_KEY), previousOrder = localStorage.getItem(TREE_ORDER_KEY);
         const baseline = treePins.length ? readWorkspaceIds(TREE_ORDER_KEY) : original;
         const desired = pinnedOrder(original, next);
         if (!pinned) {
-          desired.splice(desired.indexOf(id), 1);
-          const anchor = baseline.slice(baseline.indexOf(id) + 1).find((value) => desired.includes(value) && !next.includes(value));
-          desired.splice(anchor ? desired.indexOf(anchor) : desired.length, 0, id);
+          desired.splice(desired.indexOf(id2), 1);
+          const anchor = baseline.slice(baseline.indexOf(id2) + 1).find((value) => desired.includes(value) && !next.includes(value));
+          desired.splice(anchor ? desired.indexOf(anchor) : desired.length, 0, id2);
         }
         treeOrderBusy = true;
         try {
@@ -3874,8 +4719,11 @@ function factory(require2) {
         directoryRequest = { sessionId, trigger };
         publishDirectory();
       }
+      const moves = installMoves(ctx, React, t2, call, announce);
+      let moveEpoch = 0;
       async function call(sessionId, args) {
-        const directoryRead = sessionId && ["list", "get_session_directory", "set_session_directory"].includes(args.action);
+        const epoch = moveEpoch;
+        const directoryRead = sessionId && (["list", "get_session_directory", "set_session_directory"].includes(args.action) || args.moveFrom !== void 0);
         const directoryEpoch = directoryRead ? (directoryEpochs.get(sessionId) || 0) + 1 : 0;
         if (directoryRead) directoryEpochs.set(sessionId, directoryEpoch);
         const base = new URL(document.baseURI);
@@ -3891,6 +4739,8 @@ function factory(require2) {
         const result = await response.json();
         if (!response.ok || !result.ok) throw new Error(result.error || t2("conflict"));
         const value = result.value;
+        if (["save", "bind", "remove"].includes(args.action)) moveEpoch++;
+        if (args.action !== "list" || epoch === moveEpoch) moves.update(args, value, sessionId);
         if (sessionId && value.sessionDirectory && (directoryEpochs.get(sessionId) === directoryEpoch || args.action === "set_session_directory")) {
           if (args.action === "set_session_directory") directoryEpochs.set(sessionId, (directoryEpochs.get(sessionId) || 0) + 1);
           directoryCache.set(sessionId, value.sessionDirectory);
@@ -3948,8 +4798,8 @@ function factory(require2) {
         favorites = [value, ...favorites.filter((item) => item.id !== value.id)];
         publishFavorites();
       }
-      function forgetFavorite(id) {
-        favorites = favorites.filter((item) => item.id !== id);
+      function forgetFavorite(id2) {
+        favorites = favorites.filter((item) => item.id !== id2);
         publishFavorites();
       }
       function Star({ filled }) {
@@ -4195,7 +5045,7 @@ function factory(require2) {
             setFilter(e2.target.value);
             setSelected(null);
             setDraft(null);
-          } }, h2("option", { value: "*" }, t2("favoriteAll")), h2("option", { value: "" }, t2("favoriteUnassigned")), [...known].map(([id, title]) => h2("option", { key: id, value: id }, title))), button(t2("reload"), () => {
+          } }, h2("option", { value: "*" }, t2("favoriteAll")), h2("option", { value: "" }, t2("favoriteUnassigned")), [...known].map(([id2, title]) => h2("option", { key: id2, value: id2 }, title))), button(t2("reload"), () => {
             if (dirty && !window.confirm(t2("favoriteDiscard"))) return;
             setSelected(null);
             setDraft(null);
@@ -4614,7 +5464,7 @@ function factory(require2) {
         publishTree(null);
         ctx.layout.selectPanel(PAGE_ID);
       }
-      const { useArchive, ArchivePanel } = createArchive(React, ctx, t2, announce, (sessionIds) => call(void 0, { action: "delete_archived_sessions", sessionIds }));
+      const { useArchive, ArchivePanel } = createArchive(React, ctx, t2, announce, (sessionIds) => call(void 0, { action: "delete_archived_sessions", sessionIds }), SavedMarkdown);
       function ProjectPage() {
         return h2(Manager, { page: true, archive: useArchive(), initialOpen: true, hiddenLauncher: true });
       }
@@ -4674,14 +5524,14 @@ function factory(require2) {
           window.addEventListener("beforeunload", unload);
           return () => window.removeEventListener("beforeunload", unload);
         }, [dirty]);
-        async function refresh(id = sessionId) {
+        async function refresh(id2 = sessionId) {
           const token = ++generation.current;
           setLoading(true);
           try {
-            const value = await call(id, { action: "list" });
-            if (token === generation.current && id === currentId.current) setState(value);
+            const value = await call(id2, { action: "list" });
+            if (token === generation.current && id2 === currentId.current) setState(value);
           } finally {
-            if (token === generation.current && id === currentId.current) setLoading(false);
+            if (token === generation.current && id2 === currentId.current) setLoading(false);
           }
         }
         useEffect(() => {
@@ -4845,11 +5695,12 @@ function factory(require2) {
             return { ...d, folders, primary: item.wasPrimary && !d.primary ? item.folder : d.primary };
           });
         }
-        const needsDirectoryPolicy = Boolean(state.sessionDirectory?.path && draft && draft.id !== state.activeProjectId);
+        const primaryChanged = state.projects.some((p) => p.id === draft?.id && p.primary !== draft.primary);
+        const needsDirectoryPolicy = Boolean(!primaryChanged && state.sessionDirectory?.path && draft && draft.id !== state.activeProjectId);
         const valid = Boolean(sessionId && draft?.title.trim() && draft.primary && draft.folders.includes(draft.primary) && (!needsDirectoryPolicy || directoryPolicy));
         async function save() {
           if (!valid || lock.current) return;
-          if (await action({ action: "save", ...draft, ...needsDirectoryPolicy ? { directoryPolicy, directoryRevision: state.sessionDirectory.revision } : {} })) close(true);
+          if (await action({ action: "save", ...draft, ...needsDirectoryPolicy ? { directoryPolicy } : {}, ...(primaryChanged || needsDirectoryPolicy) && state.sessionDirectory ? { directoryRevision: state.sessionDirectory.revision } : {} })) close(true);
         }
         async function newChat(p) {
           if (lock.current) return;
@@ -5338,9 +6189,9 @@ function factory(require2) {
         order: 150,
         observe: () => [ctx.locale, treePinSource],
         resolve: ({ workspaceId }) => {
-          const item = (id, key, action) => ({
-            id,
-            label: t2(id),
+          const item = (id2, key, action) => ({
+            id: id2,
+            label: t2(id2),
             icon: { key },
             run: () => action().catch((error) => ctx.contextMenus.notify(error.message))
           });
@@ -5356,7 +6207,10 @@ function factory(require2) {
         target: "session",
         order: 250,
         observe: () => [ctx.locale],
-        resolve: ({ sessionId }) => [{ id: "set-working-directory", label: t2("setSessionDirectory"), separatorBefore: true, run: () => openSessionDirectory(sessionId) }]
+        resolve: ({ sessionId, displayTitle }) => [
+          { id: "set-working-directory", label: t2("setSessionDirectory"), separatorBefore: true, run: () => openSessionDirectory(sessionId) },
+          { id: "move-to-project", label: t2("moveProject"), run: () => moves.open({ sessionId, displayTitle }) }
+        ]
       }));
       const deletingSessions = /* @__PURE__ */ new Set();
       if (ctx.contextMenus) ctx.effect(() => ctx.contextMenus.register({
@@ -5375,9 +6229,12 @@ function factory(require2) {
             if (deletingSessions.has(sessionId) || !confirmSessionDeletion(t2, [title], "sessionMenuDeleteOne")) return;
             deletingSessions.add(sessionId);
             try {
+              const current = () => Object.values(ctx.sessions.list.getSnapshot().byId).find((s) => s.retainedBy?.mainView > 0)?.id;
+              const wasCurrent = current() === sessionId;
               const result = await call(void 0, { action: "delete_session", sessionIds: [sessionId] });
               if (!result.deletedSessionIds.includes(sessionId)) throw Error(result.failures[0]?.message || t2("conflict"));
               announce(t2("archiveDeleted").replace("{count}", 1));
+              if (wasCurrent && (current() ?? sessionId) === sessionId) ctx.uiWorkspace.startSession();
             } catch (error) {
               announce(error.message || t2("conflict"), true);
             } finally {

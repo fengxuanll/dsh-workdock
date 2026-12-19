@@ -27403,12 +27403,21 @@ var ProjectManager = class {
         await this.commit(state, session, applyDirectory);
         return { sessionDirectory: await this.readableDirectory(session) };
       }
-      const bindDirectoryPolicy = (projectId) => {
+      const moving = args.moveFrom !== void 0 && ["save", "bind"].includes(args.action);
+      if (moving && (!id || args.moveFrom !== (this.projectFor(session, state)?.id ?? null) || args.directoryPolicy !== "follow" || args.directoryRevision !== (state.sessionDirectories?.[id]?.revision ?? 0) || args.action === "save" && args.id)) {
+        throw new Error("\u4F1A\u8BDD\u9879\u76EE\u6216\u76EE\u5F55\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u76EE\u6807\u9879\u76EE");
+      }
+      const bindDirectoryPolicy = (projectId, primaryChanged = false) => {
+        if (moving) {
+          state.movedSessions = { ...state.movedSessions, [id]: true };
+          state.sessionDirectories = { ...state.sessionDirectories, [id]: { path: null, revision: args.directoryRevision + 1 } };
+          return;
+        }
         if (args.directoryRevision !== void 0 && args.directoryRevision !== (state.sessionDirectories?.[id]?.revision ?? 0)) throw new Error("\u4F1A\u8BDD\u76EE\u5F55\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5");
-        if (this.projectFor(session, state)?.id === projectId || state.sessionDirectories?.[id]?.path == null) return;
+        if (state.sessionDirectories?.[id]?.path == null || !primaryChanged && this.projectFor(session, state)?.id === projectId) return;
         if (args.directoryRevision !== state.sessionDirectories[id].revision) throw new Error("\u4F1A\u8BDD\u76EE\u5F55\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5");
-        if (!["keep", "follow"].includes(args.directoryPolicy)) throw new Error("\u5207\u6362\u9879\u76EE\u65F6\u5FC5\u987B\u660E\u786E directoryPolicy: keep \u6216 follow");
-        if (args.directoryPolicy === "follow") state.sessionDirectories[id] = { path: null, revision: state.sessionDirectories[id].revision + 1 };
+        if (!primaryChanged && !["keep", "follow"].includes(args.directoryPolicy)) throw new Error("\u5207\u6362\u9879\u76EE\u65F6\u5FC5\u987B\u660E\u786E directoryPolicy: keep \u6216 follow");
+        if (primaryChanged || args.directoryPolicy === "follow") state.sessionDirectories[id] = { path: null, revision: state.sessionDirectories[id].revision + 1 };
       };
       const get = () => {
         const project3 = state.projects.find((p) => p.id === args.id);
@@ -27446,7 +27455,7 @@ var ProjectManager = class {
           revision: (previous?.revision ?? 0) + 1
         };
         if (previous && args.revision !== previous.revision) throw new Error("\u9879\u76EE\u5DF2\u5728\u5176\u4ED6\u7A97\u53E3\u66F4\u65B0\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5");
-        bindDirectoryPolicy(project3.id);
+        bindDirectoryPolicy(project3.id, previous !== null && previous.primary !== primary);
         state.projects = previous ? state.projects.map((p) => p.id === project3.id ? project3 : p) : [...state.projects, project3];
         state.bindings[session.header.id ?? session.id] = project3.id;
         await this.commit(state, session, applyDirectory);
@@ -27454,11 +27463,15 @@ var ProjectManager = class {
       }
       const project2 = get();
       if (args.action === "bind") {
+        if (moving && args.revision !== project2.revision) throw new Error("\u76EE\u6807\u9879\u76EE\u5DF2\u66F4\u65B0\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9");
         bindDirectoryPolicy(project2.id);
         await this.canonical(project2.primary);
         state.bindings[session.header.id ?? session.id] = project2.id;
         project2.lastUsedAt = Date.now();
       } else if (args.action === "remove") {
+        if (state.movedSessions) {
+          for (const key of Object.keys(state.movedSessions)) if (state.bindings[key] === project2.id) delete state.movedSessions[key];
+        }
         state.projects = state.projects.filter((p) => p.id !== project2.id);
         state.bindings = Object.fromEntries(Object.entries(state.bindings).filter(([, id2]) => id2 !== project2.id));
         if (state.colors) delete state.colors[`project:${project2.id}`];
@@ -27466,7 +27479,7 @@ var ProjectManager = class {
       else if (args.action === "pin") project2.pinned = !project2.pinned;
       else throw new Error("\u672A\u77E5\u64CD\u4F5C");
       await this.commit(state, session, ["bind", "remove"].includes(args.action) ? applyDirectory : void 0);
-      return { project: project2, removed: args.action === "remove" };
+      return { project: project2, removed: args.action === "remove", ...moving ? { sessionDirectory: await this.readableDirectory(session) } : {} };
     });
   }
 };
@@ -27637,8 +27650,31 @@ async function deleteTranscript(store, id, assertClosed) {
     await lease.release();
   }
 }
-function deleteSessions(ctx, store, ids, forgetWorkdockSession, { archivedOnly }) {
+async function closeIdleSession(ctx, id) {
+  const agent = ctx.agents.get(id);
+  if (!agent) return;
+  if (agent.status === "running") throw new Error("\u4F1A\u8BDD\u6B63\u5728\u6267\u884C\u4EFB\u52A1\uFF0C\u8BF7\u505C\u6B62\u4EFB\u52A1\u6216\u7B49\u5F85\u5B8C\u6210\u540E\u91CD\u8BD5");
+  if (agent.status !== "idle" || agent.phase?.kind !== "idle") throw new Error("\u4F1A\u8BDD\u6682\u65F6\u65E0\u6CD5\u5173\u95ED\uFF0C\u8BF7\u7B49\u5F85\u4F1A\u8BDD\u5C31\u7EEA\u540E\u91CD\u8BD5");
+  if (agent.inbox?.nextTurn?.length !== 0 || agent.inbox?.nextStep?.length !== 0)
+    throw new Error("\u4F1A\u8BDD\u6709\u5F85\u5904\u7406\u7684\u6D88\u606F\uFF0C\u8BF7\u6E05\u7A7A\u961F\u5217\u6216\u7B49\u5F85\u5904\u7406\u5B8C\u6BD5\u540E\u91CD\u8BD5");
+  const effects = ctx.get?.("sessionController")?.agents?.ctx?.fiber?._disposables;
+  const matches = [...effects ?? []].filter((fn) => fn[Symbol.for("cordis.effect")]?.label === `agentLoop.lifecycle(${id})`);
+  if (agent.session.header.id !== id || agent.session.header.origin === "subagent" || matches.length !== 1) {
+    throw new Error("\u65E0\u6CD5\u5B89\u5168\u5173\u95ED\u6B64\u4F1A\u8BDD\uFF0C\u8BF7\u5173\u95ED\u540E\u91CD\u8BD5");
+  }
+  await matches[0]();
+}
+async function deleteSessions(ctx, store, ids, forgetWorkdockSession, { archivedOnly }) {
   const registry2 = ctx.workspaceRegistry;
+  const closeErrors = /* @__PURE__ */ new Map();
+  for (const id of new Set(ids)) {
+    if (archivedOnly && !registry2.requireState().archivedSessionIds.includes(id)) continue;
+    try {
+      await closeIdleSession(ctx, id);
+    } catch (error62) {
+      closeErrors.set(id, error62);
+    }
+  }
   return registry2.enqueueOperation(async () => {
     const deletedSessionIds = [], skippedSessionIds = [], failures = [];
     for (const sessionId of new Set(ids)) {
@@ -27648,10 +27684,11 @@ function deleteSessions(ctx, store, ids, forgetWorkdockSession, { archivedOnly }
       }
       const assertClosed = () => {
         if (ctx.agents.get(sessionId) || ctx.get?.("sessions")?.get(sessionId)) {
-          throw new Error("\u4F1A\u8BDD\u4ECD\u5728\u6253\u5F00\u6216\u8FD0\u884C\uFF0C\u8BF7\u5173\u95ED\u540E\u91CD\u8BD5");
+          throw new Error("\u4F1A\u8BDD\u5199\u5165\u5C1A\u672A\u91CA\u653E\u6216\u5DF2\u88AB\u91CD\u65B0\u6253\u5F00\uFF0C\u672C\u6B21\u672A\u5220\u9664\uFF0C\u8BF7\u91CD\u8BD5");
         }
       };
       try {
+        if (closeErrors.has(sessionId)) throw closeErrors.get(sessionId);
         assertClosed();
         await deleteTranscript(store, sessionId, assertClosed);
         const spill = ctx.get?.("spillStore");
@@ -27688,7 +27725,7 @@ var inject = ["storageDomain", "commands", "tools", "systemPrompt", "workspaceRe
 var project = external_exports.object({ id: external_exports.string(), title: external_exports.string(), folders: external_exports.array(external_exports.string()).min(1), primary: external_exports.string(), sessionRoots: external_exports.array(external_exports.string()), pinned: external_exports.boolean(), revision: external_exports.number(), lastUsedAt: external_exports.number().nonnegative().optional() });
 var labelColor = external_exports.union([external_exports.enum(LABEL_COLORS), external_exports.string().length(7).regex(HEX_COLOR)]);
 var spec = defineDomain({ name: "dsh_project_manager", version: 1, tables: {}, global: {
-  schema: external_exports.object({ favorites: external_exports.array(favoriteSchema).optional(), projects: external_exports.array(project), bindings: external_exports.record(external_exports.string(), external_exports.string()), colors: external_exports.record(external_exports.string(), labelColor).optional(), sessionDirectories: external_exports.record(external_exports.string(), external_exports.object({ path: external_exports.string().nullable(), revision: external_exports.number().int().nonnegative() })).optional() }),
+  schema: external_exports.object({ movedSessions: external_exports.record(external_exports.string(), external_exports.boolean()).optional(), favorites: external_exports.array(favoriteSchema).optional(), projects: external_exports.array(project), bindings: external_exports.record(external_exports.string(), external_exports.string()), colors: external_exports.record(external_exports.string(), labelColor).optional(), sessionDirectories: external_exports.record(external_exports.string(), external_exports.object({ path: external_exports.string().nullable(), revision: external_exports.number().int().nonnegative() })).optional() }),
   initial: { projects: [], bindings: {} }
 } });
 async function apply(ctx) {
@@ -27795,6 +27832,7 @@ async function apply(ctx) {
       path: external_exports.string().max(32768).nullable().optional(),
       directoryRevision: external_exports.number().int().nonnegative().optional(),
       directoryPolicy: external_exports.enum(["keep", "follow"]).optional(),
+      moveFrom: external_exports.string().max(500).nullable().optional(),
       target: external_exports.enum(["project", "workspace", "session"]).optional(),
       color: labelColor.nullable().optional(),
       id: external_exports.string().max(500).optional(),
@@ -27838,7 +27876,7 @@ async function apply(ctx) {
           if (!backend) return json2(501, { ok: false, error: deleteUnavailable });
           const value2 = await deleteSessions(ctx, backend, sessionIds, (id) => manager.run(async () => {
             const snapshot2 = manager.snapshot();
-            const entries = [[snapshot2.bindings, id], [snapshot2.sessionDirectories, id], [snapshot2.colors, `session:${id}`]];
+            const entries = [[snapshot2.bindings, id], [snapshot2.movedSessions, id], [snapshot2.sessionDirectories, id], [snapshot2.colors, `session:${id}`]];
             const present = entries.filter(([record2, key]) => record2 && Object.hasOwn(record2, key));
             if (!present.length) return;
             for (const [record2, key] of present) delete record2[key];
@@ -27884,7 +27922,7 @@ async function apply(ctx) {
   });
   ctx.tools.register(defineTool({
     name: "project_manager",
-    description: "List, save, bind, pin or remove projects; get_session_directory or set_session_directory manages this session working directory. Set path=null to explicitly follow project primary, otherwise use a canonical absolute existing directory. Set requires directoryRevision from get/list. Switching projects with a session override requires explicit user choice directoryPolicy keep/follow and matching directoryRevision; editing the same project preserves it. Directory selection grants no extra permissions. Only change configuration with normal user authorization. Removing a project never deletes files or session overrides.",
+    description: "List, save, bind, pin or remove projects; get_session_directory or set_session_directory manages this session working directory. Set path=null to explicitly follow project primary, otherwise use a canonical absolute existing directory. Set requires directoryRevision from get/list. Changing an existing primary clears this session override and follows the new primary; supply matching directoryRevision when overridden. Otherwise switching projects with an override requires explicit user choice directoryPolicy keep/follow and matching directoryRevision. Directory selection grants no extra permissions. Only change configuration with normal user authorization. Removing a project never deletes files or session overrides.",
     parameters: {
       action: { type: "string", required: true, enum: ["list", "save", "bind", "remove", "pin", "get_session_directory", "set_session_directory"] },
       id: { type: "string" },

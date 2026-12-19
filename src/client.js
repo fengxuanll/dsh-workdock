@@ -1,4 +1,6 @@
 import { compiler } from 'markdown-to-jsx';
+import { installMoves, moveZh, moveEn } from './session-move.js';
+import { registerModelPicker } from './model-picker.js';
 import { archiveEn, archiveZh, confirmSessionDeletion, createArchive } from './archive.js';
 
 export default function factory(require) {
@@ -110,8 +112,8 @@ export default function factory(require) {
     Object.assign(en,{removeTreeConfirm:'Remove the project settings and delete the selected workspace? Files and chat history will be kept.'});
     Object.assign(zh,{manage:'项目管理',openFolder:'打开文件夹'});
     Object.assign(en,{manage:'Project management',openFolder:'Open folder'});
-    Object.assign(zh,{setPrimaryButton:'设为主要目录',saveNote:'保存后关联当前聊天；会话专属目录优先于项目主要目录。'});
-    Object.assign(en,{setPrimaryButton:'Set as primary',saveNote:'Saving associates this chat with the project. A session directory takes priority over the project primary.'});
+    Object.assign(zh,{setPrimaryButton:'设为主要目录',saveNote:'保存后关联当前聊天。切换主要目录会清除当前聊天的专属目录，改为跟随新主要目录。'});
+    Object.assign(en,{setPrimaryButton:'Set as primary',saveNote:'Saving links this chat to the project. Changing the primary directory clears this chat’s override and follows the new primary.'});
     Object.assign(en,{discard:'Discard unsaved changes?',search:'Search projects',noResults:'No matching projects.',sort:'Sort projects',orderName:'Name',orderRecent:'Recently used',copy:'Copy primary path',copied:'Path copied',clipboardUnavailable:'Clipboard is unavailable.',undo:'Undo',removedFolder:'Folder removed',bound:'Project applied',syncWarning:'Sidebar sync needs attention',retrySync:'Retry sidebar sync'});
     Object.assign(zh,{discard:'放弃未保存的修改？',search:'搜索项目',noResults:'没有匹配的项目。',sort:'项目排序',orderName:'名称',orderRecent:'最近使用',copy:'复制主要目录路径',copied:'已复制路径',clipboardUnavailable:'剪贴板不可用。',undo:'撤销',removedFolder:'已移除目录',bound:'已应用项目',syncWarning:'侧边栏同步需要重试',retrySync:'重试侧边栏同步'});
     Object.assign(zh,{needSession:'请先打开或创建一个聊天，再添加、编辑或切换项目。'});
@@ -145,9 +147,10 @@ export default function factory(require) {
         add&&h('path',{d:'M18 15v7m-3.5-3.5h7'}));
     }
     return {
-      inject: ['slots', 'layout', 'remote', 'remote.directoryPicker', 'sessions', 'workspaces', 'uiWorkspace', 'locale', 'contextMenus'],
+      inject: ['slots', 'layout', 'remote', 'remote.directoryPicker', 'remote.session', 'sessions', 'workspaces', 'uiWorkspace', 'locale', 'contextMenus'],
       apply(ctx) {
-        ctx.effect(() => ctx.locale.register('dsh-workdock', { zh, en }));
+        ctx.effect(() => ctx.locale.register('dsh-workdock', { zh:{...zh,...moveZh}, en:{...en,...moveEn} }));
+        ctx.inject?.(['modelDirectories'], scope => registerModelPicker(scope, React));
         const t = ctx.locale.bind('dsh-workdock');
         let notice = null, syncWarnings = [];
         const noticeListeners = new Set();
@@ -469,8 +472,11 @@ export default function factory(require) {
           if(!(sessions[sessionId]?.retainedBy?.mainView>0))ctx.uiWorkspace.openSession(sessionId);
           directoryRequest={sessionId,trigger};publishDirectory();
         }
+        const moves=installMoves(ctx,React,t,call,announce);
+        let moveEpoch=0;
         async function call(sessionId, args) {
-          const directoryRead=sessionId&&['list','get_session_directory','set_session_directory'].includes(args.action);
+          const epoch=moveEpoch;
+          const directoryRead=sessionId&&(['list','get_session_directory','set_session_directory'].includes(args.action)||args.moveFrom!==undefined);
           const directoryEpoch=directoryRead?(directoryEpochs.get(sessionId)||0)+1:0;
           if(directoryRead)directoryEpochs.set(sessionId,directoryEpoch);
           // Resolve relative to the page so Desktop's dsh-app protocol forwarding
@@ -484,6 +490,8 @@ export default function factory(require) {
           const result=await response.json();
           if(!response.ok||!result.ok)throw new Error(result.error||t('conflict'));
           const value=result.value;
+          if(['save','bind','remove'].includes(args.action))moveEpoch++;
+          if(args.action!=='list'||epoch===moveEpoch)moves.update(args,value,sessionId);
           if(sessionId&&value.sessionDirectory&&(directoryEpochs.get(sessionId)===directoryEpoch||args.action==='set_session_directory')){
             if(args.action==='set_session_directory')directoryEpochs.set(sessionId,(directoryEpochs.get(sessionId)||0)+1);
             directoryCache.set(sessionId,value.sessionDirectory);publishDirectory();
@@ -816,7 +824,7 @@ export default function factory(require) {
         }
         // owned by Harness, rather than being covered by a fullscreen overlay.
         function openProjects(){publishTree(null);ctx.layout.selectPanel(PAGE_ID);}
-        const {useArchive,ArchivePanel}=createArchive(React,ctx,t,announce,sessionIds=>call(undefined,{action:'delete_archived_sessions',sessionIds}));
+        const {useArchive,ArchivePanel}=createArchive(React,ctx,t,announce,sessionIds=>call(undefined,{action:'delete_archived_sessions',sessionIds}),SavedMarkdown);
         function ProjectPage(){return h(Manager,{page:true,archive:useArchive(),initialOpen:true,hiddenLauncher:true});}
         function Manager({ sessionId: providedId, dock = false, page = false, archive, initialProject = null, initialOpen = false, hiddenLauncher = false, workspaceId, onClose }) {
           const [tab,setTab]=useState('projects');const favoriteGuard=useRef(null);
@@ -944,9 +952,10 @@ export default function factory(require) {
               return {...d,folders,primary:item.wasPrimary&&!d.primary?item.folder:d.primary};
             });
           }
-          const needsDirectoryPolicy=Boolean(state.sessionDirectory?.path&&draft&&draft.id!==state.activeProjectId);
+          const primaryChanged=state.projects.some(p=>p.id===draft?.id&&p.primary!==draft.primary);
+          const needsDirectoryPolicy=Boolean(!primaryChanged&&state.sessionDirectory?.path&&draft&&draft.id!==state.activeProjectId);
           const valid=Boolean(sessionId&&draft?.title.trim()&&draft.primary&&draft.folders.includes(draft.primary)&&(!needsDirectoryPolicy||directoryPolicy));
-          async function save(){if(!valid||lock.current)return;if(await action({action:'save',...draft,...(needsDirectoryPolicy?{directoryPolicy,directoryRevision:state.sessionDirectory.revision}:{})}))close(true);}
+          async function save(){if(!valid||lock.current)return;if(await action({action:'save',...draft,...(needsDirectoryPolicy?{directoryPolicy}:{}),...((primaryChanged||needsDirectoryPolicy)&&state.sessionDirectory?{directoryRevision:state.sessionDirectory.revision}:{})}))close(true);}
           async function newChat(p){
             if(lock.current)return;lock.current=true;setBusy(true);setError('');
             try {await call(undefined,{action:'touch',id:p.id});const workspace=await ctx.workspaces.create({path:p.primary});await openNewSession(workspace.workspaceId,()=>close(true));}
@@ -1226,7 +1235,8 @@ export default function factory(require) {
         // Official additive menu contribution: keep rename, fork and archive intact.
         if(ctx.contextMenus)ctx.effect(()=>ctx.contextMenus.register({
           id:'dsh-workdock.set-working-directory',target:'session',order:250,observe:()=>[ctx.locale],
-          resolve:({sessionId})=>[{id:'set-working-directory',label:t('setSessionDirectory'),separatorBefore:true,run:()=>openSessionDirectory(sessionId)}],
+          resolve:({sessionId,displayTitle})=>[{id:'set-working-directory',label:t('setSessionDirectory'),separatorBefore:true,run:()=>openSessionDirectory(sessionId)},
+            {id:'move-to-project',label:t('moveProject'),run:()=>moves.open({sessionId,displayTitle})}],
         }));
         const deletingSessions = new Set();
         if(ctx.contextMenus)ctx.effect(()=>ctx.contextMenus.register({
@@ -1236,11 +1246,15 @@ export default function factory(require) {
             async run(){
               const title = displayTitle || ctx.sessions.list.getSnapshot().byId[sessionId]?.displayTitle || sessionId;
               if(deletingSessions.has(sessionId) || !confirmSessionDeletion(t,[title],'sessionMenuDeleteOne'))return;
-              deletingSessions.add(sessionId);
-              try {
-                const result = await call(undefined,{action:'delete_session',sessionIds:[sessionId]});
-                if(!result.deletedSessionIds.includes(sessionId))throw Error(result.failures[0]?.message || t('conflict'));
-                announce(t('archiveDeleted').replace('{count}',1));
+               deletingSessions.add(sessionId);
+               try {
+                 const current = () => Object.values(ctx.sessions.list.getSnapshot().byId).find(s=>s.retainedBy?.mainView>0)?.id;
+                 const wasCurrent = current() === sessionId;
+                 const result = await call(undefined,{action:'delete_session',sessionIds:[sessionId]});
+                 if(!result.deletedSessionIds.includes(sessionId))throw Error(result.failures[0]?.message || t('conflict'));
+                 announce(t('archiveDeleted').replace('{count}',1));
+                 // The removal notification may already have cleared the selection.
+                 if(wasCurrent && (current() ?? sessionId) === sessionId)ctx.uiWorkspace.startSession();
               } catch(error) {
                 announce(error.message || t('conflict'),true);
               } finally {
