@@ -27826,7 +27826,7 @@ async function apply(ctx) {
   const apiSchema = external_exports.object({
     sessionId: external_exports.string().min(1).max(500).optional(),
     args: external_exports.object({
-      action: external_exports.enum(["list", "save", "bind", "remove", "pin", "open_folder", "check_directories", "touch", "set_color", "get_session_directory", "set_session_directory", "delete_archived_sessions", "delete_session", ...favoriteActions]),
+      action: external_exports.enum(["list", "save", "bind", "remove", "pin", "open_folder", "check_directories", "touch", "set_color", "get_session_directory", "set_session_directory", "move_destinations", "delete_archived_sessions", "delete_session", ...favoriteActions]),
       ...favoriteInput,
       sessionIds: external_exports.array(external_exports.string().min(1).max(500)).min(1).optional(),
       path: external_exports.string().max(32768).nullable().optional(),
@@ -27889,7 +27889,12 @@ async function apply(ctx) {
           if (payload.args.action === "favorite_save" && (!payload.sessionId || !agent || (agent.session.header.id ?? agent.session.id) !== payload.sessionId)) return json2(409, { ok: false, error: "\u5F53\u524D\u804A\u5929\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u6253\u5F00\u804A\u5929\u540E\u91CD\u8BD5" });
           return json2(200, { ok: true, value: await operateFavorite(manager, payload.args, agent?.session) });
         }
-        if (payload.sessionId && (!agent || (agent.session.header.id ?? agent.session.id) !== payload.sessionId) || !agent && ["save", "bind", "get_session_directory", "set_session_directory"].includes(payload.args.action)) return json2(409, { ok: false, error: "\u5F53\u524D\u804A\u5929\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u6253\u5F00\u804A\u5929\u540E\u91CD\u8BD5" });
+        if (payload.sessionId && (!agent || (agent.session.header.id ?? agent.session.id) !== payload.sessionId) || !agent && ["save", "bind", "get_session_directory", "set_session_directory", "move_destinations"].includes(payload.args.action)) return json2(409, { ok: false, error: "\u5F53\u524D\u804A\u5929\u5C1A\u672A\u5C31\u7EEA\uFF0C\u8BF7\u6253\u5F00\u804A\u5929\u540E\u91CD\u8BD5" });
+        if (payload.args.action === "move_destinations") {
+          await initialize(agent);
+          const state = manager.snapshot(), sessionDirectory = manager.directoryFor(agent.session, state);
+          return json2(200, { ok: true, value: { projects: state.projects, activeProjectId: sessionDirectory.projectId, sessionDirectory } });
+        }
         const mutation = ["save", "bind", "remove", "set_session_directory"].includes(payload.args.action);
         let value;
         if (mutation && agent) {

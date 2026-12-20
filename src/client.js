@@ -472,9 +472,9 @@ export default function factory(require) {
           if(!(sessions[sessionId]?.retainedBy?.mainView>0))ctx.uiWorkspace.openSession(sessionId);
           directoryRequest={sessionId,trigger};publishDirectory();
         }
-        const moves=installMoves(ctx,React,t,call,announce);
+        const moves=installMoves(ctx,t,call,announce);
         let moveEpoch=0;
-        async function call(sessionId, args) {
+        async function call(sessionId, args, signal) {
           const epoch=moveEpoch;
           const directoryRead=sessionId&&(['list','get_session_directory','set_session_directory'].includes(args.action)||args.moveFrom!==undefined);
           const directoryEpoch=directoryRead?(directoryEpochs.get(sessionId)||0)+1:0;
@@ -485,11 +485,13 @@ export default function factory(require) {
           if(!base.pathname.endsWith('/'))base.pathname+='/';
           const response=await fetch(new URL('api/dsh-workdock',base),{
             method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},
-            body:JSON.stringify({sessionId,args}),
+            body:JSON.stringify({sessionId,args}),signal,
           });
           const result=await response.json();
+          signal?.throwIfAborted();
           if(!response.ok||!result.ok)throw new Error(result.error||t('conflict'));
           const value=result.value;
+          if(args.action==='move_destinations')return value;
           if(['save','bind','remove'].includes(args.action))moveEpoch++;
           if(args.action!=='list'||epoch===moveEpoch)moves.update(args,value,sessionId);
           if(sessionId&&value.sessionDirectory&&(directoryEpochs.get(sessionId)===directoryEpoch||args.action==='set_session_directory')){
@@ -1235,8 +1237,10 @@ export default function factory(require) {
         // Official additive menu contribution: keep rename, fork and archive intact.
         if(ctx.contextMenus)ctx.effect(()=>ctx.contextMenus.register({
           id:'dsh-workdock.set-working-directory',target:'session',order:250,observe:()=>[ctx.locale],
-          resolve:({sessionId,displayTitle})=>[{id:'set-working-directory',label:t('setSessionDirectory'),separatorBefore:true,run:()=>openSessionDirectory(sessionId)},
-            {id:'move-to-project',label:t('moveProject'),run:()=>moves.open({sessionId,displayTitle})}],
+          resolve:({sessionId})=>[{id:'set-working-directory',label:t('setSessionDirectory'),separatorBefore:true,run:()=>openSessionDirectory(sessionId)}],
+        }));
+        if(ctx.contextMenus)ctx.effect(()=>ctx.contextMenus.register({
+          id:'dsh-workdock.move-to-project',target:'session',order:251,observe:moves.observe,resolve:moves.resolve,
         }));
         const deletingSessions = new Set();
         if(ctx.contextMenus)ctx.effect(()=>ctx.contextMenus.register({

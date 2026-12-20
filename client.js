@@ -2758,8 +2758,8 @@ function hr(e2 = "", r = {}) {
 var Wo = hr;
 
 // src/session-move.js
-var moveZh = { moveProject: "\u79FB\u52A8\u5230\u9879\u76EE", moveHint: "\u4FDD\u7559\u804A\u5929\u8BB0\u5F55\uFF0C\u5E76\u6539\u7528\u76EE\u6807\u9879\u76EE\u7684\u4E3B\u8981\u76EE\u5F55\u3002\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55\u5C06\u88AB\u6E05\u9664\uFF0C\u5DF2\u542F\u52A8\u7684\u8FDB\u7A0B\u4E0D\u53D7\u5F71\u54CD\u3002", moveNative: "\u540C\u65F6\u5C06\u6B64\u5DE5\u4F5C\u533A\u6DFB\u52A0\u5230 Workdock\u3002", moveDone: "\u4F1A\u8BDD\u5DF2\u79FB\u52A8", moveUnsupported: "\u5F53\u524D\u7248\u672C\u65E0\u6CD5\u540C\u6B65\u4FA7\u680F\u5206\u7EC4", moveBatch: "\u6B64\u5206\u7EC4\u5305\u542B\u8DE8\u9879\u76EE\u79FB\u52A8\uFF0C\u8BF7\u9010\u4E2A\u5F52\u6863\u4F1A\u8BDD\u3002", moveChoose: "\u9009\u62E9\u76EE\u6807\u9879\u76EE", moveEmpty: "\u6CA1\u6709\u5176\u4ED6\u53EF\u7528\u9879\u76EE", moveLoading: "\u6B63\u5728\u8BFB\u53D6\u9879\u76EE\u2026" };
-var moveEn = { moveProject: "Move to project", moveHint: "Keep the conversation and follow the target project directory. This clears the session override without changing running processes.", moveNative: "This workspace will also be added to Workdock.", moveDone: "Session moved", moveUnsupported: "Sidebar grouping is unavailable in this version", moveBatch: "This group has moved sessions. Archive sessions individually.", moveChoose: "Choose a destination", moveEmpty: "No other projects available", moveLoading: "Loading projects\u2026" };
+var moveZh = { moveProject: "\u79FB\u52A8\u5230\u9879\u76EE", moveHint: "\u79FB\u52A8\u540E\u5C06\u6E05\u9664\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55", moveNative: "{name}\uFF08\u52A0\u5165 Workdock\uFF09", moveDone: "\u4F1A\u8BDD\u5DF2\u79FB\u52A8", moveUnsupported: "\u5F53\u524D\u7248\u672C\u65E0\u6CD5\u540C\u6B65\u4FA7\u680F\u5206\u7EC4", moveBatch: "\u6B64\u5206\u7EC4\u5305\u542B\u8DE8\u9879\u76EE\u79FB\u52A8\uFF0C\u8BF7\u9010\u4E2A\u5F52\u6863\u4F1A\u8BDD\u3002", moveEmpty: "\u6CA1\u6709\u5176\u4ED6\u53EF\u7528\u9879\u76EE", moveLoading: "\u6B63\u5728\u8BFB\u53D6\u9879\u76EE\u2026", moveLoadFailed: "\u65E0\u6CD5\u8BFB\u53D6\u9879\u76EE\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u83DC\u5355", moveBusy: "\u6B63\u5728\u79FB\u52A8\u4F1A\u8BDD\u2026" };
+var moveEn = { moveProject: "Move to project", moveHint: "Moving clears the session-specific directory", moveNative: "{name} (add to Workdock)", moveDone: "Session moved", moveUnsupported: "Sidebar grouping is unavailable in this version", moveBatch: "This group has moved sessions. Archive sessions individually.", moveEmpty: "No other projects available", moveLoading: "Loading projects\u2026", moveLoadFailed: "Could not load projects. Reopen the menu to retry.", moveBusy: "Moving session\u2026" };
 function workspaceFor(items, p) {
   return items.find((w) => w.path === p.primary) ?? items.find((w) => p.sessionRoots?.includes(w.path));
 }
@@ -2783,18 +2783,9 @@ function projectRows(items, targets) {
   });
   return rows.map((w) => incoming.has(w.workspaceId) ? { ...w, sessionIds: [...incoming.get(w.workspaceId), ...w.sessionIds] } : w);
 }
-function installMoves(ctx, React, t2, call, announce) {
-  const h2 = React.createElement, model = ctx.workspaces.list;
-  let moves = /* @__PURE__ */ new Map(), available = false, request = null, version = 0;
-  const listeners = /* @__PURE__ */ new Set(), subscribe = (fn) => {
-    listeners.add(fn);
-    return () => listeners.delete(fn);
-  };
-  const publish = (value) => {
-    request = value;
-    version++;
-    for (const fn of listeners) fn();
-  };
+function installMoves(ctx, t2, call, announce) {
+  const model = ctx.workspaces.list, pending = /* @__PURE__ */ new Map(), loads = /* @__PURE__ */ new Map();
+  let moves = /* @__PURE__ */ new Map(), available = false;
   ctx.effect(() => {
     const build = model.buildSnapshot, batch = model.archiveAllSessions;
     if (typeof build !== "function" || typeof model.invalidate !== "function" || !Object.isExtensible(model)) return;
@@ -2847,88 +2838,93 @@ function installMoves(ctx, React, t2, call, announce) {
     } else return;
     if (prior || moves.size) model.invalidate(true);
   }
-  function Dialog({ target }) {
-    const [data, setData] = React.useState(null), [choice, choose] = React.useState(""), [error, fail] = React.useState(""), [busy, setBusy] = React.useState(false);
-    const lock = React.useRef(false), dialog = React.useRef(null), id2 = target.sessionId;
-    React.useEffect(() => {
-      let live = true, ref;
-      dialog.current?.showModal?.();
-      (async () => {
-        if (!available) throw Error(t2("moveUnsupported"));
-        if (!ctx.sessions.list.getSnapshot().byId[id2]?.retainedBy?.mainView) {
-          ref = ctx.sessions.retain(id2, { source: "mainView", facets: { conversation: true } });
-          await ref.ready;
-        }
-        if (!live) return;
-        const result = await call(id2, { action: "list" });
-        if (!live) return;
-        if (!result.sessionDirectory) throw Error(t2("needSession"));
-        const items = model.getSnapshot().items, used = /* @__PURE__ */ new Set(), options = [];
-        for (const p of result.projects) {
-          const w = workspaceFor(items, p);
-          if (w) used.add(w.workspaceId);
-          if (p.id !== result.activeProjectId) options.push(p);
-        }
-        for (const w of items) if (!used.has(w.workspaceId) && !w.sessionIds.includes(id2)) options.push({ title: w.title || w.path, primary: w.path });
-        setData({ result, options });
-      })().catch((e2) => {
-        if (live) fail(e2.message);
-      });
-      return () => {
-        live = false;
-        ref?.release();
-      };
-    }, [target]);
-    const selected = data?.options[choice], close = () => {
-      if (!lock.current) publish(null);
+  async function withSession(id2, run, signal) {
+    let ref;
+    const release = () => {
+      ref?.release();
+      ref = void 0;
     };
-    async function move() {
-      if (!selected || lock.current) return;
-      lock.current = true;
-      setBusy(true);
-      fail("");
-      try {
-        const { result } = data;
-        const action = selected.id ? { action: "bind", id: selected.id, revision: selected.revision } : { action: "save", title: selected.title, folders: [selected.primary], primary: selected.primary };
-        const value = await call(id2, { ...action, moveFrom: result.activeProjectId ?? null, directoryPolicy: "follow", directoryRevision: result.sessionDirectory.revision });
-        publish(null);
-        announce(t2("moveDone") + " \xB7 " + value.project.title);
-      } catch (e2) {
-        fail(e2.message);
-        lock.current = false;
-        setBusy(false);
-      }
+    signal?.throwIfAborted();
+    try {
+      ref = ctx.sessions.retain(id2, { source: "mainView", facets: { conversation: true } });
+      signal?.addEventListener("abort", release, { once: true });
+      await ref.ready;
+      signal?.throwIfAborted();
+      return await run();
+    } finally {
+      signal?.removeEventListener("abort", release);
+      release();
     }
-    return h2(
-      "dialog",
-      { ref: dialog, className: "dpm dpm-dialog", role: "dialog", "aria-label": t2("moveProject"), onCancel: (e2) => {
-        e2.preventDefault();
-        close();
-      }, onKeyDown: (e2) => {
-        if (e2.key === "Escape") {
-          e2.preventDefault();
-          close();
+  }
+  function move(id2, selected, result) {
+    if (pending.has(id2)) return pending.get(id2);
+    const job = Promise.resolve().then(async () => {
+      if (!available) throw Error(t2("moveUnsupported"));
+      const action = selected.id ? { action: "bind", id: selected.id, revision: selected.revision } : { action: "save", title: selected.title, folders: [selected.primary], primary: selected.primary };
+      const value = await withSession(id2, () => call(id2, { ...action, moveFrom: result.activeProjectId ?? null, directoryPolicy: "follow", directoryRevision: result.sessionDirectory.revision }));
+      announce(t2("moveDone") + " \xB7 " + value.project.title);
+    }).catch((e2) => announce(e2.message || t2("conflict"), true)).finally(() => pending.delete(id2));
+    pending.set(id2, job);
+    return job;
+  }
+  function observe({ sessionId: id2 }) {
+    return [ctx.locale, { getSnapshot: () => loads.get(id2)?.value, subscribe(listener) {
+      if (!available) return () => {
+      };
+      let load = loads.get(id2);
+      if (!load) {
+        load = { controller: new AbortController(), listeners: /* @__PURE__ */ new Set(), value: null };
+        loads.set(id2, load);
+        const { signal } = load.controller;
+        const publish = (value) => {
+          if (signal.aborted) return;
+          load.value = value;
+          for (const notify of [...load.listeners]) notify();
+        };
+        const read = () => withSession(id2, () => call(id2, { action: "move_destinations" }, signal), signal);
+        void (pending.has(id2) ? pending.get(id2).then(read) : read()).then(
+          (result) => publish({ result }),
+          () => publish({ failed: true })
+        );
+      }
+      load.listeners.add(listener);
+      return () => {
+        load.listeners.delete(listener);
+        if (!load.listeners.size && loads.get(id2) === load) {
+          loads.delete(id2);
+          load.controller.abort();
         }
-      } },
-      h2("h2", null, t2("moveProject")),
-      h2("p", null, target.displayTitle || id2),
-      data ? h2(
-        "select",
-        { className: "dpm-directory-folders", "aria-label": t2("moveChoose"), disabled: busy, value: choice, onChange: (e2) => choose(e2.target.value) },
-        h2("option", { value: "" }, t2(data.options.length ? "moveChoose" : "moveEmpty")),
-        ...data.options.map((p, i) => h2("option", { key: i, value: i }, p.title + " \u2014 " + p.primary))
-      ) : !error && h2("p", { role: "status" }, t2("moveLoading")),
-      selected && h2("p", null, t2("moveHint"), " ", !selected.id && t2("moveNative")),
-      error && h2("div", { role: "alert", className: "dpm-error" }, error),
-      h2("div", { className: "dpm-foot" }, h2("button", { disabled: busy, onClick: close }, t2("cancel")), h2("button", { className: "dpm-save", disabled: busy || !selected, onClick: move }, t2("moveProject")))
-    );
+      };
+    } }];
   }
-  function Overlay() {
-    React.useSyncExternalStore(subscribe, () => version);
-    return request ? h2(Dialog, { key: version, target: request }) : null;
+  function resolve({ sessionId: id2 }) {
+    const submenu = (children2) => [{ id: "move-to-project", label: t2("moveProject"), children: children2 }];
+    const status = (key) => submenu([{ id: key, label: t2(key), disabled: true }]);
+    if (!available) return status("moveUnsupported");
+    if (pending.has(id2)) return status("moveBusy");
+    const value = loads.get(id2)?.value;
+    if (value?.failed) return status("moveLoadFailed");
+    const result = value?.result;
+    if (!result) return status("moveLoading");
+    if (!result.sessionDirectory) return status("needSession");
+    const items = model.getSnapshot().items, used = /* @__PURE__ */ new Set(), options = [];
+    for (const p of result.projects) {
+      const w = workspaceFor(items, p);
+      if (w) used.add(w.workspaceId);
+      if (p.id !== result.activeProjectId) options.push(p);
+    }
+    for (const w of items) if (!used.has(w.workspaceId) && !w.sessionIds.includes(id2)) options.push({ title: w.title || w.path, primary: w.path });
+    if (!options.length) return status("moveEmpty");
+    const names = /* @__PURE__ */ new Map();
+    for (const p of options) names.set(p.title, (names.get(p.title) || 0) + 1);
+    const children = options.map((p) => {
+      const name = names.get(p.title) > 1 ? "".concat(p.title, " \u2014 ").concat(p.primary) : p.title;
+      return { id: p.id ? "project:".concat(p.id) : "workspace:".concat(p.primary), label: p.id ? name : t2("moveNative").replace("{name}", () => name), run: () => move(id2, p, result) };
+    });
+    if (result.sessionDirectory.path) children.unshift({ id: "directory-note", label: t2("moveHint"), disabled: true });
+    return submenu(children);
   }
-  ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-move", order: 25 }, Overlay));
-  return { update, open: (target) => publish(target) };
+  return { update, observe, resolve };
 }
 
 // src/model-picker.js
@@ -4719,9 +4715,9 @@ function factory(require2) {
         directoryRequest = { sessionId, trigger };
         publishDirectory();
       }
-      const moves = installMoves(ctx, React, t2, call, announce);
+      const moves = installMoves(ctx, t2, call, announce);
       let moveEpoch = 0;
-      async function call(sessionId, args) {
+      async function call(sessionId, args, signal) {
         const epoch = moveEpoch;
         const directoryRead = sessionId && (["list", "get_session_directory", "set_session_directory"].includes(args.action) || args.moveFrom !== void 0);
         const directoryEpoch = directoryRead ? (directoryEpochs.get(sessionId) || 0) + 1 : 0;
@@ -4734,11 +4730,14 @@ function factory(require2) {
           method: "POST",
           credentials: "same-origin",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ sessionId, args })
+          body: JSON.stringify({ sessionId, args }),
+          signal
         });
         const result = await response.json();
+        signal?.throwIfAborted();
         if (!response.ok || !result.ok) throw new Error(result.error || t2("conflict"));
         const value = result.value;
+        if (args.action === "move_destinations") return value;
         if (["save", "bind", "remove"].includes(args.action)) moveEpoch++;
         if (args.action !== "list" || epoch === moveEpoch) moves.update(args, value, sessionId);
         if (sessionId && value.sessionDirectory && (directoryEpochs.get(sessionId) === directoryEpoch || args.action === "set_session_directory")) {
@@ -6207,10 +6206,14 @@ function factory(require2) {
         target: "session",
         order: 250,
         observe: () => [ctx.locale],
-        resolve: ({ sessionId, displayTitle }) => [
-          { id: "set-working-directory", label: t2("setSessionDirectory"), separatorBefore: true, run: () => openSessionDirectory(sessionId) },
-          { id: "move-to-project", label: t2("moveProject"), run: () => moves.open({ sessionId, displayTitle }) }
-        ]
+        resolve: ({ sessionId }) => [{ id: "set-working-directory", label: t2("setSessionDirectory"), separatorBefore: true, run: () => openSessionDirectory(sessionId) }]
+      }));
+      if (ctx.contextMenus) ctx.effect(() => ctx.contextMenus.register({
+        id: "dsh-workdock.move-to-project",
+        target: "session",
+        order: 251,
+        observe: moves.observe,
+        resolve: moves.resolve
       }));
       const deletingSessions = /* @__PURE__ */ new Set();
       if (ctx.contextMenus) ctx.effect(() => ctx.contextMenus.register({

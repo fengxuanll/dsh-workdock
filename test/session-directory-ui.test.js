@@ -17,7 +17,8 @@ async function harness({initial=directory(),get,set}={}){
  const projects=[{id:'p',title:'Project',folders:['D:/project','D:/reference'],primary:'D:/project',revision:1,sessionRoots:['D:/project']},{id:'q',title:'Other project',folders:['D:/other'],primary:'D:/other',revision:2,sessionRoots:['D:/other']}];
  const snapshot={byId:{s1:{id:'s1',retainedBy:{mainView:1}},s2:{id:'s2',retainedBy:{mainView:0}}}};
  const ctx={effect(fn){const dispose=fn();effects.push(dispose);return dispose;},locale:{register(_ns,values){dictionary=values.en;return()=>{};},bind:()=>key=>dictionary[key],subscribe:()=>()=>{}},slots:{inject(_slot,fn){fn();},register(options,component){entries.set(options.id||options.key,{options,component});return()=>{};}},sessions:{list:{getSnapshot:()=>snapshot,subscribe:()=>()=>{}}},workspaces:{list:{getSnapshot:()=>({items:[]}),subscribe:()=>()=>{}}},uiWorkspace:{openSession:id=>opened.push(id)},remote:{directoryPicker:{pick:async()=>({ok:true,value:picker})}},contextMenus:{register(input){assert.ok(!menus.has(input.id));menus.set(input.id,input);return()=>menus.delete(input.id);}}};
-  const raw={items:[{workspaceId:'a',path:'D:/project',sessionIds:['s1','s2']},{workspaceId:'b',path:'D:/other',sessionIds:[]}]};
+   const raw={items:[{workspaceId:'a',path:'D:/project',sessionIds:['s1','s2']},{workspaceId:'b',path:'D:/other',sessionIds:[]}]};
+   ctx.sessions.retain=()=>({ready:Promise.resolve(),release(){}});
   ctx.workspaces.list={buildSnapshot:()=>raw,getSnapshot(){return this.buildSnapshot();},invalidate(){},subscribe:()=>()=>{},async archiveAllSessions(){return [];}};
   dom.window.confirm=()=>{confirmations++;return confirmResult;};
  dom.window.fetch=async(_url,options)=>{
@@ -25,7 +26,7 @@ async function harness({initial=directory(),get,set}={}){
   let value={};
   try{
    if(args.action==='get_session_directory')value={sessionDirectory:get?await get(sessionId,calls):current};
-    if(args.action==='list')value={projects,activeProjectId:'p',directoryWarnings:[],sessionDirectory:current};
+     if(args.action==='list'||args.action==='move_destinations')value={projects,activeProjectId:'p',directoryWarnings:[],sessionDirectory:current};
     if(args.action==='bind')value={project:projects[1],sessionDirectory:directory({projectId:'q',effectivePath:'D:/other'})};
    if(args.action==='check_directories')value={directoryWarnings:[]};
    if(args.action==='set_session_directory'){
@@ -46,8 +47,13 @@ async function harness({initial=directory(),get,set}={}){
   async button(text,scope=document){const node=[...scope.querySelectorAll('button')].find(n=>n.textContent===text);assert.ok(node,'button '+text);await app.click(node);},
   async select(node,value){assert.ok(node);await act(async()=>{node.value=value;node.dispatchEvent(new dom.window.Event('change',{bubbles:true}));});},
   async key(key,extra={}){const event=new dom.window.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...extra});await act(async()=>document.querySelector('[role=dialog]').dispatchEvent(event));return event;},
-  async menu(sessionId){const actions=[...menus.values()].filter(p=>p.target==='session').sort((a,b)=>a.order-b.order).flatMap(p=>p.resolve({sessionId,displayTitle:'Captured '+sessionId}));const action=actions.find(a=>a.id==='set-working-directory');assert.ok(action);await act(async()=>action.run());return actions;},
-   async move(){await mount('dsh-workdock-move','#manager');},
+   async menu(sessionId){const actions=(await Promise.all([...menus.values()].filter(p=>p.target==='session').sort((a,b)=>a.order-b.order).map(p=>p.resolve({sessionId,displayTitle:'Captured '+sessionId})))).flat();const action=actions.find(a=>a.id==='set-working-directory');assert.ok(action);await act(async()=>action.run());return actions;},
+   openMoveMenu(sessionId){
+    const menu=menus.get('dsh-workdock.move-to-project'),target={sessionId},settled=deferred();
+    const stop=menu.observe(target).at(-1).subscribe(settled.resolve);
+    return {read:()=>menu.resolve(target)[0],ready:settled.promise,stop};
+   },
+   async moveMenu(sessionId){const menu=app.openMoveMenu(sessionId);try{await app.flush(()=>menu.ready);return menu.read();}finally{menu.stop();}},
    async manager(){await mount('dsh-workdock-projects','#manager','s1');},
   async close(){await act(async()=>{for(const root of roots)root.unmount();for(const dispose of effects.reverse())if(typeof dispose==='function')await dispose();});assert.equal(menus.size,1,'owned menu registration disposed, native retained');dom.window.close();for(const [key,value]of Object.entries(previous)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}
  };return app;
@@ -85,19 +91,59 @@ test('load failures and stale revisions stay in dialog and can reload before sav
  }finally{await app.close();}
 });
 
-test('move captures the right-clicked session, updates groups and blocks unsafe native batch archive',async()=>{
- const app=await harness();let released=false;
- try{
-  app.ctx.sessions.retain=id=>{assert.equal(id,'s2');return {ready:Promise.resolve(),release(){released=true;}};};
-  await app.move();const model=app.ctx.workspaces.list,raw=model.getSnapshot();
-  await app.flush(()=>app.menus.get('dsh-workdock.set-working-directory').resolve({sessionId:'s2'}).find(a=>a.id==='move-to-project').run());
-  await app.select(document.querySelector('dialog select'),'0');await app.button('Move to project');
-  assert.deepEqual(app.calls.find(c=>c.args.action==='bind'),{sessionId:'s2',args:{action:'bind',id:'q',revision:2,moveFrom:'p',directoryPolicy:'follow',directoryRevision:3}});
-  assert.ok(released);assert.deepEqual(app.opened,[]);
+test('native move submenu captures the right-clicked session, updates groups and blocks unsafe batch archive',async()=>{
+  const app=await harness({initial:directory({path:'D:/custom',source:'session'})});let released=0;
+  try{
+   app.ctx.sessions.retain=id=>{assert.equal(id,'s2');return {ready:Promise.resolve(),release(){released++;}};};
+   const model=app.ctx.workspaces.list,raw=model.getSnapshot();
+   const menu=await app.moveMenu('s2');
+   assert.equal(menu.label,'Move to project');assert.equal(menu.run,undefined);
+   assert.deepEqual(Array.from(menu.children,({label,disabled})=>[label,disabled]),[['Moving clears the session-specific directory',true],['Other project',undefined]]);
+   assert.equal(app.entries.has('dsh-workdock-move'),false);assert.equal(document.querySelector('dialog'),null);
+   assert.equal(app.calls.some(c=>c.args.action==='bind'),false);
+   // moveMenu has already disposed preparation, just as native leaf selection does.
+   await app.flush(()=>menu.children[1].run());
+   assert.deepEqual(app.calls.find(c=>c.args.action==='bind'),{sessionId:'s2',args:{action:'bind',id:'q',revision:2,moveFrom:'p',directoryPolicy:'follow',directoryRevision:3}});
+   assert.equal(released,2);assert.deepEqual(app.opened,[]);
   assert.deepEqual(model.getSnapshot().items.map(w=>[...w.sessionIds]),[['s1'],['s2']]);
   assert.deepEqual(raw.items[0].sessionIds,['s1','s2']);
   await app.flush(()=>assert.rejects(model.archiveAllSessions('a'),/Archive sessions individually/));
  }finally{await app.close();}
+});
+
+test('move submenu labels native destinations and adds them only when selected',async()=>{
+  const app=await harness();try{
+   const model=app.ctx.workspaces.list;
+   model.getSnapshot().items.push({workspaceId:'native',title:'Native project',path:'D:/native',sessionIds:[]});
+   const menu=await app.moveMenu('s1');
+   const option=menu.children.find(a=>a.id==='workspace:D:/native');
+   assert.equal(option.label,'Native project (add to Workdock)');
+   assert.ok(app.calls.every(c=>c.args.action!=='save'));
+   await app.flush(()=>option.run());
+   assert.deepEqual(app.calls.find(c=>c.args.action==='save'),{sessionId:'s1',args:{action:'save',title:'Native project',folders:['D:/native'],primary:'D:/native',moveFrom:'p',directoryPolicy:'follow',directoryRevision:3}});
+  }finally{await app.close();}
+});
+
+test('move submenu has a disabled empty or failure row and releases abandoned preparation',async()=>{
+  const app=await harness();try{
+   const list=app.dom.window.fetch;
+   app.dom.window.fetch=async(...args)=>{
+    const response=await list(...args),body=await response.json();body.value.projects=body.value.projects.slice(0,1);
+    return {...response,json:async()=>body};
+   };
+   app.ctx.workspaces.list.getSnapshot().items.pop();
+   assert.ok((await app.moveMenu('s1')).children.some(a=>a.id==='moveEmpty'&&a.disabled));
+   app.dom.window.fetch=async()=>{throw Error('offline');};
+   assert.ok((await app.moveMenu('s1')).children.some(a=>a.id==='moveLoadFailed'&&a.disabled));
+   const readiness=deferred();let releases=0;
+   app.ctx.sessions.retain=()=>({ready:readiness.promise,release(){releases++;}});
+   const before=app.calls.length;
+   const preparation=app.openMoveMenu('s2');
+   assert.ok(preparation.read().children.some(a=>a.id==='moveLoading'&&a.disabled),'native root does not await session readiness');
+   preparation.stop();assert.equal(releases,1);
+   await app.flush(()=>readiness.resolve());
+   assert.equal(releases,1);assert.equal(app.calls.length,before);
+  }finally{await app.close();}
 });
 
 test('official session menu captures a noncurrent session and preserves native contributions',async()=>{

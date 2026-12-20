@@ -244,6 +244,13 @@ test('background project management works without a chat and reports partial syn
     assert.ok(state.projects[0].lastUsedAt > 0);
     assert.equal(cwd,primary);
     failSync=false;
+    const destinations=await post({action:'move_destinations'},'chat');
+    assert.equal(destinations.status,200);
+    assert.deepEqual(Object.keys(destinations.value).sort(),['activeProjectId','projects','sessionDirectory']);
+    assert.equal(destinations.value.activeProjectId,project.id);
+    assert.equal(destinations.value.sessionDirectory.projectPrimary,primary);
+    assert.equal(workspaces.length,0,'opening the move menu does not sync native workspaces');
+    assert.equal((await post({action:'move_destinations'})).status,409);
     const listed=await post({action:'list'});
     assert.equal(listed.status,200);
     assert.equal(listed.value.syncWarnings,undefined);

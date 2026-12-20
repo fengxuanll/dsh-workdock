@@ -117,7 +117,7 @@ export async function apply(ctx) {
   const apiSchema = z.object({
     sessionId:z.string().min(1).max(500).optional(),
     args:z.object({
-       action:z.enum(['list','save','bind','remove','pin','open_folder','check_directories','touch','set_color','get_session_directory','set_session_directory','delete_archived_sessions','delete_session', ...favoriteActions]),
+       action:z.enum(['list','save','bind','remove','pin','open_folder','check_directories','touch','set_color','get_session_directory','set_session_directory','move_destinations','delete_archived_sessions','delete_session', ...favoriteActions]),
        ...favoriteInput,
        sessionIds:z.array(z.string().min(1).max(500)).min(1).optional(),
        path:z.string().max(32768).nullable().optional(), directoryRevision:z.number().int().nonnegative().optional(),
@@ -171,7 +171,13 @@ export async function apply(ctx) {
           if (payload.args.action==='favorite_save' && (!payload.sessionId || !agent || (agent.session.header.id ?? agent.session.id)!==payload.sessionId)) return json(409,{ok:false,error:'当前聊天尚未就绪，请打开聊天后重试'});
           return json(200,{ok:true,value:await operateFavorite(manager,payload.args,agent?.session)});
         }
-        if ((payload.sessionId && (!agent || (agent.session.header.id ?? agent.session.id) !== payload.sessionId)) || (!agent && ['save','bind','get_session_directory','set_session_directory'].includes(payload.args.action))) return json(409,{ok:false,error:'当前聊天尚未就绪，请打开聊天后重试'});
+        if ((payload.sessionId && (!agent || (agent.session.header.id ?? agent.session.id) !== payload.sessionId)) || (!agent && ['save','bind','get_session_directory','set_session_directory','move_destinations'].includes(payload.args.action))) return json(409,{ok:false,error:'当前聊天尚未就绪，请打开聊天后重试'});
+        if (payload.args.action === 'move_destinations') {
+          // The menu needs captured revisions, not a workspace sync or directory scan.
+          await initialize(agent);
+          const state = manager.snapshot(), sessionDirectory = manager.directoryFor(agent.session, state);
+          return json(200,{ok:true,value:{projects:state.projects,activeProjectId:sessionDirectory.projectId,sessionDirectory}});
+        }
         const mutation = ['save','bind','remove','set_session_directory'].includes(payload.args.action);
         let value;
         if (mutation && agent) {

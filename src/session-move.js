@@ -1,5 +1,5 @@
-export const moveZh={moveProject:'移动到项目',moveHint:'保留聊天记录，并改用目标项目的主要目录。会话专属目录将被清除，已启动的进程不受影响。',moveNative:'同时将此工作区添加到 Workdock。',moveDone:'会话已移动',moveUnsupported:'当前版本无法同步侧栏分组',moveBatch:'此分组包含跨项目移动，请逐个归档会话。',moveChoose:'选择目标项目',moveEmpty:'没有其他可用项目',moveLoading:'正在读取项目…'};
-export const moveEn={moveProject:'Move to project',moveHint:'Keep the conversation and follow the target project directory. This clears the session override without changing running processes.',moveNative:'This workspace will also be added to Workdock.',moveDone:'Session moved',moveUnsupported:'Sidebar grouping is unavailable in this version',moveBatch:'This group has moved sessions. Archive sessions individually.',moveChoose:'Choose a destination',moveEmpty:'No other projects available',moveLoading:'Loading projects…'};
+export const moveZh={moveProject:'移动到项目',moveHint:'移动后将清除会话专属目录',moveNative:'{name}（加入 Workdock）',moveDone:'会话已移动',moveUnsupported:'当前版本无法同步侧栏分组',moveBatch:'此分组包含跨项目移动，请逐个归档会话。',moveEmpty:'没有其他可用项目',moveLoading:'正在读取项目…',moveLoadFailed:'无法读取项目，请重新打开菜单',moveBusy:'正在移动会话…'};
+export const moveEn={moveProject:'Move to project',moveHint:'Moving clears the session-specific directory',moveNative:'{name} (add to Workdock)',moveDone:'Session moved',moveUnsupported:'Sidebar grouping is unavailable in this version',moveBatch:'This group has moved sessions. Archive sessions individually.',moveEmpty:'No other projects available',moveLoading:'Loading projects…',moveLoadFailed:'Could not load projects. Reopen the menu to retry.',moveBusy:'Moving session…'};
 
 function workspaceFor(items,p){
   return items.find(w=>w.path===p.primary)??items.find(w=>p.sessionRoots?.includes(w.path));
@@ -29,11 +29,9 @@ export function projectRows(items,targets){
   return rows.map(w=>incoming.has(w.workspaceId)?{...w,sessionIds:[...incoming.get(w.workspaceId),...w.sessionIds]}:w);
 }
 
-export function installMoves(ctx,React,t,call,announce){
-  const h=React.createElement,model=ctx.workspaces.list;
-  let moves=new Map(),available=false,request=null,version=0;
-  const listeners=new Set(),subscribe=fn=>{listeners.add(fn);return()=>listeners.delete(fn);};
-  const publish=value=>{request=value;version++;for(const fn of listeners)fn();};
+export function installMoves(ctx,t,call,announce){
+  const model=ctx.workspaces.list,pending=new Map(),loads=new Map();
+  let moves=new Map(),available=false;
   ctx.effect(()=>{
     const build=model.buildSnapshot,batch=model.archiveAllSessions;
     if(typeof build!=='function'||typeof model.invalidate!=='function'||!Object.isExtensible(model))return;
@@ -80,51 +78,86 @@ export function installMoves(ctx,React,t,call,announce){
     }else return;
     if(prior||moves.size)model.invalidate(true);
   }
-  function Dialog({target}){
-    const [data,setData]=React.useState(null),[choice,choose]=React.useState(''),[error,fail]=React.useState(''),[busy,setBusy]=React.useState(false);
-    const lock=React.useRef(false),dialog=React.useRef(null),id=target.sessionId;
-    React.useEffect(()=>{
-      let live=true,ref;
-      dialog.current?.showModal?.();
-      (async()=>{
-        if(!available)throw Error(t('moveUnsupported'));
-        if(!ctx.sessions.list.getSnapshot().byId[id]?.retainedBy?.mainView){
-          ref=ctx.sessions.retain(id,{source:'mainView',facets:{conversation:true}});await ref.ready;
-        }
-        if(!live)return;
-        const result=await call(id,{action:'list'});if(!live)return;
-        if(!result.sessionDirectory)throw Error(t('needSession'));
-        const items=model.getSnapshot().items,used=new Set(),options=[];
-        for(const p of result.projects){
-          const w=workspaceFor(items,p);if(w)used.add(w.workspaceId);
-          if(p.id!==result.activeProjectId)options.push(p);
-        }
-        for(const w of items)if(!used.has(w.workspaceId)&&!w.sessionIds.includes(id))options.push({title:w.title||w.path,primary:w.path});
-        setData({result,options});
-      })().catch(e=>{if(live)fail(e.message);});
-      return()=>{live=false;ref?.release();};
-    },[target]);
-    const selected=data?.options[choice],close=()=>{if(!lock.current)publish(null);};
-    async function move(){
-      if(!selected||lock.current)return;
-      lock.current=true;setBusy(true);fail('');
-      try{
-        const {result}=data;
-        const action=selected.id?{action:'bind',id:selected.id,revision:selected.revision}:{action:'save',title:selected.title,folders:[selected.primary],primary:selected.primary};
-        const value=await call(id,{...action,moveFrom:result.activeProjectId??null,directoryPolicy:'follow',directoryRevision:result.sessionDirectory.revision});
-        publish(null);announce(t('moveDone')+' · '+value.project.title);
-      }catch(e){fail(e.message);lock.current=false;setBusy(false);}
+  async function withSession(id,run,signal){
+    let ref;
+    const release=()=>{ref?.release();ref=undefined;};
+    signal?.throwIfAborted();
+    try{
+      ref=ctx.sessions.retain(id,{source:'mainView',facets:{conversation:true}});
+      signal?.addEventListener('abort',release,{once:true});
+      await ref.ready;
+      signal?.throwIfAborted();
+      return await run();
+    }finally{
+      signal?.removeEventListener('abort',release);
+      release();
     }
-    return h('dialog',{ref:dialog,className:'dpm dpm-dialog',role:'dialog','aria-label':t('moveProject'),onCancel:e=>{e.preventDefault();close();},onKeyDown:e=>{if(e.key==='Escape'){e.preventDefault();close();}}},
-      h('h2',null,t('moveProject')),h('p',null,target.displayTitle||id),
-      data?h('select',{className:'dpm-directory-folders','aria-label':t('moveChoose'),disabled:busy,value:choice,onChange:e=>choose(e.target.value)},
-        h('option',{value:''},t(data.options.length?'moveChoose':'moveEmpty')),
-        ...data.options.map((p,i)=>h('option',{key:i,value:i},p.title+' — '+p.primary))):!error&&h('p',{role:'status'},t('moveLoading')),
-      selected&&h('p',null,t('moveHint'),' ',!selected.id&&t('moveNative')),
-      error&&h('div',{role:'alert',className:'dpm-error'},error),
-      h('div',{className:'dpm-foot'},h('button',{disabled:busy,onClick:close},t('cancel')),h('button',{className:'dpm-save',disabled:busy||!selected,onClick:move},t('moveProject'))));
   }
-  function Overlay(){React.useSyncExternalStore(subscribe,()=>version);return request?h(Dialog,{key:version,target:request}):null;}
-  ctx.slots.inject('shell.overlay',()=>ctx.slots.register({name:'shell.overlay',id:'dsh-workdock-move',order:25},Overlay));
-  return {update,open:target=>publish(target)};
+  function move(id,selected,result){
+    if(pending.has(id))return pending.get(id);
+    const job=Promise.resolve().then(async()=>{
+      if(!available)throw Error(t('moveUnsupported'));
+      const action=selected.id?{action:'bind',id:selected.id,revision:selected.revision}:{action:'save',title:selected.title,folders:[selected.primary],primary:selected.primary};
+      // Selecting a leaf closes the menu; the write outlives menu preparation.
+      const value=await withSession(id,()=>call(id,{...action,moveFrom:result.activeProjectId??null,directoryPolicy:'follow',directoryRevision:result.sessionDirectory.revision}));
+      announce(t('moveDone')+' · '+value.project.title);
+    }).catch(e=>announce(e.message||t('conflict'),true)).finally(()=>pending.delete(id));
+    pending.set(id,job);
+    return job;
+  }
+  // An async resolver would delay the entire native context menu. Keep its
+  // contribution synchronous and load only while a menu observes this session.
+  function observe({sessionId:id}){
+    return [ctx.locale,{getSnapshot:()=>loads.get(id)?.value,subscribe(listener){
+      if(!available)return ()=>{};
+      let load=loads.get(id);
+      if(!load){
+        load={controller:new AbortController(),listeners:new Set(),value:null};
+        loads.set(id,load);
+        const {signal}=load.controller;
+        const publish=value=>{
+          if(signal.aborted)return;
+          load.value=value;
+          for(const notify of [...load.listeners])notify();
+        };
+        const read=()=>withSession(id,()=>call(id,{action:'move_destinations'},signal),signal);
+        void (pending.has(id)?pending.get(id).then(read):read()).then(
+          result=>publish({result}),
+          ()=>publish({failed:true}),
+        );
+      }
+      load.listeners.add(listener);
+      return ()=>{
+        load.listeners.delete(listener);
+        if(!load.listeners.size&&loads.get(id)===load){loads.delete(id);load.controller.abort();}
+      };
+    }}];
+  }
+  function resolve({sessionId:id}){
+    const submenu=children=>[{id:'move-to-project',label:t('moveProject'),children}];
+    const status=key=>submenu([{id:key,label:t(key),disabled:true}]);
+    if(!available)return status('moveUnsupported');
+    if(pending.has(id))return status('moveBusy');
+    const value=loads.get(id)?.value;
+    if(value?.failed)return status('moveLoadFailed');
+    const result=value?.result;
+    if(!result)return status('moveLoading');
+    if(!result.sessionDirectory)return status('needSession');
+    const items=model.getSnapshot().items,used=new Set(),options=[];
+    for(const p of result.projects){
+      const w=workspaceFor(items,p);if(w)used.add(w.workspaceId);
+      if(p.id!==result.activeProjectId)options.push(p);
+    }
+    for(const w of items)if(!used.has(w.workspaceId)&&!w.sessionIds.includes(id))options.push({title:w.title||w.path,primary:w.path});
+    if(!options.length)return status('moveEmpty');
+    const names=new Map();
+    for(const p of options)names.set(p.title,(names.get(p.title)||0)+1);
+    const children=options.map(p=>{
+      const name=names.get(p.title)>1?`${p.title} — ${p.primary}`:p.title;
+      return {id:p.id?`project:${p.id}`:`workspace:${p.primary}`,label:p.id?name:t('moveNative').replace('{name}',()=>name),run:()=>move(id,p,result)};
+    });
+    if(result.sessionDirectory.path)children.unshift({id:'directory-note',label:t('moveHint'),disabled:true});
+    return submenu(children);
+  }
+  return {update,observe,resolve};
 }
