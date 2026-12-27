@@ -12,7 +12,7 @@ test('the chat file context menu stays removed: chat right-clicks reach the host
  Object.assign(globalThis,{window:dom.window,document:dom.window.document,IS_REACT_ACT_ENVIRONMENT:true});
  const entries=new Map(),disposers=[],calls=[];let dictionary;
  const snapshot={byId:{s1:{id:'s1',retainedBy:{mainView:1}}}};
- const ctx={effect(fn){disposers.push(fn());},locale:{register(_n,v){dictionary=v.zh;return()=>{};},bind(){return k=>dictionary[k];}},slots:{inject(_n,fn){fn();},register(o,c){entries.set(o.id,c);return()=>{};}},sessions:{list:{getSnapshot:()=>snapshot,subscribe:()=>()=>{}}},workspaces:{list:{getSnapshot:()=>({items:[]})}},uiWorkspace:{},remote:{directoryPicker:{}}};
+ const ctx={effect(fn){disposers.push(fn());},locale:{register(_n,v){dictionary=v.zh;return()=>{};},bind(){return k=>dictionary[k];}},slots:{inject(_n,fn){fn();},register(o,c){entries.set(o.id,c);return()=>{};}},sessions:{list:{getSnapshot:()=>snapshot,subscribe:()=>()=>{}}},workspaces:{list:{getSnapshot:()=>({items:[]})}},uiWorkspace:{},remote:{}};
  dom.window.fetch=async(url,options)=>{assert.equal(url.href,'https://harness.test/proxy/api/dsh-workdock');assert.equal(options.credentials,'same-origin');calls.push(JSON.parse(options.body));return {ok:true,json:async()=>({ok:true,value:{path:'ok'}})};};
  dom.window.__ModuleLoader__={load({factory}){factory(()=>React).apply(ctx);}};
  const event=(id,type='contextmenu',options={})=>{const E=type==='keydown'?dom.window.KeyboardEvent:dom.window.MouseEvent;const e=new E(type,{bubbles:true,cancelable:true,clientX:2000,clientY:2000,...options});document.getElementById(id).dispatchEvent(e);return e;};

@@ -11,32 +11,25 @@ test('release entry activates outside the workspace without node_modules or Harn
     await copyFile(new URL('../index.js', import.meta.url), join(dir, 'index.js'));
     await writeFile(join(dir, 'package.json'), '{"type":"module"}');
     const plugin = await import(pathToFileURL(join(dir, 'index.js')));
-    const tools = [], commands = [], contexts = [], hooks = [];
+    const routes = [];
     const disposers = [];
     await plugin.apply({
-      connection:{fetch:{register:()=>()=>{}}},agents:{get:()=>undefined},
+      connection:{fetch:{register:route=>{routes.push(route);return()=>{};}}},agents:{get:()=>undefined},
       workspaceRegistry: { list: () => [], create: async () => { throw Error('Unexpected workspace creation'); } },
       storageDomain: { open: async spec => {
         assert.equal(spec.global.schema.safeParse(null).success, false);
         let state = spec.global.schema.parse(spec.global.initial);
         return { global: { get: () => state, set: async value => { state = spec.global.schema.parse(value); } }, close() {} };
       } },
-      tools: { register: value => tools.push(value) },
-      commands: { register: value => commands.push(value) },
-      systemPrompt: { context: value => contexts.push(value) },
-      on: (...args) => hooks.push(args),
       effect: fn => disposers.push(fn()),
     });
-    assert.equal(tools[0].parameters.type, 'object');
-    assert.ok(tools[0].parameters.properties.action.enum.includes('get_session_directory'));
-    assert.ok(tools[0].parameters.properties.action.enum.includes('set_session_directory'));
-    assert.deepEqual(tools[0].parameters.properties.path.oneOf, [{ type: 'string' }, { type: 'null' }]);
-    assert.equal(commands[0].name, 'projects');
-    assert.equal(contexts.length, 1);
-    assert.deepEqual(hooks.map(([name]) => name), ['agent/created', 'system-prompt/assemble', 'tools/execute']);
-    const result = await commands[0].handler({ rawInput: '', agent: { session: { header: { id: 'standalone' } } } });
-    assert.equal(result.kind, 'success');
-    assert.deepEqual(JSON.parse(result.text).projects, []);
+    assert.equal(routes.length, 1);
+    assert.equal(routes[0].path, '/api/dsh-workdock');
+    assert.deepEqual(routes[0].methods, ['POST']);
+    const response = await routes[0].fetch(new Request('https://test.local/api/dsh-workdock', {
+      method: 'POST', body: JSON.stringify({args: {action: 'favorite_list'}}),
+    }));
+    assert.deepEqual(await response.json(), {ok: true, value: {favorites: []}});
     for (const dispose of disposers) await dispose?.();
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

@@ -5,7 +5,7 @@ import React, { act } from 'react';
 import { JSDOM } from 'jsdom';
 import {contextMenus} from './context-menus.js';
 
-test('project and session color controls persist, stay independent and survive native rerenders',async()=>{
+test('workspace and session color controls persist, stay independent and survive native rerenders',async()=>{
   const dom=new JSDOM('<div id="overlay"></div><div data-row-key="workspace:w1"><span class="host_projectText"><span class="host_title" id="project-label">Project</span></span><button id="native-menu" data-context-menu-trigger>…</button></div><div data-row-key="session:s1"><span id="session-label" class="host_title" style="color: white">Chat</span><span class="host_time" style="color: gray">12:00</span></div><div data-row-key="workspace:w2"><span class="host_projectText"><span class="host_title">Native project</span></span></div>',{runScripts:'outside-only',url:'https://harness.test/'});
   const previous={window:globalThis.window,document:globalThis.document,IS_REACT_ACT_ENVIRONMENT:globalThis.IS_REACT_ACT_ENVIRONMENT};
   globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
@@ -13,13 +13,9 @@ test('project and session color controls persist, stay independent and survive n
   const { createRoot }=await import('react-dom/client');
   const root=createRoot(document.getElementById('overlay'));
   const entries=new Map(),disposers=[],calls=[];
-  const projects=[{id:'p1',title:'Project',primary:'D:/main',folders:['D:/main'],sessionRoots:['D:/main'],revision:1,pinned:false}];
-  let colors={'project:p1':'red','session:s1':'blue'},fail=false,showPage=false,dictionary;
+  let colors={'workspace:w1':'red','session:s1':'blue'},fail=false,dictionary;
   const sessionSnapshot={byId:{}},workspaceSnapshot={items:[{workspaceId:'w1',path:'D:/main',title:'Project',sessionIds:['s1']},{workspaceId:'w2',path:'D:/native',title:'Native project',sessionIds:[]}]};
-  const render=()=>root.render(React.createElement(React.Fragment,null,
-    React.createElement(entries.get('dsh-workdock-colors')),
-    React.createElement(entries.get('dsh-workdock-tree-menu')),
-    showPage&&React.createElement(entries.get('dsh-workdock-projects'))));
+  const render=()=>root.render(React.createElement(entries.get('dsh-workdock-colors')));
   const ctx={
     contextMenus:contextMenus(),
     slots:{inject(_name,fn){fn();},register(options,component){entries.set(options.key||options.id,component);return()=>{};}},
@@ -36,7 +32,7 @@ test('project and session color controls persist, stay independent and survive n
       if(color===null)delete colors[key];else colors[key]=color;
       return {ok:true,json:async()=>({ok:true,value:{colors:{...colors}}})};
     }
-    return {ok:true,json:async()=>({ok:true,value:{projects,bindings:{},colors:{...colors},activeProjectId:null}})};
+    return {ok:true,json:async()=>({ok:true,value:{colors:{...colors}}})};
   };
   dom.window.__ModuleLoader__={load({factory}){factory(()=>React).apply(ctx);}};
   const sidebarButton=key=>document.querySelector(`[data-row-key="${key}"] > .dpm-sidebar-color`);
@@ -93,7 +89,7 @@ test('project and session color controls persist, stay independent and survive n
     }
     await act(async()=>sidebarButton('session:s1').click());
     await click('绿色');
-    assert.equal(colors['session:s1'],'green');assert.equal(colors['project:p1'],'red');
+    assert.equal(colors['session:s1'],'green');assert.equal(colors['workspace:w1'],'red');
     assert.equal(sidebarButton('session:s1').dataset.color,'green');
     assert.equal(row('session:s1').style.getPropertyValue('--dpm-label-color'),'#64ae85');
     assert.equal(document.querySelector('.dpm-color-menu'),null);
@@ -101,11 +97,8 @@ test('project and session color controls persist, stay independent and survive n
     // Existing native session menus remain untouched.
     const context=new dom.window.MouseEvent('contextmenu',{bubbles:true,cancelable:true});
     document.getElementById('session-label').dispatchEvent(context);assert.equal(context.defaultPrevented,false);
-    showPage=true;await act(async()=>render());
-    await click('颜色标记');await click('紫色');
-    assert.equal(colors['project:p1'],'purple');assert.equal(sidebarButton('workspace:w1').dataset.color,'purple');
-    assert.equal(document.querySelector('[data-project-id="p1"] .dpm-color-dot').style.getPropertyValue('--dpm-color'),'#ae8bda');
-    assert.equal(document.querySelector('[data-project-id="p1"] strong').style.color,'rgb(174, 139, 218)');
+    await act(async()=>sidebarButton('workspace:w1').click());await click('紫色');
+    assert.equal(colors['workspace:w1'],'purple');assert.equal(sidebarButton('workspace:w1').dataset.color,'purple');
     assert.equal(row('workspace:w1').style.getPropertyValue('--dpm-label-color'),'#ae8bda');
     // The project row's color dot still opens the picker independently of the host menu.
     // JSDOM has no layout: supply measured sizes/rectangles, keeping the real menu handlers.
@@ -145,7 +138,7 @@ test('project and session color controls persist, stay independent and survive n
     assert.match(document.querySelector('[role=alert]').textContent,/disk full/);
     assert.equal(sidebarButton('workspace:w1').dataset.color,'purple');
     assert.equal(document.querySelector('[aria-checked=true]').textContent,'紫色');
-    fail=false;await click('黄色');assert.equal(colors['project:p1'],'yellow');
+    fail=false;await click('黄色');assert.equal(colors['workspace:w1'],'yellow');
     await act(async()=>sidebarButton('session:s1').click());await click('无颜色');
     assert.equal(colors['session:s1'],undefined);assert.equal(sidebarButton('session:s1').dataset.color,'');
     assert.equal(row('session:s1').hasAttribute('data-dpm-label-color'),false);
@@ -173,18 +166,16 @@ test('project and session color controls persist, stay independent and survive n
     assert.equal(home.defaultPrevented,false);
     await key('Tab');assert.equal(document.activeElement.textContent,'应用');
     await act(async()=>document.querySelector('.dpm-color-custom').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true})));
-    assert.equal(colors['project:p1'],'#ff8800');
+    assert.equal(colors['workspace:w1'],'#ff8800');
     assert.equal(sidebarButton('workspace:w1').dataset.color,'#ff8800');
     assert.equal(row('workspace:w1').style.getPropertyValue('--dpm-label-color'),'#ff8800');
-    assert.equal(document.querySelector('[data-project-id="p1"] strong').style.color,'rgb(255, 136, 0)');
-    assert.equal(document.querySelector('[data-project-id="p1"] .dpm-color-dot').style.getPropertyValue('--dpm-color'),'#ff8800');
     assert.match(sidebarButton('workspace:w1').getAttribute('aria-label'),/#ff8800/);
     await act(async()=>sidebarButton('workspace:w1').click());
     assert.equal(customHex().value,'#ff8800');
     assert.equal(document.activeElement,customHex());
     // Esc discards a draft; another target must not inherit it.
     await input('#dpm-color-hex','#112233');await key('Escape');
-    assert.equal(colors['project:p1'],'#ff8800');
+    assert.equal(colors['workspace:w1'],'#ff8800');
     await act(async()=>sidebarButton('session:s1').click());
     await input('input[type=color]','#12ab34');
     assert.equal(customHex().value,'#12ab34');
@@ -198,7 +189,7 @@ test('project and session color controls persist, stay independent and survive n
     await act(async()=>sidebarButton('session:s1').click());await click('无颜色');
     assert.equal(row('session:s1').hasAttribute('data-dpm-label-color'),false);
     await act(async()=>sidebarButton('workspace:w1').click());await click('蓝色');
-    assert.equal(colors['project:p1'],'blue');
+    assert.equal(colors['workspace:w1'],'blue');
     // Native redraw removes injected nodes; the observer must restore one button.
     await act(async()=>{document.querySelector('[data-row-key="session:s1"]').innerHTML='<span>Redrawn chat</span>';});
     assert.equal(document.querySelectorAll('[data-row-key="session:s1"] > .dpm-sidebar-color').length,1);

@@ -1,11 +1,11 @@
 {
   "name": "dsh-workdock",
-  "version": "0.3.2",
-  "description": "多目录项目管理与主要工作目录绑定",
+  "version": "0.4.0",
+  "description": "回复收藏、会话归档、侧栏标记和模型选择增强",
   "type": "module",
   "license": "MIT",
   "engines": {
-    "dsh": "^0.3.0-rc.1"
+    "dsh": "^0.4.0-rc.1"
   },
   "exports": {
     ".": "./index.js",
@@ -17,7 +17,6 @@
     "index.js",
     "core.js",
     "favorites.js",
-    "folder-opener.js",
     "client.js",
     "cordis.patch.yml",
     "locale",
@@ -53,8 +52,8 @@
     }
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-storage-domain": "0.3.0-rc.1",
-    "@deepseek-ai/dsh-tools": "0.3.0-rc.1",
+    "@deepseek-ai/cordis": "4.3.0",
+    "@deepseek-ai/dsh-storage-domain": "0.4.0-rc.1",
     "esbuild": "0.25.12",
     "jsdom": "26.1.0",
     "markdown-to-jsx": "9.11.0",

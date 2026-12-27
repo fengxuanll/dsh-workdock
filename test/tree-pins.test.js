@@ -52,7 +52,7 @@ async function harness(t,{saved,baseline,locale='en',workspaces=workspaceFixture
       create:async args=>{workspaceWrites.push(['create',args]);return workspaces[0];},rename:async(...args)=>workspaceWrites.push(['rename',...args]),delete:async id=>workspaceWrites.push(['delete',id])},
     sessions:{list:{getSnapshot:()=>sessions,subscribe:()=>()=>{}},create:async args=>{created.push(args);return 'unexpected-created-session';}},
     uiWorkspace:{openSession:id=>opened.push(id),startSession:id=>started.push(id)},
-    remote:{directoryPicker:{pick:async()=>({ok:false})}},
+    remote:{},
   };
   if(supported)ctx.workspaces.insertBefore=async(workspaceId,beforeWorkspaceId)=>{
     moves.push({workspaceId,beforeWorkspaceId,pinsAtCall:dom.window.localStorage.getItem(KEY),orderAtCall:dom.window.localStorage.getItem(ORDER_KEY)});
@@ -62,15 +62,13 @@ async function harness(t,{saved,baseline,locale='en',workspaces=workspaceFixture
     const index=beforeWorkspaceId===undefined?remaining.length:remaining.findIndex(item=>item.workspaceId===beforeWorkspaceId);
     assert.ok(index>=0,`Unknown move target ${beforeWorkspaceId}`);remaining.splice(index,0,item);publish(remaining);
   };
-  dom.window.fetch=async(_url,options)=>{const request=JSON.parse(options.body);requests.push(request);return {ok:true,json:async()=>({ok:true,value:{projects:[],activeProjectId:null,directoryWarnings:[]}})};};
+  dom.window.fetch=async(_url,options)=>{requests.push(JSON.parse(options.body));return {ok:true,json:async()=>({ok:true,value:{colors:{}}})};};
   dom.window.__ModuleLoader__={load({factory}){factory(()=>React).apply(ctx);}};
   let disposed=false;
   const dispose=()=>{if(disposed)return;disposed=true;for(const fn of disposers.splice(0).reverse())fn?.();};
   t.after(async()=>{await act(async()=>{root.unmount();dispose();});dom.window.close();for(const [key,value]of Object.entries(previous)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}});
   renderNative();dom.window.eval(await readFile(new URL('../client.js',import.meta.url),'utf8'));
-  await act(async()=>root.render(React.createElement(React.Fragment,null,
-    React.createElement(entries.get('dsh-workdock-tree-menu')),
-    React.createElement(entries.get('dsh-workdock-experience')))));
+  await act(async()=>root.render(React.createElement(entries.get('dsh-workdock-experience'))));
   const ids=()=>snapshot.items.map(item=>item.workspaceId);
   const nativeIds=()=>[...document.querySelectorAll('#native-list > [data-row-key]')].map(row=>row.dataset.rowKey.slice('workspace:'.length));
   const context=async id=>act(async()=>ctx.contextMenus.openWorkspace(snapshot.items.find(w=>w.workspaceId===id)));
@@ -95,7 +93,7 @@ async function harness(t,{saved,baseline,locale='en',workspaces=workspaceFixture
   };
   const assertNoChatMutation=()=>{
     assert.deepEqual(opened,[]);assert.deepEqual(started,[]);assert.deepEqual(created,[]);assert.deepEqual(workspaceWrites,[]);assert.deepEqual(panels,[]);
-    assert.ok(requests.every(request=>request.args.action==='list'),'native pinning must not call management backend pin/save/bind/touch or mutate chats');
+    assert.ok(requests.every(request=>request.args.action==='list'),'native pinning must not write to the backend');
   };
   return {dom,ctx,ids,nativeIds,rows,moves,context,menuLabels,action,pin,unpin,storage,dispose,assertNative,assertNoChatMutation,
     get saved(){return JSON.parse(dom.window.localStorage.getItem(KEY)||'[]');},
@@ -191,7 +189,7 @@ test('partially failed native unpin restores its previous pin preference and ori
 });
 
 test('unsupported host reorder API reports a menu error, without fallback shortcuts, state changes or chat mutations',async t=>{
-  const h=await harness(t,{supported:false});await h.pin('w3');assert.match(h.ctx.contextMenus.notices.at(-1),/does not support workspace ordering/);
+  const h=await harness(t,{supported:false});await h.pin('w3');assert.match(h.ctx.contextMenus.notices.at(-1),/Workspace ordering is unavailable/);
   assert.deepEqual(h.saved,[]);assert.deepEqual(h.ids(),['w1','w2','w3','w4']);h.assertNative();h.assertNoChatMutation();
 });
 

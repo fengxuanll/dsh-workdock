@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply } from '../src/index.js';
 
-async function harness(initial = { projects: [], bindings: {} }) {
+async function harness(initial = { projects: [], bindings: {} }, workspace) {
   let route, state, tool, command, failWrite = false;
   const agents = new Map([['chat', { session: { header: { id: 'chat', cwd: process.cwd() } } }]]);
   const cleanups = [];
@@ -17,7 +17,7 @@ async function harness(initial = { projects: [], bindings: {} }) {
     } },
     connection: { fetch: { register: value => { route = value; return () => {}; } } },
     agents: { get: id => agents.get(id) },
-    workspaceRegistry: { list: () => [], create: async (path, title) => ({ path, title }) },
+    workspaceRegistry: { list: () => [], resolveBySession: id => id === 'chat' ? workspace : undefined },
     commands: { register: value => { command = value; }, execute() { assert.fail('must not execute a command'); } },
     tools: { register: value => { tool = value; } }, systemPrompt: { context() {} }, on() {},
     effect: fn => cleanups.push(fn()),
@@ -35,11 +35,11 @@ async function harness(initial = { projects: [], bindings: {} }) {
 const snapshot = (extra = {}) => ({ action: 'favorite_save', sourceKey: 'assistant:3', turn: 3,
   content: 'A **reply**\nwith details', title: 'Useful reply', sessionTitle: 'My chat', ...extra });
 
-test('favorites upgrade old globals, deduplicate atomically and snapshot server project', async () => {
+test('favorites upgrade old globals, deduplicate atomically and snapshot native workspace', async () => {
   const project = { id: 'project', title: 'Server project', folders: [process.cwd()], primary: process.cwd(),
     sessionRoots: [process.cwd()], pinned: false, revision: 1 };
   const h = await harness({ projects: [project], bindings: { chat: project.id }, colors: { 'session:chat': 'red' },
-    sessionDirectories: { chat: { path: null, revision: 4 } } });
+    sessionDirectories: { chat: { path: null, revision: 4 } } }, { id: 'native', title: 'Native workspace' });
   try {
     assert.deepEqual((await h.post({ action: 'favorite_list' })).value, { favorites: [] });
     const results = await Promise.all(Array.from({ length: 8 }, () => h.post(snapshot({ projectId: 'spoofed' }), 'chat')));
@@ -47,8 +47,8 @@ test('favorites upgrade old globals, deduplicate atomically and snapshot server 
     assert.equal(results.filter(result => !result.value.duplicate).length, 1);
     const favorite = results[0].value.favorite;
     assert.match(favorite.id, /^[\da-f-]{36}$/);
-    assert.equal(favorite.projectId, 'project');
-    assert.equal(favorite.projectTitle, 'Server project');
+    assert.equal(favorite.projectId, 'native');
+    assert.equal(favorite.projectTitle, 'Native workspace');
     assert.equal(favorite.sessionTitle, 'My chat');
     assert.equal(favorite.note, '');
     assert.equal(favorite.revision, 1);
@@ -57,17 +57,14 @@ test('favorites upgrade old globals, deduplicate atomically and snapshot server 
     assert.deepEqual(h.state().colors, { 'session:chat': 'red' });
     assert.deepEqual(h.state().sessionDirectories, { chat: { path: null, revision: 4 } });
     assert.equal((await h.post(snapshot({ content: 'replacement' }), 'chat')).value.favorite.content, snapshot().content);
-    const projectList = JSON.parse((await h.tool.execute({ action: 'list' }, { agent: h.agents.get('chat') })).json);
-    assert.equal(projectList.favorites, undefined, 'favorites are not exposed to model project_manager list');
-    assert.ok(!h.tool.parameters.properties.action.enum.includes('favorite_list'));
-    const commandList = await h.command.handler({ rawInput: '', agent: h.agents.get('chat') });
-    assert.equal(JSON.parse(commandList.text).favorites, undefined);
+    assert.equal(h.tool, undefined);
+    assert.equal(h.command, undefined);
+    assert.equal((await h.post({ action: 'list' })).value.favorites, undefined);
     h.agents.clear();
     assert.equal((await h.post({ action: 'favorite_list' }, 'closed-chat')).value.favorites.length, 1);
-    assert.equal((await h.post({ action: 'favorite_list', projectId: 'project' })).value.favorites.length, 1);
+    assert.equal((await h.post({ action: 'favorite_list', projectId: 'native' })).value.favorites.length, 1);
     assert.deepEqual((await h.post({ action: 'favorite_list', projectId: null })).value.favorites, []);
-    await h.post({ action: 'remove', id: 'project' });
-    assert.equal((await h.post({ action: 'favorite_list' })).value.favorites[0].projectTitle, 'Server project');
+    assert.equal((await h.post({ action: 'favorite_list' })).value.favorites[0].projectTitle, 'Native workspace');
   } finally { await h.close(); }
 });
 

@@ -19,8 +19,8 @@ export const favoriteInput = {
 };
 function fail(message, status = 400) { throw Object.assign(new Error(message), { status }); }
 
-/** Shares the project's queue and whole-global snapshot to avoid lost updates. */
-export function operateFavorite(manager, args, session) {
+/** Shares the label queue and whole-global snapshot to avoid lost updates. */
+export function operateFavorite(manager, args, sessionId, workspace) {
   return manager.run(async () => {
     const state = manager.snapshot();
     const favorites = state.favorites ?? [];
@@ -29,14 +29,13 @@ export function operateFavorite(manager, args, session) {
         .sort((a, b) => b.createdAt - a.createdAt) };
     }
     if (args.action === 'favorite_save') {
-      const sessionId = session?.header.id ?? session?.id;
       if (!sessionId) fail('需要活动会话', 409);
       if (!args.sourceKey || !Number.isInteger(args.turn) || args.turn < 0 || typeof args.content !== 'string') fail('收藏快照参数无效');
       const previous = favorites.find(item => item.sessionId === sessionId && item.sourceKey === args.sourceKey);
       if (previous) return { favorite: previous, duplicate: true };
-      const project = manager.projectFor(session, state);
+      // Keep the snapshot field names so old favorites remain searchable.
       const favorite = favoriteSchema.parse({
-        id: randomUUID(), sessionId, projectId: project?.id ?? null, projectTitle: project?.title ?? null,
+        id: randomUUID(), sessionId, projectId: workspace?.id ?? null, projectTitle: workspace?.title ?? null,
         sessionTitle: args.sessionTitle ?? '', sourceKey: args.sourceKey, turn: args.turn,
         ...(args.seq !== undefined ? { seq: args.seq } : {}), content: args.content,
         title: args.title ?? '', note: '', createdAt: Date.now(), revision: 1,

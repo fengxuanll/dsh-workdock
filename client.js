@@ -2757,176 +2757,6 @@ function hr(e2 = "", r = {}) {
 }
 var Wo = hr;
 
-// src/session-move.js
-var moveZh = { moveProject: "\u79FB\u52A8\u5230\u9879\u76EE", moveHint: "\u79FB\u52A8\u540E\u5C06\u6E05\u9664\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55", moveNative: "{name}\uFF08\u52A0\u5165 Workdock\uFF09", moveDone: "\u4F1A\u8BDD\u5DF2\u79FB\u52A8", moveUnsupported: "\u5F53\u524D\u7248\u672C\u65E0\u6CD5\u540C\u6B65\u4FA7\u680F\u5206\u7EC4", moveBatch: "\u6B64\u5206\u7EC4\u5305\u542B\u8DE8\u9879\u76EE\u79FB\u52A8\uFF0C\u8BF7\u9010\u4E2A\u5F52\u6863\u4F1A\u8BDD\u3002", moveEmpty: "\u6CA1\u6709\u5176\u4ED6\u53EF\u7528\u9879\u76EE", moveLoading: "\u6B63\u5728\u8BFB\u53D6\u9879\u76EE\u2026", moveLoadFailed: "\u65E0\u6CD5\u8BFB\u53D6\u9879\u76EE\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u83DC\u5355", moveBusy: "\u6B63\u5728\u79FB\u52A8\u4F1A\u8BDD\u2026" };
-var moveEn = { moveProject: "Move to project", moveHint: "Moving clears the session-specific directory", moveNative: "{name} (add to Workdock)", moveDone: "Session moved", moveUnsupported: "Sidebar grouping is unavailable in this version", moveBatch: "This group has moved sessions. Archive sessions individually.", moveEmpty: "No other projects available", moveLoading: "Loading projects\u2026", moveLoadFailed: "Could not load projects. Reopen the menu to retry.", moveBusy: "Moving session\u2026" };
-function workspaceFor(items, p) {
-  return items.find((w) => w.path === p.primary) ?? items.find((w) => p.sessionRoots?.includes(w.path));
-}
-function projectRows(items, targets) {
-  if (!targets.size) return items;
-  const byId = new Map(items.map((w) => [w.workspaceId, w])), incoming = /* @__PURE__ */ new Map();
-  for (const [id2, target] of targets) {
-    const row = byId.get(target);
-    if (!row || row.sessionIds.includes(id2)) continue;
-    if (!incoming.has(target)) incoming.set(target, []);
-    incoming.get(target).push(id2);
-  }
-  if (!incoming.size) return items;
-  const rows = items.map((w) => {
-    const ids = w.sessionIds.filter((id2) => {
-      const target = targets.get(id2);
-      if (!target || target === w.workspaceId || !byId.has(target)) return true;
-      return false;
-    });
-    return ids.length === w.sessionIds.length ? w : { ...w, sessionIds: ids };
-  });
-  return rows.map((w) => incoming.has(w.workspaceId) ? { ...w, sessionIds: [...incoming.get(w.workspaceId), ...w.sessionIds] } : w);
-}
-function installMoves(ctx, t2, call, announce) {
-  const model = ctx.workspaces.list, pending = /* @__PURE__ */ new Map(), loads = /* @__PURE__ */ new Map();
-  let moves = /* @__PURE__ */ new Map(), available = false;
-  ctx.effect(() => {
-    const build = model.buildSnapshot, batch = model.archiveAllSessions;
-    if (typeof build !== "function" || typeof model.invalidate !== "function" || !Object.isExtensible(model)) return;
-    const affected = /* @__PURE__ */ new Set();
-    function snapshot() {
-      const raw = build.call(this), targets = /* @__PURE__ */ new Map();
-      for (const [id2, p] of moves) targets.set(id2, workspaceFor(raw.items, p)?.workspaceId);
-      const items = projectRows(raw.items, targets);
-      affected.clear();
-      items.forEach((row, i) => {
-        if (row !== raw.items[i]) affected.add(row.workspaceId);
-      });
-      return items === raw.items ? raw : { ...raw, items };
-    }
-    async function archive(id2, ...rest) {
-      this.getSnapshot();
-      if (affected.has(id2)) {
-        announce(t2("moveBatch"), true);
-        throw new Error(t2("moveBatch"));
-      }
-      return batch.call(this, id2, ...rest);
-    }
-    model.buildSnapshot = snapshot;
-    if (batch) model.archiveAllSessions = archive;
-    available = true;
-    return () => {
-      available = false;
-      if (model.buildSnapshot === snapshot) model.buildSnapshot = build;
-      if (model.archiveAllSessions === archive) model.archiveAllSessions = batch;
-      if (moves.size) model.invalidate(true);
-    };
-  });
-  function update(args, value, sessionId) {
-    if (!available) return;
-    const prior = moves.size;
-    if (args.action === "list") {
-      const projects = new Map(value.projects.map((p) => [p.id, p]));
-      moves = /* @__PURE__ */ new Map();
-      for (const id2 of Object.keys(value.movedSessions || {})) {
-        const p = projects.get(value.bindings?.[id2]);
-        if (p) moves.set(id2, p);
-      }
-    } else if (value.deletedSessionIds) {
-      for (const id2 of value.deletedSessionIds) moves.delete(id2);
-    } else if (args.action === "remove") {
-      for (const [id2, p] of moves) if (p.id === args.id) moves.delete(id2);
-    } else if (["bind", "save"].includes(args.action) && value.project) {
-      for (const [id2, p] of moves) if (p.id === value.project.id) moves.set(id2, value.project);
-      if (args.moveFrom !== void 0 || moves.has(sessionId)) moves.set(sessionId, value.project);
-    } else return;
-    if (prior || moves.size) model.invalidate(true);
-  }
-  async function withSession(id2, run, signal) {
-    let ref;
-    const release = () => {
-      ref?.release();
-      ref = void 0;
-    };
-    signal?.throwIfAborted();
-    try {
-      ref = ctx.sessions.retain(id2, { source: "mainView", facets: { conversation: true } });
-      signal?.addEventListener("abort", release, { once: true });
-      await ref.ready;
-      signal?.throwIfAborted();
-      return await run();
-    } finally {
-      signal?.removeEventListener("abort", release);
-      release();
-    }
-  }
-  function move(id2, selected, result) {
-    if (pending.has(id2)) return pending.get(id2);
-    const job = Promise.resolve().then(async () => {
-      if (!available) throw Error(t2("moveUnsupported"));
-      const action = selected.id ? { action: "bind", id: selected.id, revision: selected.revision } : { action: "save", title: selected.title, folders: [selected.primary], primary: selected.primary };
-      const value = await withSession(id2, () => call(id2, { ...action, moveFrom: result.activeProjectId ?? null, directoryPolicy: "follow", directoryRevision: result.sessionDirectory.revision }));
-      announce(t2("moveDone") + " \xB7 " + value.project.title);
-    }).catch((e2) => announce(e2.message || t2("conflict"), true)).finally(() => pending.delete(id2));
-    pending.set(id2, job);
-    return job;
-  }
-  function observe({ sessionId: id2 }) {
-    return [ctx.locale, { getSnapshot: () => loads.get(id2)?.value, subscribe(listener) {
-      if (!available) return () => {
-      };
-      let load = loads.get(id2);
-      if (!load) {
-        load = { controller: new AbortController(), listeners: /* @__PURE__ */ new Set(), value: null };
-        loads.set(id2, load);
-        const { signal } = load.controller;
-        const publish = (value) => {
-          if (signal.aborted) return;
-          load.value = value;
-          for (const notify of [...load.listeners]) notify();
-        };
-        const read = () => withSession(id2, () => call(id2, { action: "move_destinations" }, signal), signal);
-        void (pending.has(id2) ? pending.get(id2).then(read) : read()).then(
-          (result) => publish({ result }),
-          () => publish({ failed: true })
-        );
-      }
-      load.listeners.add(listener);
-      return () => {
-        load.listeners.delete(listener);
-        if (!load.listeners.size && loads.get(id2) === load) {
-          loads.delete(id2);
-          load.controller.abort();
-        }
-      };
-    } }];
-  }
-  function resolve({ sessionId: id2 }) {
-    const submenu = (children2) => [{ id: "move-to-project", label: t2("moveProject"), children: children2 }];
-    const status = (key) => submenu([{ id: key, label: t2(key), disabled: true }]);
-    if (!available) return status("moveUnsupported");
-    if (pending.has(id2)) return status("moveBusy");
-    const value = loads.get(id2)?.value;
-    if (value?.failed) return status("moveLoadFailed");
-    const result = value?.result;
-    if (!result) return status("moveLoading");
-    if (!result.sessionDirectory) return status("needSession");
-    const items = model.getSnapshot().items, used = /* @__PURE__ */ new Set(), options = [];
-    for (const p of result.projects) {
-      const w = workspaceFor(items, p);
-      if (w) used.add(w.workspaceId);
-      if (p.id !== result.activeProjectId) options.push(p);
-    }
-    for (const w of items) if (!used.has(w.workspaceId) && !w.sessionIds.includes(id2)) options.push({ title: w.title || w.path, primary: w.path });
-    if (!options.length) return status("moveEmpty");
-    const names = /* @__PURE__ */ new Map();
-    for (const p of options) names.set(p.title, (names.get(p.title) || 0) + 1);
-    const children = options.map((p) => {
-      const name = names.get(p.title) > 1 ? "".concat(p.title, " \u2014 ").concat(p.primary) : p.title;
-      return { id: p.id ? "project:".concat(p.id) : "workspace:".concat(p.primary), label: p.id ? name : t2("moveNative").replace("{name}", () => name), run: () => move(id2, p, result) };
-    });
-    if (result.sessionDirectory.path) children.unshift({ id: "directory-note", label: t2("moveHint"), disabled: true });
-    return submenu(children);
-  }
-  return { update, observe, resolve };
-}
-
 // src/model-picker.js
 var id = "dsh-workdock-model-picker";
 var slot = "conversation.input.model";
@@ -3731,12 +3561,10 @@ var archiveZh = {
   archiveDeleting: "\u6B63\u5728\u6C38\u4E45\u5220\u9664\u2026",
   archiveDeleteOne: "\u6C38\u4E45\u5220\u9664\u300C{title}\u300D\uFF1F",
   archiveDeleteMany: "\u6C38\u4E45\u5220\u9664\u6240\u9009\u7684 {count} \u4E2A\u4F1A\u8BDD\uFF1F",
-  archiveDeleteWarning: "\u6B64\u64CD\u4F5C\u65E0\u6CD5\u64A4\u9500\uFF0C\u53EA\u5220\u9664\u660E\u786E\u9009\u4E2D\u7684\u4F1A\u8BDD\u3002",
+  archiveDeleteWarning: "DSH \u4F1A\u505C\u6B62\u76F8\u5173\u4EFB\u52A1\uFF0C\u5E76\u6C38\u4E45\u5220\u9664\u6240\u9009\u4F1A\u8BDD\u53CA\u5176\u6240\u6709\u5B50\u4EE3\u7406\u4F1A\u8BDD\u548C\u4FA7\u5BF9\u8BDD\uFF0C\u5305\u62EC\u672A\u5F52\u6863\u7684\u5B50\u4F1A\u8BDD\u3002\u6B64\u64CD\u4F5C\u65E0\u6CD5\u64A4\u9500\u3002",
   archiveDeleted: "\u5DF2\u5220\u9664 {count} \u4E2A\u4F1A\u8BDD",
   archiveDeleteFailed: "{count} \u4E2A\u4F1A\u8BDD\u672A\u80FD\u5B8C\u6210\u5220\u9664",
   archiveDeleteUnavailable: "\u5F53\u524D\u4F1A\u8BDD\u5B58\u50A8\u4E0D\u652F\u6301\u5B89\u5168\u7684\u6C38\u4E45\u5220\u9664\u3002",
-  archiveDeleteChecking: "\u6B63\u5728\u68C0\u67E5\u6C38\u4E45\u5220\u9664\u662F\u5426\u53EF\u7528\u2026",
-  archiveDeleteCheckFailed: "\u65E0\u6CD5\u68C0\u67E5\u6C38\u4E45\u5220\u9664\u662F\u5426\u53EF\u7528\u3002\u8BF7\u91CD\u8BD5\u3002",
   archiveDeleteHostOutdated: "Workdock \u540E\u7AEF\u672A\u62A5\u544A\u6C38\u4E45\u5220\u9664\u80FD\u529B\u3002\u8BF7\u5B8C\u6574\u9000\u51FA\u5E76\u91CD\u542F Harness\uFF0C\u8BA9\u524D\u7AEF\u548C\u540E\u7AEF\u540C\u65F6\u52A0\u8F7D\u66F4\u65B0\u3002",
   autoTitle: "\u81EA\u52A8\u5F52\u6863",
   autoOff: "\u5DF2\u5173\u95ED",
@@ -3748,7 +3576,7 @@ var archiveZh = {
   autoDisable: "\u5173\u95ED\u81EA\u52A8\u5F52\u6863",
   autoChecking: "\u6B63\u5728\u68C0\u67E5\u2026",
   autoHelp: "\u4ECE\u6700\u8FD1\u4E00\u6B21\u53D1\u6D88\u606F\u3001\u66F4\u65B0\u6216\u6062\u590D\u4F1A\u8BDD\u8D77\u7B97\u3002\u8DF3\u8FC7\u672C\u7A97\u53E3\u6253\u5F00\u3001\u8FD0\u884C\u4E2D\u548C\u7F6E\u9876\u7684\u4F1A\u8BDD\u3002\u8BBE\u7F6E\u4FDD\u5B58\u5728\u6B64\u6D4F\u89C8\u5668\uFF0C\u5E94\u7528\u6253\u5F00\u65F6\u6BCF\u5C0F\u65F6\u68C0\u67E5\u4E00\u6B21\u3002",
-  autoPreview: "\u4FDD\u5B58\u540E\u7ACB\u5373\u68C0\u67E5\u6240\u6709\u9879\u76EE\uFF0C\u9884\u8BA1\u5F52\u6863 {count} \u4E2A\u4F1A\u8BDD\u3002",
+  autoPreview: "\u4FDD\u5B58\u540E\u7ACB\u5373\u68C0\u67E5\u6240\u6709\u4F1A\u8BDD\uFF0C\u9884\u8BA1\u5F52\u6863 {count} \u4E2A\u4F1A\u8BDD\u3002",
   autoInvalid: "\u8BF7\u8F93\u5165 1 \u5230 3650 \u4E4B\u95F4\u7684\u6574\u6570\u3002",
   autoDone: "\u5DF2\u81EA\u52A8\u5F52\u6863 {count} \u4E2A\u4F1A\u8BDD",
   autoFailed: "\u81EA\u52A8\u5F52\u6863\u5931\u8D25\uFF1A{count} \u4E2A\uFF0C\u4E0B\u6B21\u68C0\u67E5\u65F6\u91CD\u8BD5\u3002",
@@ -3791,12 +3619,10 @@ var archiveEn = {
   archiveDeleting: "Deleting permanently\u2026",
   archiveDeleteOne: "Permanently delete \u201C{title}\u201D?",
   archiveDeleteMany: "Permanently delete the {count} selected sessions?",
-  archiveDeleteWarning: "This cannot be undone. Only the selected sessions will be deleted.",
+  archiveDeleteWarning: "DSH will stop related work and permanently delete the selected sessions and all their subagent and side conversations, including unarchived descendants. This cannot be undone.",
   archiveDeleted: "Deleted: {count}",
   archiveDeleteFailed: "Deletion incomplete: {count}",
   archiveDeleteUnavailable: "The current session storage does not support safe permanent deletion.",
-  archiveDeleteChecking: "Checking whether permanent deletion is available\u2026",
-  archiveDeleteCheckFailed: "Could not check whether permanent deletion is available. Try again.",
   archiveDeleteHostOutdated: "The Workdock host did not report whether permanent deletion is available. Fully quit and restart Harness to reload both the host and client.",
   autoTitle: "Auto-archive",
   autoOff: "Off",
@@ -3808,32 +3634,26 @@ var archiveEn = {
   autoDisable: "Turn off auto-archive",
   autoChecking: "Checking\u2026",
   autoHelp: "Time starts with the latest prompt, update or restore. Open, running and pinned sessions are skipped. This browser checks hourly while the app is open.",
-  autoPreview: "Saving checks all projects immediately. Estimated sessions to archive: {count}.",
+  autoPreview: "Saving checks all sessions immediately. Estimated sessions to archive: {count}.",
   autoInvalid: "Enter a whole number from 1 to 3650.",
   autoDone: "Auto-archived: {count}",
   autoFailed: "Auto-archive failed: {count}. Will retry on the next check.",
   autoStorage: "Cannot access auto-archive settings. Check browser storage permissions."
 };
 var styles = "\n.dpm-archive{display:flex;flex-direction:column;min-height:0;flex:1;overflow:auto;container-type:inline-size}\n.dpm-archive select{min-width:0;max-width:100%}\n.dpm-archive .dpm-page-toolbar{margin-bottom:8px}\n.dpm-archive .dpm-page-toolbar input{min-width:min(180px,100%)}\n.dpm-archive input[type=checkbox]{width:15px;height:15px;padding:0;margin:0;flex:none;cursor:pointer;accent-color:var(--dsw-alias-state-business-primary)}\n.dpm-archive-actions,.dpm-archive label{display:flex;align-items:center;gap:10px;font-size:13px}\n.dpm-archive-actions{flex-wrap:wrap;justify-content:space-between;padding:8px 4px}\n.dpm-archive-buttons{display:flex;gap:8px;flex-wrap:wrap}\n.dpm .dpm-archive :is(.dpm-danger,.dpm-error){color:var(--dsw-alias-state-error-primary)}\n.dpm-archive label{cursor:pointer;min-width:0}\n.dpm-archive-list{margin:0;padding:0;list-style:none;overflow:auto;min-height:min(140px,30vh);border-block:1px solid var(--dsw-alias-border-l3)}\n.dpm-archive-list>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:16px;padding:12px 4px;font-size:13px}\n.dpm-archive-list>li+li{border-top:1px solid var(--dsw-alias-border-l3)}\n.dpm-archive-list>li:hover:not(:has(.dpm-chat)),.dpm-archive-list>li:has(:checked){background:var(--dsw-alias-interactive-bg-hover)}\n.dpm-chat{grid-column:1/-1;min-width:0;max-height:55vh;overflow:auto;padding:8px 16px;border-left:2px solid var(--dsw-alias-state-business-primary);user-select:text}\n.dpm-chat .dpm-favorite-content{max-width:76ch;margin:8px 0 20px}\n.dpm-chat .dpm-prompt{white-space:pre-wrap}\n.dpm-archive-list label span{overflow-wrap:anywhere;font-weight:500}\n.dpm-archive-list small,.dpm-archive-list time{display:block;font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary)}\n.dpm-archive-list small{margin-top:4px}\n.dpm-archive [role=status],.dpm-archive [role=alert]{font-size:13px;overflow-wrap:anywhere;padding:6px 4px}\n.dpm-archive [role=alert]{max-height:25vh;overflow:auto;flex:none}\n.dpm-auto{font-size:13px;margin-bottom:12px;border-block:1px solid var(--dsw-alias-border-l3);padding:10px 4px}\n.dpm-auto summary{cursor:pointer;font-weight:500}.dpm-auto summary span{font-weight:400;color:var(--dsw-alias-label-secondary);margin-left:10px}\n.dpm-auto .dpm-row{margin-top:12px}.dpm-auto input[type=number]{width:86px;padding:7px}.dpm-auto p{margin:8px 0 0}\n@container (max-width:560px){.dpm-archive-list>li{grid-template-columns:minmax(0,1fr) auto;gap:6px 8px}.dpm-archive-list .dpm-archive-buttons{grid-column:1/-1;justify-content:end}.dpm-archive .dpm-page-toolbar input{flex-basis:100%}.dpm-archive select{flex:1}}\n";
-function archiveRows(workspaces, sessions, { projects, bindings = {} }, t2) {
-  const byProject = new Map(projects.map((p) => [p.id, p]));
-  const byRoot = /* @__PURE__ */ new Map(), bySession = /* @__PURE__ */ new Map();
-  for (const p of projects) {
-    for (const path of p.sessionRoots) byRoot.set(path, byRoot.has(path) ? null : p);
-  }
+function archiveRows(workspaces, sessions, t2) {
+  const bySession = /* @__PURE__ */ new Map();
   for (const w of workspaces.items) {
     for (const id2 of w.sessionIds) bySession.set(id2, w);
   }
   return workspaces.archivedSessionIds.map((id2) => {
     const session = sessions.byId[id2], workspace = bySession.get(id2);
-    const bound = bindings[id2] ?? bindings[session?.parentId];
-    const project = bound ? byProject.get(bound) : byRoot.get(session?.cwd) ?? byRoot.get(workspace?.path);
     const updated = session?.updatedAt;
     return {
       id: id2,
       title: session?.displayTitle || session?.title || id2,
-      group: project ? "project:".concat(project.id) : workspace ? "workspace:".concat(workspace.workspaceId) : "none",
-      label: project?.title || workspace?.title || t2("favoriteUnassigned"),
+      group: workspace ? "workspace:".concat(workspace.workspaceId) : "none",
+      label: workspace?.title || t2("favoriteUnassigned"),
       updated: Number.isFinite(updated) && updated > 0 && updated <= 864e13 ? updated : null
     };
   });
@@ -3863,15 +3683,16 @@ function createArchive(React, ctx, t2, announce, deleteArchived, SavedMarkdown) 
   }
   function Chat({ id: id2, title }) {
     const [messages, setMessages] = useState([]), [status, setStatus] = useState("loading");
-    const request = useRef2(null), cursor = useRef2(void 0);
+    const request = useRef2(null), cursor = useRef2(void 0), through = useRef2(void 0);
     async function load() {
       const controller = request.current = new AbortController();
       setStatus("loading");
       try {
         const address = ctx.sessions.subagentAddress?.(id2) ?? { kind: "session", sessionId: id2 };
-        const result = await ctx.remote.session.page({
+        const result = await ctx.remote.session.events({
           address,
           maxMessages: 40,
+          ...through.current === void 0 ? {} : { throughSeq: through.current },
           ...cursor.current === void 0 ? {} : { beforeSeq: cursor.current }
         }, controller.signal);
         if (controller.signal.aborted) return;
@@ -3888,6 +3709,7 @@ function createArchive(React, ctx, t2, announce, deleteArchived, SavedMarkdown) 
           const text = message.content.map((block) => block.type === "text" ? block.text : block.type === "image" ? t2("chatImage") : "").join("");
           if (text.trim()) page.push({ seq: event.seq, user, text });
         }
+        through.current ??= result.value.cursor;
         cursor.current = first;
         setMessages((previous) => [...page, ...previous]);
         setStatus(hasMore ? "more" : "done");
@@ -3955,7 +3777,7 @@ function createArchive(React, ctx, t2, announce, deleteArchived, SavedMarkdown) 
       failed || rule.error ? h2("div", { role: "alert" }, t2("autoStorage")) : !valid ? h2("div", { role: "alert" }, t2("autoInvalid")) : days !== rule.days && h2("div", { role: "status" }, pending ? t2("archiveLoading") : t2("autoPreview").replace("{count}", auto.count(sessions, archive, days)))
     );
   }
-  function ArchivePanel({ archive, sessions, state, onBusy, checkingProjects, projectError, retryProjects }) {
+  function ArchivePanel({ archive, sessions, state, onBusy }) {
     const [query, setQuery] = useState(""), [group, setGroup] = useState(null);
     const [expanded, setExpanded] = useState(null);
     const [order, setOrder] = useState("newest"), [selection2, setSelection] = useState(/* @__PURE__ */ new Set());
@@ -3964,7 +3786,7 @@ function createArchive(React, ctx, t2, announce, deleteArchived, SavedMarkdown) 
     useEffect(() => () => {
       job.current = null;
     }, []);
-    const rows = useMemo2(() => archive ? archiveRows(archive, sessions, state, t2) : [], [archive, sessions, state]);
+    const rows = useMemo2(() => archive ? archiveRows(archive, sessions, t2) : [], [archive, sessions]);
     const groups = new Map(rows.map((row) => [row.group, row.label]));
     const filter = group?.id ?? "";
     if (filter && !groups.has(filter)) groups.set(filter, group.label);
@@ -3986,10 +3808,10 @@ function createArchive(React, ctx, t2, announce, deleteArchived, SavedMarkdown) 
       if (selectAll.current) selectAll.current.indeterminate = selected.length > 0 && selected.length < visible.length;
       if (selection2.size !== selected.length) setSelection(new Set(selected.map((row) => row.id)));
     }, [selection2, selected.length, visible.length, disabled]);
-    function changeFilters(search, projectId) {
+    function changeFilters(search, workspaceId) {
       setExpanded(null);
       setQuery(search);
-      setGroup(projectId ? { id: projectId, label: groups.get(projectId) } : null);
+      setGroup(workspaceId ? { id: workspaceId, label: groups.get(workspaceId) } : null);
       setSelection(/* @__PURE__ */ new Set());
       setResult(null);
     }
@@ -4080,12 +3902,7 @@ function createArchive(React, ctx, t2, announce, deleteArchived, SavedMarkdown) 
         )
       ),
       !supported && h2("div", { role: "alert" }, t2("archiveUnsupported")),
-      !canDelete && (checkingProjects ? h2("p", { role: "status" }, t2("archiveDeleteChecking")) : projectError ? h2(
-        "div",
-        { role: "alert" },
-        h2("p", null, t2("archiveDeleteCheckFailed"), " ", projectError),
-        button(t2("reload"), retryProjects, { disabled: busy || rule.busy })
-      ) : h2("p", null, t2(state.canDeleteArchivedSessions === false ? "archiveDeleteUnavailable" : "archiveDeleteHostOutdated"))),
+      !canDelete && h2("p", null, t2(state.canDeleteArchivedSessions === false ? "archiveDeleteUnavailable" : "archiveDeleteHostOutdated")),
       progress && h2("div", { role: "status" }, progress),
       result?.requestError && h2("div", { role: "alert", className: "dpm-error" }, result.requestError),
       result && !result.requestError && h2(
@@ -4159,70 +3976,37 @@ function factory(require2) {
   const React = require2("react");
   const h2 = React.createElement;
   const { useState, useEffect, useRef: useRef2, useSyncExternalStore } = React;
-  const baseCss = "\n.dpm button,.dpm input{font:inherit;color:inherit}.dpm button{cursor:pointer;border:1px solid var(--dsw-alias-border-l3,#555);background:transparent;border-radius:9px;padding:7px 11px}.dpm button:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm button:disabled{opacity:.45;cursor:default}.dpm input{box-sizing:border-box;background:transparent;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:9px;padding:10px;width:100%}.dpm-backdrop{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:1000;padding:20px}.dpm-dialog{box-sizing:border-box;width:min(660px,100%);max-height:85vh;overflow:auto;padding:24px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:20px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);box-shadow:0 24px 90px #0006}.dpm-head,.dpm-row,.dpm-foot{display:flex;align-items:center;gap:10px}.dpm-head{justify-content:space-between;margin-bottom:18px}.dpm h2{font-size:20px;margin:0}.dpm p{opacity:.7;font-size:13px;line-height:1.6}.dpm-list{display:grid;gap:10px;margin:16px 0}.dpm-card{padding:13px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px}.dpm-path{font-size:12px;opacity:.65;word-break:break-all;margin:6px 0 10px}.dpm-row{flex-wrap:wrap}.dpm-row .dpm-grow{flex:1;min-width:100px}.dpm-source{padding:12px 0;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-source input[type=radio]{width:auto}.dpm-source label{display:flex;gap:9px;align-items:center;word-break:break-all;font-size:13px}.dpm-source button{font-size:12px}.dpm-foot{justify-content:flex-end;margin-top:22px}.dpm .dpm-save{background:var(--dsw-alias-label-primary,#eee);color:var(--dsw-alias-bg-base,#292929)}.dpm .dpm-danger{color:#ef8880}.dpm-error{color:#ef8880;font-size:13px;margin-top:12px;white-space:pre-wrap}.dpm-badge{font-size:11px;color:#8bb6ed;margin-left:8px}.dpm-launch{width:100%;text-align:left}.dpm label.dpm-label{display:block;margin:16px 0 8px;font-size:13px}.dpm-dock{font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpm-mini{font-size:12px!important;padding:4px 8px!important}\n.dpm-menu{position:fixed;z-index:1100;box-sizing:border-box;max-height:calc(100vh - 16px);overflow:auto;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);border:1px solid var(--dsw-alias-border-l3,#555);box-shadow:0 12px 42px #0005}.dpm-menu button{display:block;text-align:left;width:100%;border:0}.dpm-menu button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-2px}.dpm-menu-title{opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.dpm-edit{width:min(520px,100%);padding:22px;border-radius:18px}.dpm-edit .dpm-head{margin-bottom:14px}.dpm-edit h2{font-size:20px}.dpm-edit .dpm-head button{border:0;padding:2px 6px;opacity:.65;font-size:19px}.dpm-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.dpm-name-field{display:flex;align-items:center;gap:12px;border:1px solid var(--dsw-alias-border-l3,#4c4c4c);border-radius:12px;padding-left:14px}.dpm-name-field:focus-within{border-color:var(--dsw-alias-state-business-primary,#81abc7);box-shadow:0 0 0 1px var(--dsw-alias-state-business-primary,#81abc7)}.dpm .dpm-name-field input{border:0;padding:12px 10px 12px 0;outline:0;min-width:0;font-size:13px}.dpm-folder-icon{width:18px;height:18px;flex:none;opacity:.55}.dpm-folder-box{border:1px solid var(--dsw-alias-border-l3,#424242);border-radius:12px;overflow:hidden}.dpm .dpm-source{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 12px;border-bottom:1px solid var(--dsw-alias-border-l3,#424242)}.dpm-source label{flex:1;min-width:0;cursor:pointer;gap:12px}.dpm-source input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}.dpm-source label:focus-within{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:4px;border-radius:4px}.dpm-folder-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:13px}.dpm-source[data-primary=true] .dpm-folder-icon{color:var(--dsw-alias-state-business-primary,#8bb6ed);opacity:1}.dpm-source .dpm-badge{margin:0;white-space:nowrap;font-size:11px}.dpm .dpm-source .dpm-folder-remove{border:0;padding:4px 6px;opacity:.55;font-size:16px}.dpm .dpm-folder-add{display:flex;align-items:center;gap:12px;border:0;border-radius:0;text-align:left;width:100%;min-height:48px;padding:0 14px;opacity:.7;font-size:13px}.dpm-edit .dpm-foot{margin-top:20px;gap:12px}.dpm-edit .dpm-foot .dpm-danger{margin-right:auto;background:#b04c3a20;border:0;font-size:13px}.dpm-edit .dpm-foot .dpm-cancel{border:0;opacity:.6}.dpm-edit .dpm-foot .dpm-save{padding:7px 15px;border:0;font-size:13px}.dpm-edit .dpm-edit-note{font-size:11px;opacity:.5;margin:6px 0 0}.dpm-primary-tooltip{position:fixed;z-index:900;box-sizing:border-box;width:300px;max-width:calc(100vw - 16px);padding:12px 15px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);box-shadow:0 8px 32px #0004;pointer-events:none}.dpm-primary-tooltip strong{font-size:13px}.dpm-primary-tooltip .dpm-path{margin:7px 0 0;opacity:.8}.dpm-primary-tooltip small{display:block;margin-top:7px;opacity:.5;font-size:11px}\n";
-  const folderCss = "\n.dpm-folder-main{display:flex;align-items:center;gap:12px;flex:1;min-width:0}.dpm .dpm-source{cursor:default}.dpm-source:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-3px}.dpm .dpm-set-primary{flex:none;visibility:hidden;opacity:0;pointer-events:none;border:0;padding:5px 8px;font-size:11px;color:var(--dsw-alias-state-business-primary,#8bb6ed);white-space:nowrap;transition:opacity .12s}.dpm-source:hover .dpm-set-primary,.dpm-source:focus-within .dpm-set-primary{visibility:visible;opacity:1;pointer-events:auto}@media(hover:none){.dpm .dpm-set-primary{visibility:visible;opacity:1;pointer-events:auto}}\n.dpm .dpm-source{flex-wrap:wrap;padding-top:8px;padding-bottom:8px}.dpm-folder-main{min-width:90px}.dpm-error{overflow-wrap:anywhere}.dpm select{font:inherit;color:inherit;background:var(--dsw-alias-bg-base,#292929);border:1px solid var(--dsw-alias-border-l3,#555);border-radius:9px;padding:7px}@media(prefers-reduced-motion:reduce){.dpm .dpm-set-primary{transition:none}}\n";
-  const compactCss = "\n.dpm-dialog{padding:16px;border-radius:14px}\n.dpm-edit{width:min(470px,100%);padding:16px;border-radius:14px}\n.dpm-head{margin-bottom:12px;gap:8px}\n.dpm h2,.dpm-edit h2{font-size:16px;line-height:1.35}\n.dpm-edit .dpm-head{margin-bottom:10px}\n.dpm-edit .dpm-head button{font-size:16px;padding:0 5px;line-height:20px}\n.dpm button{border-radius:8px;padding:4px 9px;font-size:13px;line-height:18px}\n.dpm .dpm-mini{padding:4px 8px;font-size:12px;line-height:16px}\n.dpm .dpm-dock{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none;width:24px;height:24px;padding:3px;border:0;border-radius:5px;color:var(--dsw-alias-label-secondary,#aaa);vertical-align:middle}.dpm-dock svg{width:16px;height:16px;pointer-events:none}.dpm .dpm-dock:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}\n.dpm input{border-radius:8px;padding:7px 9px;font-size:13px}\n.dpm select{padding:6px 8px;border-radius:8px;font-size:13px}\n.dpm label.dpm-label{display:block;margin:10px 0 6px;font-size:12px;opacity:.72}\n.dpm-name-field{gap:10px;border-radius:10px;padding-left:11px}\n.dpm .dpm-name-field input{padding:7px 8px 7px 0;font-size:13px}\n.dpm-folder-icon{width:16px;height:16px}\n.dpm-folder-box{border-radius:10px}\n.dpm .dpm-source{box-sizing:border-box;gap:7px;min-height:36px;padding:4px 10px}\n.dpm-source label{gap:9px}\n.dpm-folder-name{font-size:13px}\n.dpm-source .dpm-badge{font-size:10px;padding:1px 0}\n.dpm .dpm-source .dpm-copy-primary{display:inline-flex;align-items:center;gap:5px;padding:4px 6px;border:0;color:var(--dsw-alias-state-business-primary);font-size:11px}\n.dpm .dpm-source .dpm-folder-remove{font-size:15px;padding:2px 5px;line-height:1}\n.dpm .dpm-set-primary{padding:3px 7px;font-size:11px;line-height:16px}\n.dpm .dpm-source .dpm-mini{flex:none;border:0;padding:3px 7px;font-size:11px;line-height:16px;opacity:.55}\n.dpm .dpm-source .dpm-mini:hover{opacity:.9}\n.dpm .dpm-source .dpm-mini:focus-visible{opacity:1}\n.dpm .dpm-folder-add{min-height:36px;padding:0 11px;font-size:13px;gap:9px}\n.dpm-folder-main{gap:9px}\n.dpm-edit .dpm-foot{margin-top:12px;gap:8px}\n.dpm-edit .dpm-foot .dpm-danger{font-size:12px;padding:5px 10px}\n.dpm p{font-size:12px;line-height:1.5;margin:6px 0}\n.dpm-edit-note{font-size:11px;line-height:1.45;margin:8px 0 0;opacity:.6}\n.dpm-removed-folder{font-size:11px;line-height:1.45;margin-top:6px;color:var(--dsw-alias-label-secondary,#aaa);overflow-wrap:anywhere}.dpm .dpm-removed-folder .dpm-undo{font-size:11px;line-height:16px;padding:2px 6px}\n.dpm-list{gap:8px;margin:12px 0}\n.dpm-card{padding:10px;border-radius:10px}\n.dpm-path{font-size:12px;margin:4px 0 8px}\n.dpm-row{gap:6px}\n.dpm-searchbar{margin-top:7px}\n.dpm-row .dpm-grow{min-width:90px}\n.dpm-badge{font-size:11px;margin-left:6px}\n.dpm-error{font-size:12px;margin-top:8px}\n.dpm-menu{width:206px;padding:4px;border-radius:10px}\n.dpm-menu button{padding:5px 9px;font-size:13px;line-height:18px;border-radius:6px}\n.dpm-menu-title{padding:4px 9px;font-size:11px}\n.dpm-primary-tooltip{width:280px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.45}\n.dpm-primary-tooltip strong{font-size:13px;font-weight:600}\n.dpm-primary-tooltip .dpm-path{font-size:11px;margin:3px 0}\n.dpm-global{position:fixed;right:16px;bottom:52px;z-index:1200;max-width:min(420px,calc(100vw - 32px));padding:9px 11px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:10px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5}\n.dpm-global p{margin:3px 0}\n.dpm .dpm-global .dpm-mini{padding:3px 7px;font-size:11px}\n.dpm-browse{position:fixed;right:16px;bottom:16px;z-index:950;padding:5px 10px;font-size:12px;background:var(--dsw-alias-bg-base,#292929)!important}\n.dpm-backdrop{padding:16px}\n.dpm-dialog{max-height:88vh}\n.dpm-edit-note{max-height:3.2em;overflow:auto}\n";
+  const baseCss = "\n.dpm button,.dpm input{font:inherit;color:inherit}.dpm button{cursor:pointer;border:1px solid var(--dsw-alias-border-l3,#555);background:transparent;border-radius:9px;padding:7px 11px}.dpm button:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm button:disabled{opacity:.45;cursor:default}.dpm input{box-sizing:border-box;background:transparent;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:9px;padding:10px;width:100%}.dpm-backdrop{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:1000;padding:20px}.dpm-dialog{box-sizing:border-box;width:min(660px,100%);max-height:85vh;overflow:auto;padding:24px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:20px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);box-shadow:0 24px 90px #0006}.dpm-head,.dpm-row,.dpm-foot{display:flex;align-items:center;gap:10px}.dpm-head{justify-content:space-between;margin-bottom:18px}.dpm h2{font-size:20px;margin:0}.dpm p{opacity:.7;font-size:13px;line-height:1.6}.dpm-list{display:grid;gap:10px;margin:16px 0}.dpm-card{padding:13px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:12px}.dpm-path{font-size:12px;opacity:.65;word-break:break-all;margin:6px 0 10px}.dpm-row{flex-wrap:wrap}.dpm-row .dpm-grow{flex:1;min-width:100px}.dpm-foot{justify-content:flex-end;margin-top:22px}.dpm .dpm-save{background:var(--dsw-alias-label-primary,#eee);color:var(--dsw-alias-bg-base,#292929)}.dpm .dpm-danger{color:#ef8880}.dpm-error{color:#ef8880;font-size:13px;margin-top:12px;white-space:pre-wrap}.dpm-badge{font-size:11px;color:#8bb6ed;margin-left:8px}.dpm label.dpm-label{display:block;margin:16px 0 8px;font-size:13px}.dpm-mini{font-size:12px!important;padding:4px 8px!important}\n.dpm-menu{position:fixed;z-index:1100;box-sizing:border-box;max-height:calc(100vh - 16px);overflow:auto;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);border:1px solid var(--dsw-alias-border-l3,#555);box-shadow:0 12px 42px #0005}.dpm-menu button{display:block;text-align:left;width:100%;border:0}.dpm-menu button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-2px}.dpm-menu-title{opacity:.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.dpm-error{overflow-wrap:anywhere}.dpm select{font:inherit;color:inherit;background:var(--dsw-alias-bg-base,#292929);border:1px solid var(--dsw-alias-border-l3,#555);border-radius:9px;padding:7px}\n";
+  const compactCss = "\n.dpm-dialog{padding:16px;border-radius:14px}\n.dpm-head{margin-bottom:12px;gap:8px}\n.dpm h2{font-size:16px;line-height:1.35}\n.dpm button{border-radius:8px;padding:4px 9px;font-size:13px;line-height:18px}\n.dpm .dpm-mini{padding:4px 8px;font-size:12px;line-height:16px}\n.dpm input{border-radius:8px;padding:7px 9px;font-size:13px}\n.dpm select{padding:6px 8px;border-radius:8px;font-size:13px}\n.dpm label.dpm-label{display:block;margin:10px 0 6px;font-size:12px;opacity:.72}\n.dpm p{font-size:12px;line-height:1.5;margin:6px 0}\n.dpm-path{font-size:12px;margin:4px 0 8px}\n.dpm-row{gap:6px}\n.dpm-badge{font-size:11px;margin-left:6px}\n.dpm-error{font-size:12px;margin-top:8px}\n.dpm-menu{width:206px;padding:4px;border-radius:10px}\n.dpm-menu button{padding:5px 9px;font-size:13px;line-height:18px;border-radius:6px}\n.dpm-menu-title{padding:4px 9px;font-size:11px}\n.dpm-global{position:fixed;right:16px;bottom:52px;z-index:1200;max-width:min(420px,calc(100vw - 32px));padding:9px 11px;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:10px;background:var(--dsw-alias-bg-base,#292929);color:var(--dsw-alias-label-primary,#eee);white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5}\n.dpm-global p{margin:3px 0}\n.dpm .dpm-global .dpm-mini{padding:3px 7px;font-size:11px}\n";
   const pageCss = "\n.dpm-page{box-sizing:border-box;display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;height:100%;padding:calc(24px + var(--dsh-frame-top-clearance,0px)) 28px 24px max(28px,var(--dsh-frame-leading-clearance,0px));color:var(--dsw-alias-label-primary,#eee);background:var(--dsw-alias-bg-base,#292929)}\n.dpm-page-content{display:flex;flex:1;flex-direction:column;min-height:0;min-width:0}.dpm-table tr.dpm-card{border-radius:0;padding:0;border:0}.dpm-page-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}.dpm-page h1{font-weight:600;font-size:22px;line-height:1.3;margin:0}.dpm-page-header p{margin:5px 0 0}.dpm-page-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.dpm-page-toolbar input{flex:1;min-width:160px;max-width:540px}.dpm-page-toolbar label{display:flex;align-items:center;gap:8px;font-size:12px}.dpm-page-toolbar .dpm-save{margin-left:auto}\n.dpm-table-scroll{flex:1;min-height:0;overflow:auto;border-top:1px solid var(--dsw-alias-border-l3,#555);border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}.dpm-table th{position:sticky;top:0;z-index:1;background:var(--dsw-alias-bg-base,#292929);font-weight:500;font-size:12px;color:var(--dsw-alias-label-secondary,#aaa);padding:11px 12px;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table td{padding:13px 12px;vertical-align:top;border-bottom:1px solid var(--dsw-alias-border-l3,#555)}.dpm-table tr:last-child td{border-bottom:0}.dpm-table tbody tr:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff09)}.dpm-table td:first-child{min-width:140px;max-width:240px;overflow-wrap:anywhere}.dpm-table strong{font-weight:600}.dpm-table .dpm-path{min-width:180px;max-width:460px;opacity:.8;margin:0;line-height:1.6}.dpm-table .dpm-count{white-space:nowrap}.dpm-table .dpm-actions{width:max-content;white-space:nowrap}.dpm-table .dpm-row{gap:4px}.dpm-table .dpm-actions .dpm-row{flex-wrap:nowrap}.dpm-table .dpm-row button{font-size:12px;padding:3px 7px}.dpm-table .dpm-actions button{flex-shrink:0;white-space:nowrap}.dpm-table .dpm-badge{display:inline-block}.dpm-table-empty{text-align:center;padding:48px 16px!important}\n.dpm-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:14px;font-size:12px}.dpm-pagination label,.dpm-pagination nav{display:flex;align-items:center;gap:8px}.dpm-page :is(button,input,select):focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-page .dpm-error{margin:6px 0}.dpm-page-nav{display:flex;align-items:center;gap:8px;width:100%;text-align:left}\n@media(max-width:700px){.dpm-page{padding:16px 12px}.dpm-page-header{align-items:flex-start;margin-bottom:14px}.dpm-page h1{font-size:18px}.dpm-page-toolbar input{max-width:none}.dpm-page-toolbar .dpm-save{margin-left:0}.dpm-pagination{gap:10px}.dpm-table td,.dpm-table th{padding:10px 8px}}\n";
   const palette = { red: "#e27676", orange: "#df994f", yellow: "#c2ad44", green: "#64ae85", blue: "#6d9fe0", purple: "#ae8bda" };
   const isHexColor = (color) => typeof color === "string" && color.length === 7 && /^#[0-9a-f]{6}$/i.test(color);
   const colorValue = (color) => palette[color] || (isHexColor(color) ? color : void 0);
   const colorCss = '\n[data-dpm-label-color] > span[class*="_title"],[data-dpm-label-color] > span[class*="_projectText"] > span[class*="_title"]{color:var(--dpm-label-color)!important}\n.dpm-color-dot{display:inline-block;width:9px;height:9px;flex:none;border-radius:50%;background:var(--dpm-color,transparent);border:1px solid currentColor;box-sizing:border-box;vertical-align:middle;margin-right:7px}.dpm-sidebar-color{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:0;background:transparent;color:var(--dsw-alias-label-secondary,#aaa);border-radius:5px;cursor:pointer}.dpm-sidebar-color .dpm-color-dot{margin:0}.dpm-sidebar-color:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-sidebar-color:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:-2px}.dpm-color-menu button[aria-checked=true]{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}\n.dpm-color-custom{display:grid;gap:7px;margin:4px 6px;padding:9px 0 2px;border-top:1px solid var(--dsw-alias-border-l3,#555);font-size:12px}.dpm-color-inputs{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:7px}.dpm-color-custom input{height:30px;padding:4px 7px;border-radius:5px;min-width:0;font-size:12px}.dpm-color-custom input[type=color]{padding:2px;cursor:pointer}.dpm-color-custom input:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:1px}.dpm-color-custom input[aria-invalid=true]{border-color:#ef8880}.dpm-color-hint{font-size:11px;color:var(--dsw-alias-label-secondary,#aaa)}.dpm-color-custom button{border:1px solid var(--dsw-alias-border-l3,#555);padding:3px 8px;text-align:center}\n';
   const turnCss = "\n.dpm-turn-hidden{display:block!important}.dpm-turn-hidden:not(.dpm-turn-placeholder){height:0!important;min-height:0!important;margin-block:0!important;padding-block:0!important;border-block-width:0!important;overflow:hidden!important}.dpm-turn-hidden > :not(.dpm-turn-restore){display:none!important}\n.dpm-turn-placeholder{margin-block:0!important;padding-block:0!important}.dpm-turn-restore{display:flex;align-items:center;gap:8px;min-height:22px;padding:0;margin:0;color:var(--dsw-alias-label-secondary,#aaa);font-size:12px;line-height:22px}.dpm-turn-restore button,.dpm-turn-action{font:inherit;color:var(--dsw-alias-label-secondary,#aaa);background:transparent;border:0;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:12px}.dpm-turn-restore button:hover,.dpm-turn-action:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-turn-restore button:focus-visible,.dpm-turn-action:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}\n.dpm-turn-restore button{padding:0 4px;line-height:22px}.dpm-turn-action-seat{display:inline-flex;align-items:center;flex:none}.dpm-turn-hide-button{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:4px;flex:none}.dpm-turn-hide-button:disabled{opacity:.4;cursor:default}.dpm-turn-restore-all{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;padding:4px;flex:none;vertical-align:middle}\n";
-  const directoryCss = "\n.dpm-directory-button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:24px;padding:3px;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary,#aaa);cursor:pointer;vertical-align:middle;flex:none}.dpm-directory-button .dpm-folder-icon{width:16px;height:16px;opacity:1}.dpm-directory-button[data-override=true]{color:var(--dsw-alias-state-business-primary,#8bb6ed)}.dpm-directory-button:hover{background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-directory-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-directory-button:disabled{opacity:.4;cursor:default}.dpm-directory-mode{display:flex;align-items:center;gap:9px;margin:12px 0;cursor:pointer}.dpm .dpm-directory-mode input{width:auto;margin:0;accent-color:var(--dsw-alias-state-business-primary,#8bb6ed)}.dpm-directory-summary{padding:10px 0;border-bottom:1px solid var(--dsw-alias-border-l3,#444);font-size:12px}.dpm-directory-path{display:block;overflow-wrap:anywhere;margin:6px 0;line-height:1.5}.dpm .dpm-directory-folders{width:100%;max-width:100%;margin:0 0 8px}.dpm-directory-selected{font-size:12px;overflow-wrap:anywhere;line-height:1.6}.dpm .dpm-directory-note{margin:12px 0 0;line-height:1.6}.dpm .dpm-directory-restore{margin-right:auto}.dpm .dpm-directory-policy{display:grid;gap:8px;margin-top:14px;font-size:12px}.dpm-directory-policy select{max-width:100%}\n";
   const favoriteCss = "\n.dpm-page .dpm-tabs{flex-wrap:wrap}\n.dpm-favorite-content article p{opacity:1;font:inherit}.dpm-favorite-content a{color:var(--dsw-alias-state-business-primary);text-decoration:underline}\n.dpm-favorite-content :is(th,td){border:1px solid var(--dsw-alias-border-l3);padding:4px 8px}\n.dpm-code{background:var(--dsw-alias-interactive-bg-hover);padding:10px;border-radius:8px}.dpm-code .dpm-row{justify-content:flex-end}.dpm-code .dpm-row span{margin-right:auto}.dpm-code pre{margin-bottom:0}\n.dpm-tabs{display:flex;gap:8px;margin-bottom:16px}.dpm-tabs button[aria-pressed=true]{border-color:var(--dsw-alias-state-business-primary,#8bb6ed);background:var(--dsw-alias-interactive-bg-hover,#ffffff15)}.dpm-favorites{display:flex;flex-direction:column;flex:1;min-height:0}.dpm-favorite-columns{display:grid;grid-template-columns:minmax(220px,32%) minmax(0,1fr);flex:1;min-height:0;border-block:1px solid var(--dsw-alias-border-l3,#555)}.dpm-favorite-list{overflow:auto;padding:8px 12px 8px 0;border-right:1px solid var(--dsw-alias-border-l3,#555)}.dpm .dpm-favorite-item{display:block;width:100%;text-align:left;border:0;border-radius:6px;padding:12px;margin-bottom:4px}.dpm-favorite-item[aria-current=true]{background:var(--dsw-alias-interactive-bg-hover,#ffffff15);box-shadow:inset 3px 0 #c2ad44}.dpm-favorite-item strong{display:block;overflow-wrap:anywhere}.dpm-favorite-meta{display:block;font-size:12px;opacity:.65;line-height:1.6;overflow-wrap:anywhere}.dpm-favorite-snippet{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.6;margin-top:6px}.dpm-favorite-detail{overflow:auto;padding:16px 24px;min-width:0}.dpm-favorite-content{margin:20px 0;overflow-wrap:anywhere;font-size:14px;line-height:1.7}.dpm-favorite-content pre{overflow:auto;white-space:pre-wrap}.dpm-favorite-content table{display:block;overflow:auto}.dpm-favorite-content img{max-width:100%}.dpm-favorite-detail textarea{box-sizing:border-box;width:100%;min-height:88px;resize:vertical;font:inherit;color:inherit;background:transparent;border:1px solid var(--dsw-alias-border-l3,#555);border-radius:8px;padding:8px}.dpm-favorite-highlight{outline:2px solid #c2ad44;outline-offset:4px}.dpm-favorite-button{font:inherit;color:var(--dsw-alias-label-secondary,#aaa);background:transparent;border:0;border-radius:6px;cursor:pointer;padding:4px 6px;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px}.dpm-favorite-button[aria-pressed=true]{color:#c2ad44}.dpm-favorite-button:disabled{opacity:.4;cursor:default}.dpm-favorite-button:focus-visible,.dpm-favorite-detail textarea:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}@media(max-width:700px){.dpm-favorite-columns{display:flex;flex-direction:column;overflow:auto}.dpm-favorite-list{max-height:35vh;flex:none;border-right:0;border-bottom:1px solid var(--dsw-alias-border-l3,#555);padding:4px 0}.dpm-favorite-detail{overflow:visible;padding:16px 4px}}";
-  const css = baseCss + folderCss + compactCss + pageCss + colorCss + turnCss + directoryCss + favoriteCss;
-  const zh = { title: "\u9879\u76EE\u7BA1\u7406", edit: "\u7F16\u8F91\u9879\u76EE", add: "\u6DFB\u52A0\u9879\u76EE", name: "\u9879\u76EE\u540D\u79F0", folders: "\u6E90\u6587\u4EF6\u5939", primary: "\u4E3B\u8981\u76EE\u5F55", addFolder: "\u6DFB\u52A0\u6587\u4EF6\u5939", path: "\u8F93\u5165\u7EDD\u5BF9\u76EE\u5F55\u8DEF\u5F84", save: "\u4FDD\u5B58", cancel: "\u53D6\u6D88", close: "\u5173\u95ED", remove: "\u79FB\u9664\u672C\u5730\u9879\u76EE", removeFolder: "\u79FB\u9664", bind: "\u7528\u4E8E\u5F53\u524D\u804A\u5929", active: "\u5F53\u524D\u9879\u76EE", pin: "\u7F6E\u9876", unpin: "\u53D6\u6D88\u7F6E\u9876", newChat: "\u65B0\u5EFA\u4F1A\u8BDD", empty: "\u6682\u65E0\u9879\u76EE\uFF0C\u6DFB\u52A0\u9879\u76EE\u540E\u53EF\u8BBE\u7F6E\u591A\u4E2A\u6E90\u76EE\u5F55\u3002", needSession: "\u8BF7\u5148\u6253\u5F00\u6216\u521B\u5EFA\u4E00\u4E2A\u804A\u5929\uFF0C\u518D\u7BA1\u7406\u9879\u76EE\u3002", note: "\u4FDD\u5B58\u540E\u7ACB\u5373\u7528\u4E8E\u5F53\u524D\u804A\u5929\u3002\u540E\u7EED\u4FEE\u6539\u4E0E\u65B0\u547D\u4EE4\u9ED8\u8BA4\u4F7F\u7528\u4E3B\u8981\u76EE\u5F55\uFF1B\u5176\u4ED6\u6E90\u76EE\u5F55\u4F5C\u4E3A\u53EA\u8BFB\u53C2\u8003\u3002\u5DF2\u8FD0\u884C\u7684\u7EC8\u7AEF\u8FDB\u7A0B\u4FDD\u7559\u539F\u76EE\u5F55\u3002", removeConfirm: "\u4EC5\u79FB\u9664\u9879\u76EE\u914D\u7F6E\uFF0C\u4E0D\u5220\u9664\u78C1\u76D8\u6587\u4EF6\u3002\u786E\u8BA4\u79FB\u9664\uFF1F", reload: "\u5237\u65B0", conflict: "\u64CD\u4F5C\u5931\u8D25", browse: "\u9009\u62E9\u76EE\u5F55" };
-  const en2 = { title: "Projects", edit: "Edit project", add: "Add project", name: "Project name", folders: "Source folders", primary: "Primary", addFolder: "Add folder", path: "Absolute directory path", save: "Save", cancel: "Cancel", close: "Close", remove: "Remove project", removeFolder: "Remove", bind: "Use in this chat", active: "Current project", pin: "Pin", unpin: "Unpin", newChat: "New session", empty: "No projects. Add one to configure its source folders.", needSession: "Open or create a chat before managing projects.", note: "Subsequent edits and new commands use the primary directory. Other folders are read-only references. Existing terminal processes keep their cwd.", removeConfirm: "Remove project settings? Files on disk will be kept.", reload: "Refresh", conflict: "Operation failed", browse: "Choose directory" };
-  Object.assign(zh, { treeOrderUnavailable: "\u5F53\u524D\u5BBF\u4E3B\u4E0D\u652F\u6301\u9879\u76EE\u6392\u5E8F\uFF0C\u8BF7\u5347\u7EA7 Harness\u3002", treeProjectUnavailable: "\u9879\u76EE\u5DF2\u4E0D\u5B58\u5728\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002" });
-  Object.assign(en2, { treeOrderUnavailable: "This host does not support workspace ordering. Update Harness.", treeProjectUnavailable: "This project no longer exists. Refresh and try again." });
-  Object.assign(zh, { removeTreeConfirm: "\u79FB\u9664\u9879\u76EE\u914D\u7F6E\u5E76\u5220\u9664\u6240\u9009\u5DE5\u4F5C\u533A\uFF1F\u78C1\u76D8\u6587\u4EF6\u548C\u804A\u5929\u8BB0\u5F55\u4F1A\u4FDD\u7559\u3002" });
-  Object.assign(en2, { removeTreeConfirm: "Remove the project settings and delete the selected workspace? Files and chat history will be kept." });
-  Object.assign(zh, { manage: "\u9879\u76EE\u7BA1\u7406", openFolder: "\u6253\u5F00\u6587\u4EF6\u5939" });
-  Object.assign(en2, { manage: "Project management", openFolder: "Open folder" });
-  Object.assign(zh, { setPrimaryButton: "\u8BBE\u4E3A\u4E3B\u8981\u76EE\u5F55", saveNote: "\u4FDD\u5B58\u540E\u5173\u8054\u5F53\u524D\u804A\u5929\u3002\u5207\u6362\u4E3B\u8981\u76EE\u5F55\u4F1A\u6E05\u9664\u5F53\u524D\u804A\u5929\u7684\u4E13\u5C5E\u76EE\u5F55\uFF0C\u6539\u4E3A\u8DDF\u968F\u65B0\u4E3B\u8981\u76EE\u5F55\u3002" });
-  Object.assign(en2, { setPrimaryButton: "Set as primary", saveNote: "Saving links this chat to the project. Changing the primary directory clears this chat\u2019s override and follows the new primary." });
-  Object.assign(en2, { discard: "Discard unsaved changes?", search: "Search projects", noResults: "No matching projects.", sort: "Sort projects", orderName: "Name", orderRecent: "Recently used", copy: "Copy primary path", copied: "Path copied", clipboardUnavailable: "Clipboard is unavailable.", undo: "Undo", removedFolder: "Folder removed", bound: "Project applied", syncWarning: "Sidebar sync needs attention", retrySync: "Retry sidebar sync" });
-  Object.assign(zh, { discard: "\u653E\u5F03\u672A\u4FDD\u5B58\u7684\u4FEE\u6539\uFF1F", search: "\u641C\u7D22\u9879\u76EE", noResults: "\u6CA1\u6709\u5339\u914D\u7684\u9879\u76EE\u3002", sort: "\u9879\u76EE\u6392\u5E8F", orderName: "\u540D\u79F0", orderRecent: "\u6700\u8FD1\u4F7F\u7528", copy: "\u590D\u5236\u4E3B\u8981\u76EE\u5F55\u8DEF\u5F84", copied: "\u5DF2\u590D\u5236\u8DEF\u5F84", clipboardUnavailable: "\u526A\u8D34\u677F\u4E0D\u53EF\u7528\u3002", undo: "\u64A4\u9500", removedFolder: "\u5DF2\u79FB\u9664\u76EE\u5F55", bound: "\u5DF2\u5E94\u7528\u9879\u76EE", syncWarning: "\u4FA7\u8FB9\u680F\u540C\u6B65\u9700\u8981\u91CD\u8BD5", retrySync: "\u91CD\u8BD5\u4FA7\u8FB9\u680F\u540C\u6B65" });
-  Object.assign(zh, { needSession: "\u8BF7\u5148\u6253\u5F00\u6216\u521B\u5EFA\u4E00\u4E2A\u804A\u5929\uFF0C\u518D\u6DFB\u52A0\u3001\u7F16\u8F91\u6216\u5207\u6362\u9879\u76EE\u3002" });
-  Object.assign(en2, { needSession: "Open or create a chat to add, edit or apply a project." });
-  Object.assign(zh, { backToChat: "\u8FD4\u56DE\u804A\u5929", pageHint: "\u96C6\u4E2D\u7BA1\u7406\u9879\u76EE\u4E0E\u5DE5\u4F5C\u76EE\u5F55", projectCount: "\u9879\u76EE\u603B\u6570", folderCount: "\u6E90\u76EE\u5F55\u6570", actions: "\u64CD\u4F5C", pageSize: "\u6BCF\u9875", previousPage: "\u4E0A\u4E00\u9875", nextPage: "\u4E0B\u4E00\u9875", pageStatus: "\u7B2C {page} / {pages} \u9875\uFF0C\u5171 {count} \u4E2A\u9879\u76EE", loading: "\u6B63\u5728\u52A0\u8F7D\u9879\u76EE\u2026" });
-  Object.assign(en2, { backToChat: "Back to chat", pageHint: "Manage projects and working directories", projectCount: "Total projects", folderCount: "Folders", actions: "Actions", pageSize: "Per page", previousPage: "Previous page", nextPage: "Next page", pageStatus: "Page {page} / {pages}, {count} projects", loading: "Loading projects\u2026" });
+  const css = baseCss + compactCss + pageCss + colorCss + turnCss + favoriteCss;
+  const zh = { title: "Workdock", save: "\u4FDD\u5B58", cancel: "\u53D6\u6D88", close: "\u5173\u95ED", pin: "\u7F6E\u9876", unpin: "\u53D6\u6D88\u7F6E\u9876", reload: "\u5237\u65B0", conflict: "\u64CD\u4F5C\u5931\u8D25", backToChat: "\u8FD4\u56DE\u804A\u5929", clipboardUnavailable: "\u526A\u8D34\u677F\u4E0D\u53EF\u7528\u3002", treeProjectUnavailable: "\u5DE5\u4F5C\u533A\u5DF2\u4E0D\u5B58\u5728\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002", treeOrderUnavailable: "\u5F53\u524D\u5BBF\u4E3B\u4E0D\u652F\u6301\u5DE5\u4F5C\u533A\u6392\u5E8F\u3002" };
+  const en2 = { title: "Workdock", save: "Save", cancel: "Cancel", close: "Close", pin: "Pin", unpin: "Unpin", reload: "Refresh", conflict: "Operation failed", backToChat: "Back to chat", clipboardUnavailable: "Clipboard is unavailable.", treeProjectUnavailable: "Workspace no longer exists. Refresh and try again.", treeOrderUnavailable: "Workspace ordering is unavailable." };
   Object.assign(zh, { colorLabel: "\u989C\u8272\u6807\u8BB0", colorNone: "\u65E0\u989C\u8272", colorSaved: "\u989C\u8272\u6807\u8BB0\u5DF2\u66F4\u65B0", colorCustom: "\u81EA\u5B9A\u4E49\u989C\u8272", colorPicker: "\u9009\u62E9\u81EA\u5B9A\u4E49\u989C\u8272", colorHex: "HEX \u8272\u503C", colorHexHint: "\u683C\u5F0F\uFF1A#RRGGBB\uFF0C\u5982 #FF8800", colorApply: "\u5E94\u7528", red: "\u7EA2\u8272", orange: "\u6A59\u8272", yellow: "\u9EC4\u8272", green: "\u7EFF\u8272", blue: "\u84DD\u8272", purple: "\u7D2B\u8272" });
   Object.assign(en2, { colorLabel: "Color label", colorNone: "No color", colorSaved: "Color label updated", colorCustom: "Custom color", colorPicker: "Choose custom color", colorHex: "HEX color", colorHexHint: "Format: #RRGGBB, e.g. #FF8800", colorApply: "Apply", red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", blue: "Blue", purple: "Purple" });
   Object.assign(zh, { hideTurn: "\u9690\u85CF\u672C\u8F6E", hiddenTurn: "\u672C\u8F6E\u5BF9\u8BDD\u5DF2\u9690\u85CF", restoreTurn: "\u6062\u590D\u663E\u793A", restoreTurns: "\u6062\u590D\u5168\u90E8\u9690\u85CF\u8F6E\u6B21", hideTurnNote: "\u4EC5\u5728\u5F53\u524D\u6D4F\u89C8\u5668\u9690\u85CF\uFF1B\u539F\u59CB\u5386\u53F2\u548C\u6A21\u578B\u4E0A\u4E0B\u6587\u4E0D\u53D8\uFF0C\u4E0D\u51CF\u5C11\u4E0A\u4E0B\u6587\u7528\u91CF\u3002", hideStorageError: "\u65E0\u6CD5\u4FDD\u5B58\u9690\u85CF\u72B6\u6001\uFF0C\u8BF7\u68C0\u67E5\u6D4F\u89C8\u5668\u672C\u5730\u5B58\u50A8\u6743\u9650\u3002" });
   Object.assign(en2, { hideTurn: "Hide turn", hiddenTurn: "This turn is hidden", restoreTurn: "Show turn", restoreTurns: "Show all hidden turns", hideTurnNote: "Hidden only in this browser. History and model context are unchanged; context usage is not reduced.", hideStorageError: "Cannot save hidden turns. Check browser local storage permissions." });
-  Object.assign(zh, { sessionDirectory: "\u4F1A\u8BDD\u5DE5\u4F5C\u76EE\u5F55", setSessionDirectory: "\u8BBE\u7F6E\u5DE5\u4F5C\u76EE\u5F55\u2026", directoryFollow: "\u8DDF\u968F\u9879\u76EE\u76EE\u5F55", directoryCustom: "\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55", directoryInitial: "\u4F1A\u8BDD\u521D\u59CB\u76EE\u5F55", directoryCurrent: "\u5F53\u524D\u751F\u6548\u76EE\u5F55", directoryChoose: "\u9009\u62E9\u5176\u4ED6\u76EE\u5F55\u2026", directoryPick: "\u9009\u62E9\u4F1A\u8BDD\u5DE5\u4F5C\u76EE\u5F55", directorySaved: "\u4F1A\u8BDD\u5DE5\u4F5C\u76EE\u5F55\u5DF2\u66F4\u65B0\uFF0C\u5BF9\u540E\u7EED\u64CD\u4F5C\u751F\u6548", directoryNote: "\u4EC5\u5F71\u54CD\u5F53\u524D\u4F1A\u8BDD\u540E\u7EED\u64CD\u4F5C\uFF1B\u5176\u4ED6\u4F1A\u8BDD\u3001\u9879\u76EE\u4E3B\u8981\u76EE\u5F55\u53CA\u5DF2\u8FD0\u884C\u8FDB\u7A0B\u4E0D\u53D8\u3002\u9009\u62E9\u5176\u4ED6\u76EE\u5F55\u4E0D\u4F1A\u81EA\u52A8\u83B7\u5F97\u989D\u5916\u8BBF\u95EE\u6743\u9650\u3002", directoryOutside: "\u8BE5\u76EE\u5F55\u4E0D\u5728\u9879\u76EE\u6E90\u76EE\u5F55\u4E2D\uFF1B\u5B9E\u9645\u8BBF\u95EE\u4ECD\u53D7 Harness \u6743\u9650\u548C\u6C99\u7BB1\u7B56\u7565\u9650\u5236\u3002", directoryLoading: "\u6B63\u5728\u8BFB\u53D6\u5DE5\u4F5C\u76EE\u5F55\u2026", directoryRestore: "\u6062\u590D\u8DDF\u968F\u9879\u76EE", directorySwitch: "\u5207\u6362\u9879\u76EE\u65F6\u5982\u4F55\u5904\u7406\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55\uFF1F", directoryKeep: "\u4FDD\u7559\u4F1A\u8BDD\u4E13\u5C5E\u76EE\u5F55", directoryPolicy: "\u8BF7\u9009\u62E9\u5904\u7406\u65B9\u5F0F", directoryRetry: "\u91CD\u65B0\u8BFB\u53D6\u76EE\u5F55", directorySource: "\u6765\u6E90" });
-  Object.assign(en2, { sessionDirectory: "Session working directory", setSessionDirectory: "Set working directory\u2026", directoryFollow: "Follow project directory", directoryCustom: "Session-specific directory", directoryInitial: "Initial session directory", directoryCurrent: "Effective directory", directoryChoose: "Choose another directory\u2026", directoryPick: "Choose session working directory", directorySaved: "Session working directory updated for subsequent work", directoryNote: "Only subsequent work in this session changes. Other sessions, the project primary and running processes are unchanged. Choosing a directory does not grant additional access.", directoryOutside: "This directory is outside the project folders. Harness permissions and sandbox rules still apply.", directoryLoading: "Loading working directory\u2026", directoryRestore: "Follow project again", directorySwitch: "How should the session directory change with this project?", directoryKeep: "Keep session-specific directory", directoryPolicy: "Choose how to proceed", directoryRetry: "Reload directory", directorySource: "Source" });
-  Object.assign(zh, { favorites: "\u6536\u85CF\u56DE\u590D", favorite: "\u6536\u85CF\u56DE\u590D", unfavorite: "\u53D6\u6D88\u6536\u85CF", favoriteSaved: "\u5DF2\u6536\u85CF\uFF0C\u53EF\u5728\u9879\u76EE\u7BA1\u7406\u7684\u300C\u6536\u85CF\u56DE\u590D\u300D\u4E2D\u67E5\u627E", favoriteRemoved: "\u5DF2\u53D6\u6D88\u6536\u85CF", favoriteSearch: "\u641C\u7D22\u6B63\u6587\u3001\u6807\u9898\u3001\u5907\u6CE8\u6216\u4F1A\u8BDD", favoriteAll: "\u5168\u90E8\u9879\u76EE", favoriteUnassigned: "\u672A\u5173\u8054\u9879\u76EE", favoriteProject: "\u6240\u5C5E\u9879\u76EE", favoriteEmpty: "\u6682\u65E0\u6536\u85CF\u3002\u5728\u56DE\u590D\u64CD\u4F5C\u680F\u70B9\u51FB\u661F\u6807\uFF0C\u5373\u53EF\u5728\u8FD9\u91CC\u67E5\u627E\u3002", favoriteNoResults: "\u6CA1\u6709\u5339\u914D\u7684\u6536\u85CF\uFF0C\u8BD5\u8BD5\u5176\u4ED6\u5173\u952E\u8BCD\u6216\u5168\u90E8\u9879\u76EE\u3002", favoriteSelect: "\u9009\u62E9\u4E00\u6761\u6536\u85CF\u67E5\u770B\u5B8C\u6574\u56DE\u590D\u3002", favoriteTitle: "\u6536\u85CF\u6807\u9898", favoriteNote: "\u6211\u7684\u5907\u6CE8", favoriteUpdated: "\u6536\u85CF\u5DF2\u66F4\u65B0", favoriteSource: "\u56DE\u5230\u539F\u5BF9\u8BDD", favoriteMissing: "\u6765\u6E90\u4E0D\u53EF\u7528\u6216\u5DF2\u5220\u9664\uFF0C\u6536\u85CF\u5FEB\u7167\u4ECD\u4FDD\u7559\u3002", favoriteCopy: "\u590D\u5236\u56DE\u590D", favoriteCode: "\u4EE3\u7801", favoriteWrap: "\u81EA\u52A8\u6362\u884C", favoriteUnwrap: "\u53D6\u6D88\u6362\u884C", favoriteFootnotes: "\u811A\u6CE8", favoriteCopied: "\u56DE\u590D\u5DF2\u590D\u5236", favoriteLoading: "\u6B63\u5728\u8BFB\u53D6\u6536\u85CF\u2026", favoriteSnapshot: "\u6536\u85CF\u65F6\u7684\u56DE\u590D\u5FEB\u7167\uFF1B\u9644\u4EF6\u6587\u4EF6\u4E0D\u53E6\u884C\u5907\u4EFD\u3002", favoriteDiscard: "\u653E\u5F03\u6536\u85CF\u6807\u9898\u6216\u5907\u6CE8\u7684\u672A\u4FDD\u5B58\u4FEE\u6539\uFF1F", favoritePending: "\u751F\u6210\u5B8C\u6210\u540E\u53EF\u6536\u85CF", favoriteReload: "\u91CD\u65B0\u8BFB\u53D6\u6536\u85CF" });
-  Object.assign(en2, { favorites: "Saved replies", favorite: "Save reply", unfavorite: "Unsave reply", favoriteSaved: "Reply saved. Find it in Projects > Saved replies.", favoriteRemoved: "Reply unsaved", favoriteSearch: "Search content, title, notes or session", favoriteAll: "All projects", favoriteUnassigned: "No project", favoriteProject: "Project", favoriteEmpty: "No saved replies. Use the star in a reply action bar to save one.", favoriteNoResults: "No matching replies. Try other keywords or all projects.", favoriteSelect: "Select a saved reply to read it in full.", favoriteTitle: "Saved title", favoriteNote: "My notes", favoriteUpdated: "Saved reply updated", favoriteSource: "Back to original chat", favoriteMissing: "The source is unavailable or deleted. The saved snapshot is kept.", favoriteCopy: "Copy reply", favoriteCode: "Code", favoriteWrap: "Wrap lines", favoriteUnwrap: "Unwrap lines", favoriteFootnotes: "Footnotes", favoriteCopied: "Reply copied", favoriteLoading: "Loading saved replies\u2026", favoriteSnapshot: "Snapshot at save time. Attachment files are not backed up.", favoriteDiscard: "Discard unsaved title or notes?", favoritePending: "Save after generation completes", favoriteReload: "Reload saved replies" });
+  Object.assign(zh, { favorites: "\u6536\u85CF\u56DE\u590D", favorite: "\u6536\u85CF\u56DE\u590D", unfavorite: "\u53D6\u6D88\u6536\u85CF", favoriteSaved: "\u5DF2\u6536\u85CF\uFF0C\u53EF\u5728 Workdock \u7684\u300C\u6536\u85CF\u56DE\u590D\u300D\u4E2D\u67E5\u627E", favoriteRemoved: "\u5DF2\u53D6\u6D88\u6536\u85CF", favoriteSearch: "\u641C\u7D22\u6B63\u6587\u3001\u6807\u9898\u3001\u5907\u6CE8\u6216\u4F1A\u8BDD", favoriteAll: "\u5168\u90E8\u5DE5\u4F5C\u533A", favoriteUnassigned: "\u672A\u5173\u8054\u5DE5\u4F5C\u533A", favoriteProject: "\u6240\u5C5E\u5DE5\u4F5C\u533A", favoriteEmpty: "\u6682\u65E0\u6536\u85CF\u3002\u5728\u56DE\u590D\u64CD\u4F5C\u680F\u70B9\u51FB\u661F\u6807\uFF0C\u5373\u53EF\u5728\u8FD9\u91CC\u67E5\u627E\u3002", favoriteNoResults: "\u6CA1\u6709\u5339\u914D\u7684\u6536\u85CF\uFF0C\u8BD5\u8BD5\u5176\u4ED6\u5173\u952E\u8BCD\u6216\u5168\u90E8\u5DE5\u4F5C\u533A\u3002", favoriteSelect: "\u9009\u62E9\u4E00\u6761\u6536\u85CF\u67E5\u770B\u5B8C\u6574\u56DE\u590D\u3002", favoriteTitle: "\u6536\u85CF\u6807\u9898", favoriteNote: "\u6211\u7684\u5907\u6CE8", favoriteUpdated: "\u6536\u85CF\u5DF2\u66F4\u65B0", favoriteSource: "\u56DE\u5230\u539F\u5BF9\u8BDD", favoriteMissing: "\u6765\u6E90\u4E0D\u53EF\u7528\u6216\u5DF2\u5220\u9664\uFF0C\u6536\u85CF\u5FEB\u7167\u4ECD\u4FDD\u7559\u3002", favoriteCopy: "\u590D\u5236\u56DE\u590D", favoriteCode: "\u4EE3\u7801", favoriteWrap: "\u81EA\u52A8\u6362\u884C", favoriteUnwrap: "\u53D6\u6D88\u6362\u884C", favoriteFootnotes: "\u811A\u6CE8", favoriteCopied: "\u56DE\u590D\u5DF2\u590D\u5236", favoriteLoading: "\u6B63\u5728\u8BFB\u53D6\u6536\u85CF\u2026", favoriteSnapshot: "\u6536\u85CF\u65F6\u7684\u56DE\u590D\u5FEB\u7167\uFF1B\u9644\u4EF6\u6587\u4EF6\u4E0D\u53E6\u884C\u5907\u4EFD\u3002", favoriteDiscard: "\u653E\u5F03\u6536\u85CF\u6807\u9898\u6216\u5907\u6CE8\u7684\u672A\u4FDD\u5B58\u4FEE\u6539\uFF1F", favoritePending: "\u751F\u6210\u5B8C\u6210\u540E\u53EF\u6536\u85CF", favoriteReload: "\u91CD\u65B0\u8BFB\u53D6\u6536\u85CF" });
+  Object.assign(en2, { favorites: "Saved replies", favorite: "Save reply", unfavorite: "Unsave reply", favoriteSaved: "Reply saved. Find it in Workdock > Saved replies.", favoriteRemoved: "Reply unsaved", favoriteSearch: "Search content, title, notes or session", favoriteAll: "All workspaces", favoriteUnassigned: "No workspace", favoriteProject: "Workspace", favoriteEmpty: "No saved replies. Use the star in a reply action bar to save one.", favoriteNoResults: "No matching replies. Try other keywords or all workspaces.", favoriteSelect: "Select a saved reply to read it in full.", favoriteTitle: "Saved title", favoriteNote: "My notes", favoriteUpdated: "Saved reply updated", favoriteSource: "Back to original chat", favoriteMissing: "The source is unavailable or deleted. The saved snapshot is kept.", favoriteCopy: "Copy reply", favoriteCode: "Code", favoriteWrap: "Wrap lines", favoriteUnwrap: "Unwrap lines", favoriteFootnotes: "Footnotes", favoriteCopied: "Reply copied", favoriteLoading: "Loading saved replies\u2026", favoriteSnapshot: "Snapshot at save time. Attachment files are not backed up.", favoriteDiscard: "Discard unsaved title or notes?", favoritePending: "Save after generation completes", favoriteReload: "Reload saved replies" });
   Object.assign(zh, { copyCode: "\u590D\u5236\u4EE3\u7801", codeCopied: "\u4EE3\u7801\u5DF2\u590D\u5236" });
   Object.assign(en2, { copyCode: "Copy code", codeCopied: "Code copied" });
+  Object.assign(zh, { moveProject: "\u79FB\u52A8\u5230\u9879\u76EE", moveEmpty: "\u6CA1\u6709\u5176\u4ED6\u53EF\u7528\u9879\u76EE", moveDone: "\u5DF2\u79FB\u52A8\u4F1A\u8BDD\uFF0C\u5DE5\u4F5C\u76EE\u5F55\u4FDD\u6301\u4E0D\u53D8", moveBusy: "\u6B63\u5728\u79FB\u52A8\u4F1A\u8BDD\u2026" });
+  Object.assign(en2, { moveProject: "Move to project", moveEmpty: "No other projects available", moveDone: "Session moved. Working directory unchanged.", moveBusy: "Moving session\u2026" });
   Object.assign(zh, archiveZh);
   Object.assign(en2, archiveEn);
-  function folderLabel(path, folders) {
-    const parts = path.replace(/[\\/]+$/, "").split(/[\\/]/);
-    for (let n = 1; n <= parts.length; n++) {
-      const suffix = parts.slice(-n).join("/");
-      if (folders.filter((other) => other.replace(/[\\/]+$/, "").split(/[\\/]/).slice(-n).join("/").toLowerCase() === suffix.toLowerCase()).length === 1) return suffix;
-    }
-    return path;
-  }
-  const folderName = (path) => path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
-  function FolderIcon({ add = false }) {
-    return h2(
-      "svg",
-      { className: "dpm-folder-icon", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, "aria-hidden": true },
-      h2("path", { d: add ? "M14 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v4" : "M3 8h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2" }),
-      add && h2("path", { d: "M18 15v7m-3.5-3.5h7" })
-    );
-  }
   return {
-    inject: ["slots", "layout", "remote", "remote.directoryPicker", "remote.session", "sessions", "workspaces", "uiWorkspace", "locale", "contextMenus"],
+    inject: ["slots", "layout", "remote", "remote:session", "sessions", "workspaces", "uiWorkspace", "locale", "contextMenus"],
     apply(ctx) {
-      ctx.effect(() => ctx.locale.register("dsh-workdock", { zh: { ...zh, ...moveZh }, en: { ...en2, ...moveEn } }));
+      ctx.effect(() => ctx.locale.register("dsh-workdock", { zh, en: en2 }));
       ctx.inject?.(["modelDirectories"], (scope) => registerModelPicker(scope, React));
       const t2 = ctx.locale.bind("dsh-workdock");
-      let notice = null, syncWarnings = [];
+      let notice = null;
       const noticeListeners = /* @__PURE__ */ new Set();
       let noticeVersion = 0, noticeTimer = null;
       const NOTICE_LIFETIME = 3e3;
@@ -4251,20 +4035,7 @@ function factory(require2) {
         if (!error && NOTICE_LIFETIME > 0) noticeTimer = setTimeout(dismissNotice, NOTICE_LIFETIME);
         publishNotice();
       }
-      function updateWarnings(warnings) {
-        syncWarnings = warnings;
-        publishNotice();
-      }
       ctx.effect(() => () => clearNoticeTimer());
-      async function copyPath(path) {
-        try {
-          if (!navigator.clipboard?.writeText) throw new Error(t2("clipboardUnavailable"));
-          await navigator.clipboard.writeText(path);
-          announce(t2("copied") + ": " + path);
-        } catch (e2) {
-          announce(e2.message, true);
-        }
-      }
       const HIDDEN_TURNS_KEY = "dsh-workdock-hidden-turns:v1:";
       const validTurn = (value) => typeof value === "string" && /^(0|[1-9]\d*)$/.test(value) && Number.isSafeInteger(Number(value));
       const hiddenTurns = /* @__PURE__ */ new Map(), hiddenListeners = /* @__PURE__ */ new Set();
@@ -4458,13 +4229,6 @@ function factory(require2) {
           style.remove();
         };
       });
-      let projectCache = [];
-      let projectVersion = 0;
-      const projectListeners = /* @__PURE__ */ new Set();
-      const projectSource = { subscribe(fn) {
-        projectListeners.add(fn);
-        return () => projectListeners.delete(fn);
-      }, getSnapshot: () => projectVersion };
       let colorCache = {}, colorRequest = null, colorVersion = 0;
       const colorListeners = /* @__PURE__ */ new Set();
       const colorSource = { subscribe(fn) {
@@ -4476,10 +4240,6 @@ function factory(require2) {
         colorVersion++;
         for (const fn of colorListeners) fn();
       }
-      const workspaceColorTarget = (workspace) => {
-        const project = matchingProject(workspace);
-        return project ? { target: "project", id: project.id } : { target: "workspace", id: workspace.workspaceId };
-      };
       const colorFor = (target) => colorCache["".concat(target.target, ":").concat(target.id)] ?? null;
       function openColor(target, trigger) {
         const rect = trigger.getBoundingClientRect();
@@ -4487,42 +4247,6 @@ function factory(require2) {
       }
       function ColorDot({ color }) {
         return h2("span", { className: "dpm-color-dot", style: { "--dpm-color": colorValue(color) }, "aria-hidden": true });
-      }
-      let refreshNativeCards = () => {
-      };
-      let hover = null;
-      const hoverListeners = /* @__PURE__ */ new Set();
-      const hoverSource = { subscribe(listener) {
-        hoverListeners.add(listener);
-        return () => hoverListeners.delete(listener);
-      }, getSnapshot: () => hover };
-      const matchingProject = (workspace) => projectCache.find((p) => p.primary === workspace.path) ?? projectCache.find((p) => p.sessionRoots.includes(workspace.path));
-      let syncWorkspaceMenu = () => {
-      };
-      function publishHover(value) {
-        hover = value;
-        for (const listener of hoverListeners) listener();
-      }
-      let treeRequest = null;
-      let requestSequence = 0;
-      const treeListeners = /* @__PURE__ */ new Set();
-      const treeSource = {
-        subscribe(listener) {
-          treeListeners.add(listener);
-          return () => treeListeners.delete(listener);
-        },
-        getSnapshot: () => treeRequest
-      };
-      function publishTree(value) {
-        publishHover(null);
-        treeRequest = value;
-        for (const listener of treeListeners) listener();
-      }
-      async function openNewSession(workspaceId, beforeOpen) {
-        const sessionId = await ctx.sessions.create({ workspaceId });
-        beforeOpen?.();
-        ctx.layout.selectPanel(null);
-        ctx.uiWorkspace.openSession(sessionId);
       }
       const TREE_PINS_KEY = "dsh-workdock-pinned-workspaces", TREE_ORDER_KEY = "dsh-workdock-workspace-unpinned-order";
       function readWorkspaceIds(key) {
@@ -4595,133 +4319,7 @@ function factory(require2) {
           reconcileTreePins();
         }
       }
-      ctx.effect(() => {
-        function projectRow(target) {
-          if (!(target instanceof Element) || target.closest('[data-row-key^="session:"]')) return null;
-          return target.closest('[data-row-key^="workspace:"]') ?? target.querySelector(':scope > [data-row-key^="workspace:"]');
-        }
-        const hiddenNativeCards = /* @__PURE__ */ new Map();
-        const nativeSelector = '[style*="--dsh-hover-preview-fade"][aria-label]';
-        function suppressNativeCards() {
-          const workspaces = ctx.workspaces.list.getSnapshot().items;
-          for (const node of document.querySelectorAll(nativeSelector)) {
-            const label = node.getAttribute("aria-label") || "";
-            const workspace = workspaces.find((item) => matchingProject(item) && label.endsWith(": " + item.path) && node.textContent.startsWith(item.title));
-            if (workspace) {
-              if (!hiddenNativeCards.has(node)) hiddenNativeCards.set(node, { display: node.style.getPropertyValue("display"), priority: node.style.getPropertyPriority("display") });
-              node.style.setProperty("display", "none", "important");
-            } else if (hiddenNativeCards.has(node)) {
-              const previous = hiddenNativeCards.get(node);
-              node.style.setProperty("display", previous.display, previous.priority);
-              hiddenNativeCards.delete(node);
-            }
-          }
-          for (const node of hiddenNativeCards.keys()) if (!node.isConnected) hiddenNativeCards.delete(node);
-        }
-        refreshNativeCards = suppressNativeCards;
-        const observer = new MutationObserver((records) => {
-          if (records.some((record) => [...record.addedNodes].some((node) => node instanceof Element && (node.matches(nativeSelector) || node.querySelector(nativeSelector))))) suppressNativeCards();
-        });
-        observer.observe(document.body, { childList: true, subtree: true });
-        function onProjectOver(event) {
-          if (!(event.target instanceof Element) || treeRequest || ctx.contextMenus?.active?.getSnapshot()?.kind === "workspace") return;
-          const row = projectRow(event.target);
-          if (!row || event.target.closest('[data-row-key^="session:"]')) {
-            publishHover(null);
-            return;
-          }
-          const workspace = ctx.workspaces.list.getSnapshot().items.find((item) => item.workspaceId === row.getAttribute("data-row-key").slice(10));
-          const project = workspace && matchingProject(workspace);
-          if (!project) return;
-          event.stopPropagation();
-          suppressNativeCards();
-          if (event.target.closest("button")) {
-            publishHover(null);
-            return;
-          }
-          if (hover?.row !== row) publishHover({ row, workspace, project });
-        }
-        function onProjectOut(event) {
-          if (hover && !hover.row.contains(event.relatedTarget)) {
-            event.stopPropagation();
-            publishHover(null);
-          }
-        }
-        const clearHover = () => publishHover(null);
-        document.addEventListener("pointerover", onProjectOver, true);
-        document.addEventListener("pointerenter", onProjectOver, true);
-        document.addEventListener("mouseenter", onProjectOver, true);
-        document.addEventListener("mouseover", onProjectOver, true);
-        document.addEventListener("pointerout", onProjectOut, true);
-        document.addEventListener("mouseout", onProjectOut, true);
-        document.addEventListener("focusin", onProjectOver, true);
-        document.addEventListener("focusout", onProjectOut, true);
-        document.addEventListener("scroll", clearHover, true);
-        window.addEventListener("resize", clearHover);
-        function addWorkspaceButton(target) {
-          if (!(target instanceof Element)) return null;
-          return target.closest('button[aria-label="\u6DFB\u52A0\u5DE5\u4F5C\u533A"],button[aria-label="Add workspace"]');
-        }
-        const unsubscribeMenu = ctx.contextMenus?.active?.subscribe?.(() => {
-          if (hover && ctx.contextMenus.active.getSnapshot()?.kind === "workspace") clearHover();
-        });
-        function onAddPointer(event) {
-          if (event.button === 0 && addWorkspaceButton(event.target)) event.stopPropagation();
-        }
-        function onAddClick(event) {
-          if (!addWorkspaceButton(event.target)) return;
-          event.preventDefault();
-          event.stopPropagation();
-          publishTree({ add: true, sequence: ++requestSequence });
-        }
-        document.addEventListener("pointerdown", onAddPointer, true);
-        document.addEventListener("click", onAddClick, true);
-        return () => {
-          unsubscribeMenu?.();
-          observer.disconnect();
-          refreshNativeCards = () => {
-          };
-          for (const [node, previous] of hiddenNativeCards) node.style.setProperty("display", previous.display, previous.priority);
-          hiddenNativeCards.clear();
-          document.removeEventListener("pointerover", onProjectOver, true);
-          document.removeEventListener("pointerenter", onProjectOver, true);
-          document.removeEventListener("mouseenter", onProjectOver, true);
-          document.removeEventListener("mouseover", onProjectOver, true);
-          document.removeEventListener("pointerout", onProjectOut, true);
-          document.removeEventListener("mouseout", onProjectOut, true);
-          document.removeEventListener("focusin", onProjectOver, true);
-          document.removeEventListener("focusout", onProjectOut, true);
-          document.removeEventListener("scroll", clearHover, true);
-          window.removeEventListener("resize", clearHover);
-          document.removeEventListener("pointerdown", onAddPointer, true);
-          document.removeEventListener("click", onAddClick, true);
-          publishTree(null);
-        };
-      });
-      const directoryCache = /* @__PURE__ */ new Map(), directoryEpochs = /* @__PURE__ */ new Map(), directoryListeners = /* @__PURE__ */ new Set();
-      let directoryVersion = 0, directoryRequest = null;
-      const directorySource = { subscribe(fn) {
-        directoryListeners.add(fn);
-        return () => directoryListeners.delete(fn);
-      }, getSnapshot: () => directoryVersion };
-      function publishDirectory() {
-        directoryVersion++;
-        for (const fn of directoryListeners) fn();
-      }
-      function openSessionDirectory(sessionId, trigger) {
-        if (!sessionId) return;
-        const sessions = ctx.sessions.list.getSnapshot().byId;
-        if (!(sessions[sessionId]?.retainedBy?.mainView > 0)) ctx.uiWorkspace.openSession(sessionId);
-        directoryRequest = { sessionId, trigger };
-        publishDirectory();
-      }
-      const moves = installMoves(ctx, t2, call, announce);
-      let moveEpoch = 0;
       async function call(sessionId, args, signal) {
-        const epoch = moveEpoch;
-        const directoryRead = sessionId && (["list", "get_session_directory", "set_session_directory"].includes(args.action) || args.moveFrom !== void 0);
-        const directoryEpoch = directoryRead ? (directoryEpochs.get(sessionId) || 0) + 1 : 0;
-        if (directoryRead) directoryEpochs.set(sessionId, directoryEpoch);
         const base = new URL(document.baseURI);
         base.search = "";
         base.hash = "";
@@ -4737,36 +4335,10 @@ function factory(require2) {
         signal?.throwIfAborted();
         if (!response.ok || !result.ok) throw new Error(result.error || t2("conflict"));
         const value = result.value;
-        if (args.action === "move_destinations") return value;
-        if (["save", "bind", "remove"].includes(args.action)) moveEpoch++;
-        if (args.action !== "list" || epoch === moveEpoch) moves.update(args, value, sessionId);
-        if (sessionId && value.sessionDirectory && (directoryEpochs.get(sessionId) === directoryEpoch || args.action === "set_session_directory")) {
-          if (args.action === "set_session_directory") directoryEpochs.set(sessionId, (directoryEpochs.get(sessionId) || 0) + 1);
-          directoryCache.set(sessionId, value.sessionDirectory);
-          publishDirectory();
-        }
-        if (["list", "save", "bind"].includes(args.action)) updateWarnings(value.syncWarnings || []);
-        if (args.action === "list") projectCache = value.projects;
         if (args.action === "list" || args.action === "set_color") {
           colorCache = value.colors || {};
           colorVersion++;
           for (const fn of colorListeners) fn();
-        } else if (args.action === "save" && value.project) projectCache = [...projectCache.filter((p) => p.id !== value.project.id), value.project];
-        else if (args.action === "remove") projectCache = projectCache.filter((p) => p.id !== args.id);
-        if (["list", "save", "remove"].includes(args.action)) syncWorkspaceMenu();
-        if (args.action === "remove") {
-          delete colorCache["project:".concat(args.id)];
-          colorVersion++;
-          for (const fn of colorListeners) fn();
-        }
-        if (["save", "bind", "remove"].includes(args.action)) {
-          projectVersion++;
-          for (const fn of projectListeners) fn();
-        }
-        refreshNativeCards();
-        if (hover) {
-          const project = matchingProject(hover.workspace);
-          publishHover(project ? { ...hover, project } : null);
         }
         return value;
       }
@@ -4958,9 +4530,9 @@ function factory(require2) {
           return h2("pre", null, text);
         }
       });
-      function FavoritesPanel({ projects, activeProjectId, onGuard }) {
+      function FavoritesPanel({ workspaces, onGuard }) {
         useSyncExternalStore(favoriteSource.subscribe, favoriteSource.getSnapshot);
-        const [filter, setFilter] = useState(activeProjectId || "*"), [search, setSearch] = useState(""), [selected, setSelected] = useState(null), [draft, setDraft] = useState(null), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [error, setError] = useState("");
+        const [filter, setFilter] = useState("*"), [search, setSearch] = useState(""), [selected, setSelected] = useState(null), [draft, setDraft] = useState(null), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [error, setError] = useState("");
         const lock = useRef2(false), epoch = useRef2(0);
         const item = favorites.find((value) => value.id === selected), dirty = Boolean(item && draft && (draft.title !== item.title || draft.note !== item.note));
         const dirtyRef = useRef2(false);
@@ -5004,7 +4576,7 @@ function factory(require2) {
           setDraft(next ? { title: next.title, note: next.note } : null);
           setError("");
         }
-        const known = new Map(projects.map((project) => [project.id, project.title]));
+        const known = new Map(workspaces.map((w) => [w.workspaceId, w.title]));
         for (const value of favorites) if (value.projectId && !known.has(value.projectId)) known.set(value.projectId, value.projectTitle);
         function snippet(value) {
           const at = query ? value.content.toLowerCase().indexOf(query) : -1;
@@ -5082,201 +4654,6 @@ function factory(require2) {
           )
         );
       }
-      function SessionDirectoryButton({ sessionId }) {
-        useSyncExternalStore(directorySource.subscribe, directorySource.getSnapshot);
-        const version = useSyncExternalStore(projectSource.subscribe, projectSource.getSnapshot);
-        const [error, setError] = useState("");
-        useEffect(() => {
-          let alive = true;
-          const refresh = () => {
-            if (sessionId) call(sessionId, { action: "get_session_directory" }).then(() => {
-              if (alive) setError("");
-            }).catch((e2) => {
-              if (alive) setError(e2.message);
-            });
-          };
-          refresh();
-          window.addEventListener("focus", refresh);
-          return () => {
-            alive = false;
-            window.removeEventListener("focus", refresh);
-          };
-        }, [sessionId, version]);
-        const info = directoryCache.get(sessionId), source = info?.source === "session" ? "directoryCustom" : info?.source === "project" ? "directoryFollow" : "directoryInitial";
-        const title = t2("sessionDirectory") + "\n" + (error || info?.validationError || (!info ? t2("directoryLoading") : (info.effectivePath || "\u2014") + "\n" + t2("directorySource") + ": " + t2(source)));
-        return h2("button", { type: "button", className: "dpm-directory-button", disabled: !sessionId, title, "aria-label": t2("sessionDirectory"), "aria-haspopup": "dialog", "data-override": info?.source === "session", onClick: (e2) => openSessionDirectory(sessionId, e2.currentTarget) }, h2(FolderIcon));
-      }
-      function SessionDirectoryOverlay() {
-        useSyncExternalStore(directorySource.subscribe, directorySource.getSnapshot);
-        const request = directoryRequest, dialog = useRef2(null), current = useRef2(request), lock = useRef2(false);
-        current.current = request;
-        const [info, setInfo] = useState(null), [path, setPath] = useState(null), [mode, setMode] = useState("follow"), [error, setError] = useState(""), [busy, setBusy] = useState(false), [loading, setLoading] = useState(false);
-        const dirty = Boolean(info) && (mode === "custom" ? path : null) !== info.path;
-        const close = () => {
-          if (lock.current) return;
-          directoryRequest = null;
-          publishDirectory();
-          request?.trigger?.focus({ preventScroll: true });
-        };
-        async function load(target = request) {
-          if (!target || lock.current) return;
-          lock.current = true;
-          setLoading(true);
-          setError("");
-          try {
-            const value = await call(target.sessionId, { action: "get_session_directory" });
-            if (current.current !== target) return;
-            if (!value.sessionDirectory) throw new Error(t2("needSession"));
-            setInfo(value.sessionDirectory);
-            setPath(value.sessionDirectory.path);
-            setMode(value.sessionDirectory.path ? "custom" : "follow");
-            setError(value.sessionDirectory.validationError || "");
-          } catch (e2) {
-            if (current.current === target) setError(e2.message);
-          } finally {
-            if (current.current === target) {
-              lock.current = false;
-              setLoading(false);
-            }
-          }
-        }
-        useEffect(() => {
-          current.current = request;
-          setInfo(null);
-          setPath(null);
-          setMode("follow");
-          setError("");
-          setBusy(false);
-          setLoading(false);
-          lock.current = false;
-          if (request) {
-            load(request);
-            dialog.current?.focus();
-          }
-          return () => {
-            current.current = null;
-          };
-        }, [request]);
-        useEffect(() => {
-          if (!request || !dirty) return;
-          const unload = (e2) => {
-            e2.preventDefault();
-            e2.returnValue = "";
-          };
-          window.addEventListener("beforeunload", unload);
-          return () => window.removeEventListener("beforeunload", unload);
-        }, [request, dirty]);
-        async function pick() {
-          if (lock.current) return;
-          const target = request;
-          lock.current = true;
-          setBusy(true);
-          setError("");
-          try {
-            const response = await ctx.remote.directoryPicker.pick();
-            if (!response.ok) throw new Error(response.error.message);
-            if (current.current === target && response.value?.trim()) {
-              setPath(response.value.trim());
-              setMode("custom");
-            }
-          } catch (e2) {
-            if (current.current === target) setError(e2.message);
-          } finally {
-            if (current.current === target) {
-              lock.current = false;
-              setBusy(false);
-            }
-          }
-        }
-        async function save(follow = false) {
-          if (lock.current || !info || !follow && mode === "custom" && !path) return;
-          const target = request;
-          lock.current = true;
-          setBusy(true);
-          setError("");
-          try {
-            await call(target.sessionId, { action: "set_session_directory", path: follow || mode === "follow" ? null : path, directoryRevision: info.revision });
-            if (current.current === target) {
-              lock.current = false;
-              close();
-              announce(t2("directorySaved"));
-            }
-          } catch (e2) {
-            if (current.current === target) setError(e2.message);
-          } finally {
-            if (current.current === target) {
-              lock.current = false;
-              setBusy(false);
-            }
-          }
-        }
-        function keyboard(e2) {
-          if (e2.key === "Escape") {
-            e2.preventDefault();
-            e2.stopPropagation();
-            close();
-          }
-          if (e2.key === "Enter" && (e2.ctrlKey || e2.metaKey)) {
-            e2.preventDefault();
-            if (dirty) save();
-          }
-          if (e2.key === "Tab") {
-            const nodes = [...dialog.current.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled)")];
-            if (!nodes.length) {
-              e2.preventDefault();
-              return;
-            }
-            const first = nodes[0], last = nodes[nodes.length - 1];
-            if (e2.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) {
-              e2.preventDefault();
-              last.focus();
-            } else if (!e2.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) {
-              e2.preventDefault();
-              first.focus();
-            }
-          }
-        }
-        if (!request) return null;
-        const disabled = busy || loading, folders = info?.folders || [];
-        const button = (label, onClick, props = {}) => h2("button", { type: "button", disabled, onClick, ...props }, label);
-        return h2("div", { className: "dpm" }, h2("style", null, css), h2("div", { className: "dpm-backdrop", "data-window-drag-exclude": "", onClick: (e2) => {
-          if (e2.target === e2.currentTarget) close();
-        } }, h2(
-          "section",
-          { className: "dpm-dialog dpm-edit", ref: dialog, role: "dialog", "aria-modal": true, "aria-label": t2("sessionDirectory"), "aria-busy": disabled, tabIndex: -1, onKeyDown: keyboard },
-          h2("div", { className: "dpm-head" }, h2("h2", null, t2("sessionDirectory")), button("\xD7", () => close(), { "aria-label": t2("close") })),
-          loading && h2("p", { role: "status" }, t2("directoryLoading")),
-          info && h2(
-            React.Fragment,
-            null,
-            h2("div", { className: "dpm-directory-summary" }, t2("directoryCurrent"), h2("strong", { className: "dpm-directory-path" }, info.effectivePath || "\u2014"), t2("directorySource") + ": " + t2(info.source === "session" ? "directoryCustom" : info.source === "project" ? "directoryFollow" : "directoryInitial")),
-            h2("label", { className: "dpm-directory-mode" }, h2("input", { type: "radio", name: "dpm-directory-mode", value: "follow", checked: mode === "follow", disabled, onChange: () => setMode("follow") }), t2("directoryFollow")),
-            h2("div", { className: "dpm-path" }, info.projectPrimary || t2("directoryInitial")),
-            h2("label", { className: "dpm-directory-mode" }, h2("input", { type: "radio", name: "dpm-directory-mode", value: "custom", checked: mode === "custom", disabled, onChange: () => {
-              setMode("custom");
-              if (!path) setPath(info.effectivePath || folders[0] || null);
-            } }), t2("directoryCustom")),
-            mode === "custom" && h2(
-              "div",
-              null,
-              folders.length > 0 && h2("select", { className: "dpm-directory-folders", "aria-label": t2("directoryCustom"), disabled, value: folders.includes(path) ? path : "", onChange: (e2) => setPath(e2.target.value || null) }, h2("option", { value: "", disabled: true }, t2("directoryChoose")), folders.map((folder) => h2("option", { key: folder, value: folder }, folder))),
-              h2("div", { className: "dpm-directory-selected" }, path || t2("directoryPick")),
-              button(t2("directoryChoose"), pick),
-              path && !folders.includes(path) && h2("p", { className: "dpm-directory-note" }, t2("directoryOutside"))
-            ),
-            h2("p", { className: "dpm-directory-note" }, t2("directoryNote"))
-          ),
-          error && h2("div", { className: "dpm-error", role: "alert" }, error),
-          h2(
-            "div",
-            { className: "dpm-foot" },
-            info?.path && button(t2("directoryRestore"), () => save(true), { className: "dpm-directory-restore" }),
-            error && button(t2("directoryRetry"), () => load()),
-            button(t2("cancel"), () => close(), { className: "dpm-cancel" }),
-            button(t2("save"), () => save(), { className: "dpm-save", disabled: disabled || !info || !dirty || mode === "custom" && !path })
-          )
-        )));
-      }
       const PAGE_ID = "dsh-workdock-projects";
       ctx.effect(() => {
         const mounted = /* @__PURE__ */ new Map();
@@ -5303,7 +4680,7 @@ function factory(require2) {
               mounted.delete(row);
               continue;
             }
-            const target = isSession ? { target: "session", id: key.slice(8) } : workspaceColorTarget(workspace);
+            const target = isSession ? { target: "session", id: key.slice(8) } : { target: "workspace", id: workspace.workspaceId };
             let button = mounted.get(row);
             if (!button) {
               button = document.createElement("button");
@@ -5342,7 +4719,6 @@ function factory(require2) {
         const observer = new MutationObserver(sync);
         observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-row-key"] });
         colorListeners.add(sync);
-        projectListeners.add(sync);
         const unsubscribe = ctx.workspaces.list.subscribe?.(sync);
         sync();
         call(void 0, { action: "list" }).catch((e2) => announce(e2.message, true));
@@ -5350,7 +4726,6 @@ function factory(require2) {
           observer.disconnect();
           unsubscribe?.();
           colorListeners.delete(sync);
-          projectListeners.delete(sync);
           for (const [row, button] of mounted) {
             clearLabel(row);
             button.remove();
@@ -5459,524 +4834,62 @@ function factory(require2) {
           error && h2("div", { className: "dpm-error", role: "alert" }, error)
         ));
       }
-      function openProjects() {
-        publishTree(null);
-        ctx.layout.selectPanel(PAGE_ID);
-      }
       const { useArchive, ArchivePanel } = createArchive(React, ctx, t2, announce, (sessionIds) => call(void 0, { action: "delete_archived_sessions", sessionIds }), SavedMarkdown);
-      function ProjectPage() {
-        return h2(Manager, { page: true, archive: useArchive(), initialOpen: true, hiddenLauncher: true });
-      }
-      function Manager({ sessionId: providedId, dock = false, page = false, archive, initialProject = null, initialOpen = false, hiddenLauncher = false, workspaceId, onClose }) {
-        const [tab, setTab] = useState("projects");
-        const favoriteGuard = useRef2(null);
-        const [restoring, setRestoring] = useState(false);
-        function changeTab(value) {
-          if (value === tab) return;
-          if (favoriteGuard.current && !favoriteGuard.current()) return;
-          setTab(value);
-        }
-        const version = useSyncExternalStore(projectSource.subscribe, projectSource.getSnapshot);
-        useSyncExternalStore(colorSource.subscribe, colorSource.getSnapshot);
-        const sessions = useSyncExternalStore(ctx.sessions.list.subscribe, ctx.sessions.list.getSnapshot);
-        const sessionId = providedId ?? Object.values(sessions.byId).find((s) => (s.retainedBy.mainView ?? 0) > 0)?.id;
-        const [open, setOpen] = useState(initialOpen), [state, setState] = useState({ projects: [], activeProjectId: null, directoryWarnings: [] });
-        const [draft, setDraft] = useState(initialProject), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-        const [search, setSearch] = useState(""), [sort, setSort] = useState(() => {
-          try {
-            return localStorage.getItem("dsh-workdock-sort") || "name";
-          } catch {
-            return "name";
-          }
-        });
-        const [pageNumber, setPageNumber] = useState(1), [pageSize, setPageSize] = useState(() => {
-          try {
-            const size = Number(localStorage.getItem("dsh-workdock-page-size"));
-            return [10, 25, 50, 100].includes(size) ? size : 25;
-          } catch {
-            return 25;
-          }
-        });
-        const [loading, setLoading] = useState(true), [launching, setLaunching] = useState(false);
-        const launcher = useRef2(null);
-        const [directoryWarnings, setDirectoryWarnings] = useState([]), [removed, setRemoved] = useState(null);
-        const [directoryPolicy, setDirectoryPolicy] = useState("");
-        const dialog = useRef2(null), nameInput = useRef2(null), generation = useRef2(0), lock = useRef2(false), checkGeneration = useRef2(0);
-        const baseline = useRef2(JSON.stringify(initialProject)), manualName = useRef2(Boolean(initialProject?.title)), undoTimer = useRef2(null), draftEpoch = useRef2(0);
-        const currentId = useRef2(sessionId);
-        currentId.current = sessionId;
-        const dirty = Boolean(draft) && JSON.stringify(draft) !== baseline.current;
-        function clearUndo() {
-          clearTimeout(undoTimer.current);
-          setRemoved(null);
-        }
-        useEffect(() => () => {
-          clearTimeout(undoTimer.current);
-          checkGeneration.current++;
-        }, []);
+      const subscribeSessions = (listener) => ctx.sessions.list.subscribe(listener);
+      const readSessions = () => ctx.sessions.list.getSnapshot();
+      function WorkdockPage() {
+        const archive = useArchive(), favoriteGuard = useRef2(null);
+        const [tab, setTab] = useState("favorites"), [restoring, setRestoring] = useState(false);
+        const [state, setState] = useState({ canDeleteArchivedSessions: false });
+        const sessions = useSyncExternalStore(subscribeSessions, readSessions);
         useEffect(() => {
-          if (!dirty) return;
-          const unload = (e2) => {
-            e2.preventDefault();
-            e2.returnValue = "";
-          };
-          window.addEventListener("beforeunload", unload);
-          return () => window.removeEventListener("beforeunload", unload);
-        }, [dirty]);
-        async function refresh(id2 = sessionId) {
-          const token = ++generation.current;
-          setLoading(true);
-          try {
-            const value = await call(id2, { action: "list" });
-            if (token === generation.current && id2 === currentId.current) setState(value);
-          } finally {
-            if (token === generation.current && id2 === currentId.current) setLoading(false);
-          }
-        }
-        useEffect(() => {
-          refresh().catch((e2) => setError(e2.message));
-          return () => {
-            generation.current++;
-          };
-        }, [sessionId, open, version]);
-        useEffect(() => {
-          setLaunching(false);
-          return () => {
-            launcher.current = null;
-          };
-        }, [sessionId]);
-        async function openCurrentProject() {
-          if (!sessionId || launcher.current) return;
-          const request = { sessionId };
-          launcher.current = request;
-          setLaunching(true);
-          setError("");
-          const token = ++generation.current;
-          try {
-            const value = await call(sessionId, { action: "list" });
-            if (launcher.current !== request || currentId.current !== sessionId) return;
-            const project = value.projects.find((p) => p.id === value.activeProjectId);
-            if (value.activeProjectId && !project) throw new Error(t2("conflict"));
-            if (token === generation.current) {
-              setState(value);
-              setLoading(false);
-            }
-            publishTree({ project: project ? structuredClone(project) : { title: "", folders: [], primary: "" }, sessionId, sequence: ++requestSequence });
-          } catch (e2) {
-            if (launcher.current === request && currentId.current === sessionId) {
-              setError(e2.message);
-              announce(e2.message, true);
-            }
-          } finally {
-            if (launcher.current === request) {
-              launcher.current = null;
-              setLaunching(false);
-              if (token === generation.current) setLoading(false);
-            }
-          }
-        }
-        function close(force = false) {
-          if (!force && favoriteGuard.current && !favoriteGuard.current()) return;
-          if (!force && dirty && !window.confirm(t2("discard"))) return;
-          clearUndo();
-          checkGeneration.current++;
-          draftEpoch.current++;
-          setDraft(null);
-          setError("");
-          if (page) {
-            if (!draft) ctx.layout.selectPanel(null);
-            return;
-          }
-          setOpen(false);
-          onClose?.();
-        }
-        useEffect(() => {
-          if (!open || page && !draft) return;
-          const before = document.activeElement;
-          if (!draft) dialog.current?.focus();
-          return () => {
-            if (before?.isConnected) before.focus();
-          };
-        }, [open, Boolean(draft)]);
-        useEffect(() => {
-          if (page) dialog.current?.focus();
-        }, []);
-        useEffect(() => {
-          if (open && draft) nameInput.current?.focus();
-        }, [open, Boolean(draft)]);
-        async function action(args) {
-          if (lock.current) return null;
-          if (["save", "bind"].includes(args.action) && !sessionId) {
-            setError(t2("needSession"));
-            return null;
-          }
-          lock.current = true;
-          setBusy(true);
-          setError("");
-          try {
-            const result = await call(sessionId, args);
-            if (workspaceId && args.action === "remove") await ctx.workspaces.delete(workspaceId);
-            if (!["save", "bind"].includes(args.action)) await refresh().catch((e2) => setError(e2.message));
-            return result;
-          } catch (e2) {
-            setError(e2.message);
-            return null;
-          } finally {
-            lock.current = false;
-            setBusy(false);
-          }
-        }
-        function edit(p) {
-          if (!sessionId) {
-            setError(t2("needSession"));
-            return;
-          }
-          clearUndo();
-          draftEpoch.current++;
-          checkGeneration.current++;
-          const next = p ? structuredClone(p) : { title: "", folders: [], primary: "" };
-          baseline.current = JSON.stringify(next);
-          manualName.current = Boolean(p?.title);
-          setDraft(next);
-          setDirectoryPolicy("");
-          setError("");
-          setDirectoryWarnings((state.directoryWarnings || []).filter((w) => w.projectId === p?.id));
-        }
-        async function checkPaths(folders) {
-          const token = ++checkGeneration.current;
-          try {
-            const value = await call(void 0, { action: "check_directories", folders });
-            if (token === checkGeneration.current) setDirectoryWarnings(value.directoryWarnings || []);
-          } catch (e2) {
-            if (token === checkGeneration.current) setError(e2.message);
-          }
-        }
-        useEffect(() => {
-          if (draft) checkPaths(draft.folders);
-        }, [draft?.folders]);
-        async function pick() {
-          if (lock.current) return;
-          lock.current = true;
-          setBusy(true);
-          setError("");
-          const epoch = draftEpoch.current;
-          try {
-            const response = await ctx.remote.directoryPicker.pick();
-            if (!response.ok) throw new Error(response.error.message);
-            const path = response.value?.trim();
-            if (path && epoch === draftEpoch.current) setDraft((d) => {
-              if (!d) return d;
-              return { ...d, title: !d.title && !manualName.current ? folderName(path) : d.title, folders: [.../* @__PURE__ */ new Set([...d.folders, path])], primary: d.primary || path };
-            });
-          } catch (e2) {
-            setError(e2.message);
-          } finally {
-            lock.current = false;
-            setBusy(false);
-          }
-        }
-        function removeFolder(folder) {
-          clearUndo();
-          setRemoved({ folder, index: draft.folders.indexOf(folder), before: draft.folders[draft.folders.indexOf(folder) - 1], after: draft.folders[draft.folders.indexOf(folder) + 1], wasPrimary: draft.primary === folder });
-          setDraft((d) => ({ ...d, folders: d.folders.filter((f) => f !== folder), primary: d.primary === folder ? "" : d.primary }));
-          undoTimer.current = setTimeout(() => setRemoved(null), 8e3);
-        }
-        function undo() {
-          const item = removed;
-          clearUndo();
-          if (!item) return;
-          setDraft((d) => {
-            const folders = [...d.folders];
-            if (!folders.includes(item.folder)) {
-              const after = folders.indexOf(item.after), before = folders.indexOf(item.before);
-              folders.splice(after >= 0 ? after : before >= 0 ? before + 1 : Math.min(item.index, folders.length), 0, item.folder);
-            }
-            return { ...d, folders, primary: item.wasPrimary && !d.primary ? item.folder : d.primary };
+          const controller = new AbortController();
+          call(void 0, { action: "list" }, controller.signal).then(setState).catch((error) => {
+            if (!controller.signal.aborted) announce(error.message, true);
           });
+          return () => controller.abort();
+        }, []);
+        function changeTab(value) {
+          if (value === tab || restoring || favoriteGuard.current && !favoriteGuard.current()) return;
+          if (value === null) ctx.layout.selectPanel(null);
+          else setTab(value);
         }
-        const primaryChanged = state.projects.some((p) => p.id === draft?.id && p.primary !== draft.primary);
-        const needsDirectoryPolicy = Boolean(!primaryChanged && state.sessionDirectory?.path && draft && draft.id !== state.activeProjectId);
-        const valid = Boolean(sessionId && draft?.title.trim() && draft.primary && draft.folders.includes(draft.primary) && (!needsDirectoryPolicy || directoryPolicy));
-        async function save() {
-          if (!valid || lock.current) return;
-          if (await action({ action: "save", ...draft, ...needsDirectoryPolicy ? { directoryPolicy } : {}, ...(primaryChanged || needsDirectoryPolicy) && state.sessionDirectory ? { directoryRevision: state.sessionDirectory.revision } : {} })) close(true);
-        }
-        async function newChat(p) {
-          if (lock.current) return;
-          lock.current = true;
-          setBusy(true);
-          setError("");
-          try {
-            await call(void 0, { action: "touch", id: p.id });
-            const workspace = await ctx.workspaces.create({ path: p.primary });
-            await openNewSession(workspace.workspaceId, () => close(true));
-          } catch (e2) {
-            setError(e2.message);
-          } finally {
-            lock.current = false;
-            setBusy(false);
-          }
-        }
-        function keyboard(e2) {
-          if (e2.key === "Enter" && (e2.ctrlKey || e2.metaKey)) {
-            e2.preventDefault();
-            e2.stopPropagation();
-            if (draft) save();
-            return;
-          }
-          if (e2.key === "Escape") {
-            e2.preventDefault();
-            e2.stopPropagation();
-            if (!busy) close();
-          }
-          if (e2.key === "Tab") {
-            const nodes = [...dialog.current.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]')];
-            if (!nodes.length) {
-              e2.preventDefault();
-              return;
-            }
-            const first = nodes[0], last = nodes[nodes.length - 1];
-            if (e2.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) {
-              e2.preventDefault();
-              last.focus();
-            } else if (!e2.shiftKey && document.activeElement === last) {
-              e2.preventDefault();
-              first.focus();
-            }
-          }
-        }
-        const button = (text, onClick, props = {}) => h2("button", { type: "button", disabled: busy || restoring, onClick, ...props }, text);
-        const active = state.projects.find((p) => p.id === state.activeProjectId);
-        const query = search.trim().toLowerCase();
-        const compare = (a, b) => a.localeCompare(b);
-        const ordered = state.projects.filter((p) => [p.title, p.primary, ...p.folders].some((v) => v.toLowerCase().includes(query))).sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || (sort === "recent" ? (b.lastUsedAt || 0) - (a.lastUsedAt || 0) : compare(a.title, b.title)) || compare(a.id, b.id));
-        const pages = Math.max(1, Math.ceil(ordered.length / pageSize)), currentPage = Math.min(pageNumber, pages);
-        const visible = ordered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-        useEffect(() => {
-          setPageNumber((n) => Math.min(n, pages));
-        }, [pages]);
-        const warnings = (items, projectId) => items.filter((w) => !projectId || w.projectId === projectId).map((w) => h2("div", { key: w.path, className: "dpm-error", role: "status" }, w.path + ": " + w.error));
-        const projectActions = (p) => h2("div", { className: "dpm-row" }, button(t2("edit"), () => edit(p), { disabled: busy || !sessionId }), button(t2("colorLabel"), (e2) => openColor({ target: "project", id: p.id }, e2.currentTarget)), button(t2("newChat"), () => newChat(p)), button(t2(p.pinned ? "unpin" : "pin"), () => action({ action: "pin", id: p.id })), button(t2("openFolder"), () => action({ action: "open_folder", id: p.id })));
+        const button = (text, value) => h2("button", { type: "button", disabled: restoring, onClick: () => changeTab(value), "aria-pressed": value === null ? void 0 : tab === value }, text);
         return h2(
           "div",
-          { className: page ? "dpm dpm-page" : "dpm" },
+          { className: "dpm dpm-page" },
           h2("style", null, css),
-          !hiddenLauncher && h2("button", { type: "button", className: dock ? "dpm-dock" : "dpm-launch", onClick: dock ? openCurrentProject : openProjects, disabled: dock && (loading || busy || launching || !sessionId), title: dock ? active ? t2("edit") + ": " + active.title + "\n" + active.primary : t2("add") : active?.primary, "aria-label": dock ? active ? t2("edit") + ": " + active.title : t2("add") : void 0, "aria-haspopup": dock ? "dialog" : void 0 }, dock ? h2("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinejoin: "round", strokeLinecap: "round", "aria-hidden": true }, h2("path", { d: "m12 3-9 5 9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" })) : "\u25B1 " + t2("title")),
-          page && h2(
+          h2(
             "section",
-            { className: "dpm-page-content", ref: draft ? void 0 : dialog, tabIndex: -1, "aria-label": t2("title"), inert: Boolean(draft) },
-            h2("header", { className: "dpm-page-header" }, h2("div", null, h2("h1", null, t2("title")), h2("p", null, tab === "archive" ? t2("archiveHint") : t2("pageHint") + " \xB7 " + t2("projectCount") + ": " + state.projects.length)), button(t2("backToChat"), () => close())),
+            { className: "dpm-page-content", "aria-label": t2("title") },
+            h2("header", { className: "dpm-page-header" }, h2("div", null, h2("h1", null, t2("title")), tab === "archive" && h2("p", null, t2("archiveHint"))), button(t2("backToChat"), null)),
             h2(
               "nav",
               { className: "dpm-tabs", "aria-label": t2("title") },
-              button(t2("title"), () => changeTab("projects"), { "aria-pressed": tab === "projects" }),
-              button(t2("favorites"), () => changeTab("favorites"), { "aria-pressed": tab === "favorites" }),
-              button(t2("archived") + (archive && archive.phase !== "pending" && archive.state !== "error" ? " (".concat(archive.archivedSessionIds.length, ")") : ""), () => changeTab("archive"), { "aria-pressed": tab === "archive" })
+              button(t2("favorites"), "favorites"),
+              button(t2("archived") + (archive && archive.phase !== "pending" && archive.state !== "error" ? " (" + archive.archivedSessionIds.length + ")" : ""), "archive")
             ),
-            tab === "favorites" && h2(FavoritesPanel, { projects: state.projects, activeProjectId: state.activeProjectId, onGuard: (value) => {
+            tab === "favorites" ? h2(FavoritesPanel, { workspaces: archive?.items ?? [], onGuard: (value) => {
               favoriteGuard.current = value;
-            } }),
-            tab === "archive" && h2(ArchivePanel, {
-              archive,
-              sessions,
-              state,
-              onBusy: setRestoring,
-              checkingProjects: loading,
-              projectError: error,
-              retryProjects: () => action({ action: "list" })
-            }),
-            h2(
-              "div",
-              { className: "dpm-project-tab", style: { display: tab === "projects" ? "contents" : "none" } },
-              h2(
-                "div",
-                { className: "dpm-page-toolbar" },
-                h2("input", { value: search, type: "search", placeholder: t2("search"), "aria-label": t2("search"), onChange: (e2) => {
-                  setSearch(e2.target.value);
-                  setPageNumber(1);
-                } }),
-                h2("label", null, t2("sort"), h2("select", { "aria-label": t2("sort"), value: sort, onChange: (e2) => {
-                  setSort(e2.target.value);
-                  setPageNumber(1);
-                  try {
-                    localStorage.setItem("dsh-workdock-sort", e2.target.value);
-                  } catch {
-                  }
-                } }, ...["name", "recent"].map((key) => h2("option", { key, value: key }, t2("order" + key[0].toUpperCase() + key.slice(1)))))),
-                button(t2("reload"), () => action({ action: "list" })),
-                button("+ " + t2("add"), () => edit(null), { className: "dpm-save", disabled: busy || !sessionId })
-              ),
-              !sessionId && h2("p", null, t2("needSession")),
-              error && !draft && h2("div", { className: "dpm-error", role: "alert" }, error),
-              h2("div", { className: "dpm-table-scroll", "aria-busy": loading }, h2(
-                "table",
-                { className: "dpm-table", "aria-label": t2("title") },
-                h2("thead", null, h2("tr", null, ...["name", "primary", "folderCount", "actions"].map((key) => h2("th", { key, scope: "col" }, t2(key))))),
-                h2(
-                  "tbody",
-                  null,
-                  visible.map((p) => h2(
-                    "tr",
-                    { className: "dpm-card", key: p.id, "data-project-id": p.id },
-                    h2("td", null, h2(ColorDot, { color: colorFor({ target: "project", id: p.id }) }), h2("strong", { style: { color: colorValue(colorFor({ target: "project", id: p.id })) } }, (p.pinned ? "\u2316 " : "") + p.title), p.id === state.activeProjectId && h2("span", { className: "dpm-badge" }, t2("active"))),
-                    h2("td", null, h2("div", { className: "dpm-path", title: p.primary }, p.primary), warnings(state.directoryWarnings || [], p.id)),
-                    h2("td", { className: "dpm-count", title: p.folders.join("\n") }, p.folders.length),
-                    h2("td", { className: "dpm-actions" }, projectActions(p))
-                  )),
-                  !visible.length && h2("tr", null, h2("td", { colSpan: 4, className: "dpm-table-empty", role: "status" }, t2(loading ? "loading" : query ? "noResults" : "empty")))
-                )
-              )),
-              h2(
-                "footer",
-                { className: "dpm-pagination" },
-                h2("span", { role: "status", "aria-live": "polite" }, t2("pageStatus").replace("{page}", currentPage).replace("{pages}", pages).replace("{count}", ordered.length)),
-                h2("label", null, t2("pageSize"), h2("select", { "aria-label": t2("pageSize"), value: pageSize, onChange: (e2) => {
-                  const size = Number(e2.target.value);
-                  setPageSize(size);
-                  setPageNumber(1);
-                  try {
-                    localStorage.setItem("dsh-workdock-page-size", String(size));
-                  } catch {
-                  }
-                } }, ...[10, 25, 50, 100].map((size) => h2("option", { key: size, value: size }, size)))),
-                h2("nav", { "aria-label": t2("title") }, button(t2("previousPage"), () => setPageNumber(currentPage - 1), { disabled: busy || currentPage <= 1 }), button(t2("nextPage"), () => setPageNumber(currentPage + 1), { disabled: busy || currentPage >= pages }))
-              )
-            )
-          ),
-          open && draft && h2(
-            "div",
-            { className: "dpm-backdrop", "data-window-drag-exclude": "", onClick: (e2) => {
-              if (e2.target === e2.currentTarget && !busy) close();
-            } },
-            h2(
-              "section",
-              { className: "dpm-dialog dpm-edit", ref: dialog, tabIndex: -1, role: "dialog", "aria-modal": true, "aria-label": t2(draft.id ? "edit" : "add"), onKeyDown: keyboard },
-              h2("div", { className: "dpm-head" }, h2("h2", null, t2(draft.id ? "edit" : "add")), button("\xD7", () => close(), { "aria-label": t2("close") })),
-              h2(
-                React.Fragment,
-                null,
-                !sessionId && h2("p", null, t2("needSession")),
-                h2("label", { className: "dpm-sr-only", htmlFor: "dpm-name" }, t2("name")),
-                h2("div", { className: "dpm-name-field" }, h2(FolderIcon), h2("input", { ref: nameInput, id: "dpm-name", value: draft.title, disabled: busy || !sessionId, onChange: (e2) => {
-                  manualName.current = true;
-                  setDraft({ ...draft, title: e2.target.value });
-                } })),
-                h2("label", { className: "dpm-label" }, t2("folders")),
-                h2(
-                  "div",
-                  { className: "dpm-folder-box" },
-                  draft.folders.map((folder) => h2(
-                    "div",
-                    { key: folder },
-                    h2(
-                      "div",
-                      { className: "dpm-source", "data-primary": draft.primary === folder, tabIndex: 0, "aria-label": folder },
-                      h2("div", { className: "dpm-folder-main", title: folder }, h2(FolderIcon), h2("span", { className: "dpm-folder-name" }, folderLabel(folder, draft.folders))),
-                      draft.primary === folder ? button(
-                        h2(
-                          React.Fragment,
-                          null,
-                          t2("primary"),
-                          h2(
-                            "svg",
-                            { width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, "aria-hidden": true },
-                            h2("rect", { x: 3, y: 7, width: 14, height: 14, rx: 3 }),
-                            h2("path", { d: "M7 7V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-1" })
-                          )
-                        ),
-                        () => copyPath(folder),
-                        { className: "dpm-badge dpm-copy-primary", title: t2("copy") + ": " + folder, "aria-label": t2("copy") }
-                      ) : button(t2("setPrimaryButton"), () => setDraft({ ...draft, primary: folder }), { className: "dpm-set-primary", "aria-label": t2("setPrimaryButton") + ": " + folder }),
-                      button("\xD7", () => removeFolder(folder), { className: "dpm-folder-remove", "aria-label": t2("removeFolder") + ": " + folder, title: t2("removeFolder") })
-                    ),
-                    warnings(directoryWarnings.filter((w) => w.path === folder))
-                  )),
-                  button(h2(React.Fragment, null, h2(FolderIcon, { add: true }), h2("span", null, t2("addFolder"))), () => pick(), { className: "dpm-folder-add", disabled: busy || !sessionId })
-                ),
-                removed && h2("div", { className: "dpm-removed-folder", role: "status" }, t2("removedFolder") + ": " + removed.folder + " ", button(t2("undo"), undo, { className: "dpm-undo" })),
-                needsDirectoryPolicy && h2("label", { className: "dpm-directory-policy" }, t2("directorySwitch"), h2("select", { "aria-label": t2("directorySwitch"), value: directoryPolicy, disabled: busy, onChange: (e2) => setDirectoryPolicy(e2.target.value) }, h2("option", { value: "" }, t2("directoryPolicy")), h2("option", { value: "keep" }, t2("directoryKeep")), h2("option", { value: "follow" }, t2("directoryRestore")))),
-                h2("p", { className: "dpm-edit-note", title: t2("note") }, t2("saveNote")),
-                h2("div", { className: "dpm-foot" }, draft.id && button(t2("remove"), async () => {
-                  if (window.confirm(t2(workspaceId ? "removeTreeConfirm" : "removeConfirm")) && await action({ action: "remove", id: draft.id })) close(true);
-                }, { className: "dpm-danger" }), button(t2("cancel"), () => close(), { className: "dpm-cancel" }), button(t2("save"), save, { className: "dpm-save", disabled: busy || !valid }))
-              ),
-              error && h2("div", { className: "dpm-error", role: "alert" }, error)
-            )
+            } }) : h2(ArchivePanel, { archive, sessions, state, onBusy: setRestoring })
           )
         );
       }
-      function PrimaryDirectoryTooltip() {
-        const value = useSyncExternalStore(hoverSource.subscribe, hoverSource.getSnapshot);
-        const tip = useRef2(null);
-        const [position, setPosition] = useState({ left: 8, top: 8 });
-        useEffect(() => {
-          if (!value) return;
-          const rect = value.row.getBoundingClientRect();
-          const width = tip.current?.offsetWidth || 300, height = tip.current?.offsetHeight || 90;
-          setPosition({ left: Math.max(8, Math.min(rect.right + 10, window.innerWidth - width - 8)), top: Math.max(8, Math.min(rect.top, window.innerHeight - height - 8)) });
-          const previous = value.row.getAttribute("aria-describedby");
-          value.row.setAttribute("aria-describedby", "dpm-primary-tooltip");
-          return () => {
-            if (previous === null) value.row.removeAttribute("aria-describedby");
-            else value.row.setAttribute("aria-describedby", previous);
-          };
-        }, [value]);
-        if (!value) return null;
-        return h2("div", { className: "dpm" }, h2("style", null, css), h2(
-          "div",
-          { ref: tip, id: "dpm-primary-tooltip", className: "dpm-primary-tooltip", role: "tooltip", style: position },
-          h2("strong", null, value.project.title),
-          h2("div", { className: "dpm-path" }, value.project.primary),
-          h2("small", null, t2("primary"))
-        ));
-      }
-      function TreeOverlay() {
-        const request = useSyncExternalStore(treeSource.subscribe, treeSource.getSnapshot);
-        if (!request) return null;
-        return h2(Manager, {
-          key: request.sequence,
-          sessionId: request.sessionId,
-          workspaceId: request.workspaceId,
-          initialProject: request.add ? { title: "", folders: [], primary: "" } : request.project,
-          initialOpen: true,
-          hiddenLauncher: true,
-          onClose: () => publishTree(null)
-        });
-      }
       function ExperienceOverlay() {
         useSyncExternalStore(noticeSource.subscribe, noticeSource.getSnapshot);
-        const sessions = useSyncExternalStore(ctx.sessions.list.subscribe, ctx.sessions.list.getSnapshot);
-        const active = Object.values(sessions.byId).some((s) => (s.retainedBy.mainView ?? 0) > 0);
-        const [retrying, setRetrying] = useState(false);
         return h2(
           "div",
           { className: "dpm" },
           h2("style", null, css),
-          !active && h2("button", { className: "dpm-browse dpm-mini", onClick: openProjects }, t2("title")),
-          (notice || syncWarnings.length > 0) && h2(
+          notice && h2(
             "div",
             { className: "dpm-global", "data-window-drag-exclude": "" },
             notice && h2("div", { role: notice.error ? "alert" : "status" }, notice.text),
-            syncWarnings.length > 0 && h2(
-              "div",
-              { role: "status" },
-              h2("p", null, t2("syncWarning") + ": " + syncWarnings.map((w) => typeof w === "string" ? w : JSON.stringify(w)).join("\n")),
-              h2("button", { className: "dpm-mini", disabled: retrying, onClick: async () => {
-                setRetrying(true);
-                try {
-                  await call(void 0, { action: "list" });
-                } catch (e2) {
-                  announce(e2.message, true);
-                } finally {
-                  setRetrying(false);
-                }
-              } }, t2("retrySync"))
-            ),
             notice && h2("button", { className: "dpm-mini", "aria-label": t2("close"), onClick: dismissNotice }, "\xD7")
           )
         );
       }
-      ctx.slots.inject("main", () => ctx.slots.register({ name: "main", key: PAGE_ID, id: PAGE_ID, locale: "dsh-workdock" }, ProjectPage));
+      ctx.slots.inject("main", () => ctx.slots.register({ name: "main", key: PAGE_ID, id: PAGE_ID, locale: "dsh-workdock" }, WorkdockPage));
       ctx.effect(() => {
         let scheduled = false, failedSignature = null;
         function sync() {
@@ -6023,165 +4936,17 @@ function factory(require2) {
           window.removeEventListener("storage", storage);
         };
       });
-      ctx.effect(() => {
-        const mounted = /* @__PURE__ */ new Map(), addButtons = /* @__PURE__ */ new Map();
-        const openAddProject = () => publishTree({ add: true, sequence: ++requestSequence });
-        const style = document.createElement("style");
-        style.textContent = '.dpm-workspace-actions:not([class*="_headerActionsHidden"]){max-width:none}.dpm-workspace-manage,.dpm-workspace-add{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}.dpm-workspace-manage:focus-visible,.dpm-workspace-add:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#8bb6ed);outline-offset:2px}.dpm-workspace-manage svg,.dpm-workspace-add svg{width:16px;height:16px;pointer-events:none}';
-        document.head.append(style);
-        const sync = () => {
-          for (const [host, button] of mounted) if (!host.isConnected) {
-            host.classList.remove("dpm-workspace-actions");
-            button.removeEventListener("click", openProjects);
-            button.remove();
-            mounted.delete(host);
-          }
-          for (const [host, button] of addButtons) if (!host.isConnected) {
-            button.removeEventListener("click", openAddProject);
-            button.remove();
-            addButtons.delete(host);
-          }
-          for (const header of document.querySelectorAll('[data-sidebar-workspace-header],[class*="_sectionHeader"]')) {
-            const token = [...header.classList].find((c) => c.endsWith("_sectionHeader"));
-            if (!token) continue;
-            const prefix = token.slice(0, -"_sectionHeader".length);
-            if (!header.hasAttribute("data-sidebar-workspace-header") && !header.parentElement?.classList.contains(prefix + "_root")) continue;
-            const host = [...header.children].find((c) => c.classList.contains(prefix + "_headerActions"));
-            if (!host) continue;
-            host.classList.add("dpm-workspace-actions");
-            let button = mounted.get(host);
-            if (!button) {
-              button = document.createElement("button");
-              button.type = "button";
-              button.className = prefix + "_iconButton dpm-workspace-manage";
-              button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z"/><path d="M8 11h8M8 15h8"/></svg>';
-              button.addEventListener("click", openProjects);
-              mounted.set(host, button);
-            }
-            if (button.title !== t2("title")) {
-              button.title = t2("title");
-              button.setAttribute("aria-label", t2("title"));
-            }
-            const nativeAdd = host.querySelector('button[aria-label="\u6DFB\u52A0\u5DE5\u4F5C\u533A"],button[aria-label="Add workspace"]');
-            let add = addButtons.get(host);
-            if (nativeAdd) {
-              if (add) {
-                add.removeEventListener("click", openAddProject);
-                add.remove();
-                addButtons.delete(host);
-              }
-              add = nativeAdd;
-            } else {
-              if (!add) {
-                add = document.createElement("button");
-                add.type = "button";
-                add.className = prefix + "_iconButton dpm-workspace-add";
-                add.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z"/><path d="M12 10v7m-3.5-3.5h7"/></svg>';
-                add.addEventListener("click", openAddProject);
-                addButtons.set(host, add);
-              }
-              if (add.title !== t2("add")) {
-                add.title = t2("add");
-                add.setAttribute("aria-label", t2("add"));
-              }
-              if (add.parentElement !== host || add !== host.lastElementChild) host.append(add);
-            }
-            if (button.parentElement !== host || button.nextElementSibling !== add) host.insertBefore(button, add);
-          }
-        };
-        const observer = new MutationObserver(sync);
-        observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-        sync();
-        return () => {
-          observer.disconnect();
-          for (const [host, button] of mounted) {
-            host.classList.remove("dpm-workspace-actions");
-            button.removeEventListener("click", openProjects);
-            button.remove();
-          }
-          mounted.clear();
-          for (const button of addButtons.values()) {
-            button.removeEventListener("click", openAddProject);
-            button.remove();
-          }
-          addButtons.clear();
-          style.remove();
-        };
-      });
-      ctx.slots.inject("contextMenu.icon", () => ctx.slots.register({ name: "contextMenu.icon", key: "dsh-workdock.edit" }, () => h2(
+      ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
+        name: "sidebar.panellist",
+        id: PAGE_ID,
+        label: "Workdock",
+        order: 300
+      }, ({ size, active }) => h2(
         "svg",
-        { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true },
-        h2("path", { d: "M12 3 2 8l10 5 10-5-10-5ZM2 12l10 5 10-5M2 16l10 5 10-5" })
+        { width: size, height: size, viewBox: "0 0 24 24", fill: active ? "currentColor" : "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinejoin: "round", "aria-hidden": true },
+        h2("path", { d: "M5 3h14v18l-7-5-7 5Z" })
       )));
       ctx.slots.inject("contextMenu.icon", () => ctx.slots.register({ name: "contextMenu.icon", key: "dsh-workdock.delete-session-spacer" }, () => h2("span", { "aria-hidden": true, style: { display: "inline-block", width: 16, height: 16 } })));
-      async function editWorkspaceProject(workspaceId) {
-        const workspace = ctx.workspaces.list.getSnapshot().items.find((item) => item.workspaceId === workspaceId);
-        if (!workspace) throw new Error(t2("treeProjectUnavailable"));
-        await call(void 0, { action: "list" });
-        const project = matchingProject(workspace);
-        const current = Object.values(ctx.sessions.list.getSnapshot().byId).find((s) => (s.retainedBy.mainView ?? 0) > 0)?.id;
-        const sessionId = current && workspace.sessionIds.includes(current) ? current : await ctx.sessions.create({ workspaceId });
-        ctx.uiWorkspace.openSession(sessionId);
-        publishTree({ sequence: ++requestSequence, sessionId, workspaceId, project: project ?? { title: workspace.title, folders: [workspace.path], primary: workspace.path } });
-      }
-      if (ctx.contextMenus?.open) ctx.effect(() => {
-        const menus = ctx.contextMenus;
-        let gesture = null, point = null, disposed = false, clearGesture;
-        const redirected = /* @__PURE__ */ new WeakSet();
-        function rememberGesture(event) {
-          if (event.type === "keydown" && event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
-          const previous = menus.active.getSnapshot();
-          gesture = { event, previous: redirected.has(previous) ? previous.value.workspaceId : null, point };
-          clearTimeout(clearGesture);
-          clearGesture = setTimeout(() => {
-            gesture = null;
-          }, 0);
-        }
-        function sync() {
-          const target = menus.active.getSnapshot();
-          if (target?.kind !== "workspace" || !point) return;
-          queueMicrotask(() => {
-            if (disposed || menus.active.getSnapshot() !== target) return;
-            const workspace = ctx.workspaces.list.getSnapshot().items.find((w) => w.workspaceId === target.value.workspaceId);
-            if (!workspace) return;
-            const project = matchingProject(workspace);
-            if (!redirected.has(target) && (!project || target.value.path !== workspace.path)) return;
-            const path = project?.primary ?? workspace.path;
-            if (path === target.value.path) return;
-            const opener = menus.opener.getSnapshot();
-            const replacement = { ...target, value: { ...target.value, path } };
-            redirected.add(replacement);
-            menus.open(replacement, point, opener == null ? void 0 : { opener });
-          });
-        }
-        const unsubscribe = menus.active.subscribe(() => {
-          const target = menus.active.getSnapshot();
-          if (target?.kind !== "workspace" || redirected.has(target)) return;
-          const input = gesture?.event.eventPhase ? gesture : null;
-          const event = input?.event;
-          const rect = document.activeElement?.getBoundingClientRect();
-          point = event && (event.clientX || event.clientY) ? { x: event.clientX, y: event.clientY } : { x: rect?.left ?? 0, y: rect?.bottom ?? 0 };
-          if (input?.previous === target.value.workspaceId && Math.hypot(point.x - input.point.x, point.y - input.point.y) <= 4) {
-            queueMicrotask(() => {
-              if (!disposed && menus.active.getSnapshot() === target) menus.close();
-            });
-            return;
-          }
-          sync();
-        });
-        document.addEventListener("contextmenu", rememberGesture, true);
-        document.addEventListener("keydown", rememberGesture, true);
-        syncWorkspaceMenu = sync;
-        return () => {
-          disposed = true;
-          clearTimeout(clearGesture);
-          syncWorkspaceMenu = () => {
-          };
-          unsubscribe();
-          document.removeEventListener("contextmenu", rememberGesture, true);
-          document.removeEventListener("keydown", rememberGesture, true);
-        };
-      });
       if (ctx.contextMenus) ctx.effect(() => ctx.contextMenus.register({
         id: "dsh-workdock.workspace",
         target: "workspace",
@@ -6196,24 +4961,42 @@ function factory(require2) {
           });
           const pin = treePins.includes(workspaceId) ? "unpin" : "pin";
           return [
-            item("edit", "dsh-workdock.edit", () => editWorkspaceProject(workspaceId)),
             item(pin, "workspace.".concat(pin), () => setTreePin(workspaceId, pin === "pin"))
           ];
         }
       }));
+      const movingSessions = /* @__PURE__ */ new Set();
       if (ctx.contextMenus) ctx.effect(() => ctx.contextMenus.register({
-        id: "dsh-workdock.set-working-directory",
+        id: "dsh-workdock.move-session",
         target: "session",
-        order: 250,
-        observe: () => [ctx.locale],
-        resolve: ({ sessionId }) => [{ id: "set-working-directory", label: t2("setSessionDirectory"), separatorBefore: true, run: () => openSessionDirectory(sessionId) }]
-      }));
-      if (ctx.contextMenus) ctx.effect(() => ctx.contextMenus.register({
-        id: "dsh-workdock.move-to-project",
-        target: "session",
-        order: 251,
-        observe: moves.observe,
-        resolve: moves.resolve
+        order: Number.MAX_SAFE_INTEGER - 1,
+        observe: () => [ctx.locale, {
+          subscribe: (listener) => ctx.workspaces.list.subscribe(listener),
+          getSnapshot: () => ctx.workspaces.list.getSnapshot()
+        }],
+        resolve: ({ sessionId }) => {
+          const { items } = ctx.workspaces.list.getSnapshot();
+          const fromWorkspaceId = items.find((w) => w.sessionIds.includes(sessionId))?.workspaceId ?? null;
+          const options = items.filter((w) => w.workspaceId !== fromWorkspaceId);
+          const children = options.map(({ workspaceId, title }) => ({
+            id: "workspace:".concat(workspaceId),
+            label: options.some((w) => w.workspaceId !== workspaceId && w.title === title) ? "".concat(title, " \xB7 ").concat(workspaceId.slice(0, 8)) : title || workspaceId,
+            async run() {
+              if (movingSessions.has(sessionId)) return;
+              movingSessions.add(sessionId);
+              try {
+                await call(sessionId, { action: "move_session", fromWorkspaceId, workspaceId });
+                announce(t2("moveDone"));
+              } catch (error) {
+                announce(error.message, true);
+              } finally {
+                movingSessions.delete(sessionId);
+              }
+            }
+          }));
+          if (!children.length || movingSessions.has(sessionId)) children.splice(0, children.length, { id: "status", label: t2(movingSessions.has(sessionId) ? "moveBusy" : "moveEmpty"), disabled: true });
+          return [{ id: "move-to-project", label: t2("moveProject"), children }];
+        }
       }));
       const deletingSessions = /* @__PURE__ */ new Set();
       if (ctx.contextMenus) ctx.effect(() => ctx.contextMenus.register({
@@ -6246,15 +5029,10 @@ function factory(require2) {
           }
         }]
       }));
-      ctx.slots.inject("conversation.composer.dock", () => ctx.slots.register({ name: "conversation.composer.dock", id: "dsh-workdock-session-directory", order: 10.5, inject: (sessionId) => ({ sessionId }) }, SessionDirectoryButton));
-      ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-session-directory-dialog", order: 24 }, SessionDirectoryOverlay));
       ctx.slots.inject("conversation.chat.assistant-actions", () => ctx.slots.register({ name: "conversation.chat.assistant-actions", id: "dsh-workdock-save-reply", order: 20 }, SaveReply));
       ctx.slots.inject("conversation.chat.turnTail", () => ctx.slots.register({ name: "conversation.chat.turnTail", id: "dsh-workdock-hide-turn", order: 90 }, HideTurn));
       ctx.slots.inject("conversation.composer.dock", () => ctx.slots.register({ name: "conversation.composer.dock", id: "dsh-workdock-restore-turns", order: 11, inject: (sessionId) => ({ sessionId }) }, RestoreHiddenTurns));
-      ctx.slots.inject("conversation.composer.dock", () => ctx.slots.register({ name: "conversation.composer.dock", id: "dsh-workdock-dock", order: 10, inject: (sessionId) => ({ sessionId, dock: true }) }, Manager));
       ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-colors", order: 23 }, ColorOverlay));
-      ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-tree-menu", order: 20 }, TreeOverlay));
-      ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-primary-tooltip", order: 19 }, PrimaryDirectoryTooltip));
       ctx.slots.inject("shell.overlay", () => ctx.slots.register({ name: "shell.overlay", id: "dsh-workdock-experience", order: 21 }, ExperienceOverlay));
     }
   };

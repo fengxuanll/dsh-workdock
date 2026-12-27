@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {candidates, createAutoArchive} from '../src/auto-archive.js';
+import {archiveRows} from '../src/archive.js';
+
+test('archive grouping follows native membership even when workspaces share a main directory', () => {
+  const items = ['a','b'].map(workspaceId => ({workspaceId, title:workspaceId, path:'/same',
+    defaultEnvironmentId:`env-${workspaceId}`, sessionIds:[workspaceId]}));
+  const archive = {items, archivedSessionIds:['b','a','other']};
+  const sessions = {byId:{a:{cwd:'/elsewhere'}, b:{cwd:'/same'}, other:{cwd:'/same'}}};
+  const rows = archiveRows(archive, sessions, ()=>'Unassigned');
+  assert.deepEqual(rows.map(r=>[r.group,r.label]), [['workspace:b','b'],['workspace:a','a'],['none','Unassigned']]);
+});
 
 const day = 86_400_000, now = 1_800_000_000_000;
 const old = now - 31 * day;

@@ -23,7 +23,7 @@ async function harness({storage={},language='zh',turnOwner=turn=>Object.freeze({
  const {createRoot}=await import('react-dom/client');
  const ReactDOM=await import('react-dom');
  const entries=new Map(),disposers=[],roots=[],snapshot={byId:{}};let dictionary;
- const ctx={effect(fn){disposers.push(fn());},locale:{register(_n,values){dictionary=values[language];return()=>{};},bind(){return k=>dictionary[k];}},slots:{inject(_n,fn){fn();},register(options,component){entries.set(options.id,{options,component});return()=>{};}},sessions:{list:{subscribe:()=>()=>{},getSnapshot:()=>snapshot}},workspaces:{list:{subscribe:()=>()=>{},getSnapshot:()=>({items:[]})}},remote:{directoryPicker:{}},uiWorkspace:{}};
+ const ctx={effect(fn){disposers.push(fn());},locale:{register(_n,values){dictionary=values[language];return()=>{};},bind(){return k=>dictionary[k];}},slots:{inject(_n,fn){fn();},register(options,component){entries.set(options.id,{options,component});return()=>{};}},sessions:{list:{subscribe:()=>()=>{},getSnapshot:()=>snapshot}},workspaces:{list:{subscribe:()=>()=>{},getSnapshot:()=>({items:[]})}},remote:{},uiWorkspace:{}};
  dom.window.fetch=()=>{throw Error('Hiding must never send a host request');};
  dom.window.__ModuleLoader__={load({factory}){factory(name=>name==='react-dom'?ReactDOM:React).apply(ctx);}};
  dom.window.eval(await readFile(new URL('../client.js',import.meta.url),'utf8'));
@@ -48,10 +48,8 @@ test('hide a whole turn, keep original DOM and other turns/sessions, restore ind
  try{
   assert.equal(app.entries.get('dsh-workdock-hide-turn').options.name,'conversation.chat.turnTail');
   const restoreEntry=app.entries.get('dsh-workdock-restore-turns').options;
-   const projectEntry=app.entries.get('dsh-workdock-dock').options;
    assert.equal(restoreEntry.name,'conversation.composer.dock');
-   assert.equal(restoreEntry.name,projectEntry.name,'restore shares the bottom status slot with the project');
-   assert.equal(restoreEntry.order,projectEntry.order+1,'restore is immediately after the project entry');
+   assert.equal(app.entries.has('dsh-workdock-dock'),false);
    assert.equal([...app.entries.values()].some(entry=>entry.options.name==='conversation.input.dock'),false,'no restore entry above the input');
   assert.equal(document.querySelector('#tail1 [data-dpm-hide-turn]').getAttribute('data-dpm-hide-turn'),'1','scoped Turn owner must normalize to its numeric id');
   assert.equal(document.querySelector('#tail1 [data-dpm-hide-turn]').disabled,false);
